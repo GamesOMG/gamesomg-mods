@@ -110,7 +110,7 @@ namespace GamesOMG.PlanetCrafterSpawn
         }
 
         // ── styles (Palette.Pairs names every one, with the plates it sits on) ──
-        public GUIStyle Title, Sub, Text, TextStrong, Small, Head, Cell, Status, StatusBad, Prompt, Key, Button, Primary, Tab, TabOn, Field, Placeholder, Info;
+        public GUIStyle Title, Sub, Text, TextStrong, Small, Head, Cell, CellTight, Status, StatusBad, Prompt, Key, Button, Primary, Tab, TabOn, Field, Placeholder, Info;
         private float builtFor = -1;
 
         public void Build(float textSizePercent)
@@ -133,6 +133,9 @@ namespace GamesOMG.PlanetCrafterSpawn
             Head = Style(11.5f, Muted, true);
             Cell = Style(11.5f, Ink, false, true);
             Cell.alignment = TextAnchor.UpperCenter;
+            // a name with a word wider than a cell, a size smaller so the word stays whole (Panel.Fit)
+            CellTight = Style(10f, Ink, false, true);
+            CellTight.alignment = TextAnchor.UpperCenter;
             Status = Style(13f, Good, false, true);
             StatusBad = Style(13f, Bad, false, true);
             Prompt = Style(12f, Muted, false);

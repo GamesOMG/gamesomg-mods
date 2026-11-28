@@ -462,7 +462,8 @@ namespace GamesOMG.PlanetCrafterSpawn
                     float s = t.IconSize;
                     Theme.DrawSprite(new Rect(cell.x + (cell.width - s) / 2, cell.y + t.Px(6), s, s), Catalog.Icon(item));
                     var nameR = new Rect(cell.x + t.Px(4), cell.y + t.Px(8) + s, cell.width - t.Px(8), cell.height - s - t.Px(10));
-                    GUI.Label(nameR, Fit(item.Name, nameR.width, nameR.height), t.Cell);
+                    string cellName = Fit(item.Name, nameR.width, nameR.height, out var cellStyle);
+                    GUI.Label(nameR, cellName, cellStyle);
                     if (e.type == EventType.MouseDown && e.button == 0 && hover)
                     {
                         sel = i;
@@ -480,15 +481,27 @@ namespace GamesOMG.PlanetCrafterSpawn
             }
         }
 
-        // a name that needs more than the cell's lines ends in "…" at a word (the detail bar shows it whole); cached per width
-        private readonly Dictionary<string, string> fitted = new Dictionary<string, string>();
+        // a name that needs more than the cell's lines ends in "…" at a word (the detail bar shows it whole); cached per width.
+        // 0.4.0: a name with a word wider than the cell is drawn a size smaller (CellTight), so the word is never broken in
+        // two (the 0.4.0 sitting's Blueprints shot: "Customizabl / e bed"; long German compounds did it on All since 0.2.0);
+        // a word too wide even then is said in Overflow when measuring
+        private readonly Dictionary<string, KeyValuePair<string, bool>> fitted = new Dictionary<string, KeyValuePair<string, bool>>();
         private float fittedFor = -1;
 
-        private string Fit(string name, float width, float height)
+        private static float WidestWord(string name, GUIStyle st)
+        {
+            float w = 0;
+            foreach (var word in name.Split(' ')) if (word.Length > 0) w = Mathf.Max(w, st.CalcSize(new GUIContent(word)).x);
+            return w;
+        }
+
+        private string Fit(string name, float width, float height, out GUIStyle style)
         {
             if (!Mathf.Approximately(fittedFor, width)) { fitted.Clear(); fittedFor = width; }
-            if (fitted.TryGetValue(name, out var done)) return done;
-            var st = Theme.Cell;
+            if (fitted.TryGetValue(name, out var done)) { style = done.Value ? Theme.CellTight : Theme.Cell; return done.Key; }
+            bool tight = WidestWord(name, Theme.Cell) > width + 1;
+            var st = style = tight ? Theme.CellTight : Theme.Cell;
+            if (tight && MeasureFit && WidestWord(name, st) > width + 1) Overflow.Add(L.Current + " cell word: " + name);
             string fit = name;
             if (st.CalcHeight(new GUIContent(name), width) > height + 1)
             {
@@ -503,7 +516,8 @@ namespace GamesOMG.PlanetCrafterSpawn
                     for (int n = name.Length - 1; n >= 1; n--)
                         if (st.CalcHeight(new GUIContent(name.Substring(0, n) + "…"), width) <= height + 1) { fit = name.Substring(0, n) + "…"; break; }
             }
-            return fitted[name] = fit;
+            fitted[name] = new KeyValuePair<string, bool>(fit, tight);
+            return fit;
         }
 
         // Help takes the grid and the detail bar; when it is taller than that in a language, it scrolls (wheel, Up / Down)

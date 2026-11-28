@@ -34,6 +34,7 @@ namespace GamesOMG.PlanetCrafterSpawn
             new[] { "Info", "Ink", "Surface" },
             new[] { "Head", "Muted", "Panel" },
             new[] { "Cell", "Ink", "Surface" }, new[] { "Cell", "Ink", "Hover" }, new[] { "Cell", "Ink", "Selected" },
+            new[] { "CellTight", "Ink", "Surface" }, new[] { "CellTight", "Ink", "Hover" }, new[] { "CellTight", "Ink", "Selected" },
             new[] { "Status", "Good", "Surface" }, new[] { "Status", "Good", "Panel" },
             new[] { "StatusBad", "Bad", "Surface" }, new[] { "StatusBad", "Bad", "Panel" },
             new[] { "Prompt", "Muted", "Panel" },
