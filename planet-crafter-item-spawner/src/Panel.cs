@@ -484,15 +484,44 @@ namespace GamesOMG.PlanetCrafterSpawn
         // a name that needs more than the cell's lines ends in "…" at a word (the detail bar shows it whole); cached per width.
         // 0.4.0: a name with a word wider than the cell is drawn a size smaller (CellTight), so the word is never broken in
         // two (the 0.4.0 sitting's Blueprints shot: "Customizabl / e bed"; long German compounds did it on All since 0.2.0);
-        // a word too wide even then is said in Overflow when measuring
+        // a word too wide even then is split where it fits, with a hyphen ("Sauerstoff-" / "kapsel"), never in two silently.
+        // Chinese, Japanese and Korean wrap between any two characters, as they should: never shrunk or hyphenated for it.
         private readonly Dictionary<string, KeyValuePair<string, bool>> fitted = new Dictionary<string, KeyValuePair<string, bool>>();
         private float fittedFor = -1;
 
         private static float WidestWord(string name, GUIStyle st)
         {
             float w = 0;
-            foreach (var word in name.Split(' ')) if (word.Length > 0) w = Mathf.Max(w, st.CalcSize(new GUIContent(word)).x);
+            foreach (var word in name.Split(' ')) if (word.Length > 0 && !BreaksAnywhere(word)) w = Mathf.Max(w, st.CalcSize(new GUIContent(word)).x);
             return w;
+        }
+
+        // CJK ideographs, kana, Hangul, full-width forms: text that may wrap between any two characters
+        private static bool BreaksAnywhere(string word)
+        {
+            foreach (char c in word)
+                if ((c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF)) return true;
+            return false;
+        }
+
+        // each word still wider than the tile, split where it fits with a hyphen (at least 3 letters each side)
+        private static string Hyphenate(string name, GUIStyle st, float width)
+        {
+            var words = name.Split(' ');
+            for (int i = 0; i < words.Length; i++)
+            {
+                string w = words[i], done = "";
+                if (BreaksAnywhere(w)) continue;
+                while (w.Length > 6 && st.CalcSize(new GUIContent(w)).x > width + 1)
+                {
+                    int n = w.Length - 3;
+                    while (n > 3 && st.CalcSize(new GUIContent(w.Substring(0, n) + "-")).x > width + 1) n--;
+                    done += w.Substring(0, n) + "-\n";
+                    w = w.Substring(n);
+                }
+                words[i] = done + w;
+            }
+            return string.Join(" ", words);
         }
 
         private string Fit(string name, float width, float height, out GUIStyle style)
@@ -501,11 +530,14 @@ namespace GamesOMG.PlanetCrafterSpawn
             if (fitted.TryGetValue(name, out var done)) { style = done.Value ? Theme.CellTight : Theme.Cell; return done.Key; }
             bool tight = WidestWord(name, Theme.Cell) > width + 1;
             var st = style = tight ? Theme.CellTight : Theme.Cell;
-            if (tight && MeasureFit && WidestWord(name, st) > width + 1) Overflow.Add(L.Current + " cell word: " + name);
-            string fit = name;
-            if (st.CalcHeight(new GUIContent(name), width) > height + 1)
+            string text = tight ? Hyphenate(name, st, width) : name;
+            if (tight && MeasureFit)
+                foreach (var part in text.Replace("\n", " ").Split(' '))
+                    if (part.Length > 0 && !BreaksAnywhere(part) && st.CalcSize(new GUIContent(part)).x > width + 1) Overflow.Add(L.Current + " cell word: " + name);
+            string fit = text;
+            if (st.CalcHeight(new GUIContent(text), width) > height + 1)
             {
-                string[] words = name.Split(' ');
+                string[] words = text.Split(' ');
                 fit = "…";
                 for (int n = words.Length - 1; n >= 1; n--)
                 {
@@ -513,8 +545,8 @@ namespace GamesOMG.PlanetCrafterSpawn
                     if (st.CalcHeight(new GUIContent(tryText), width) <= height + 1) { fit = tryText; break; }
                 }
                 if (fit == "…")
-                    for (int n = name.Length - 1; n >= 1; n--)
-                        if (st.CalcHeight(new GUIContent(name.Substring(0, n) + "…"), width) <= height + 1) { fit = name.Substring(0, n) + "…"; break; }
+                    for (int n = text.Length - 1; n >= 1; n--)
+                        if (st.CalcHeight(new GUIContent(text.Substring(0, n) + "…"), width) <= height + 1) { fit = text.Substring(0, n) + "…"; break; }
             }
             fitted[name] = new KeyValuePair<string, bool>(fit, tight);
             return fit;

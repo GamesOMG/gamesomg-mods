@@ -15,8 +15,9 @@
   says what it unlocks, or that your world already has it. No "one of each" here: it would be an unlock-everything button.
 - All, Decoration, Blueprints and Recent (LB/RB step through them). The Blueprints tab wears the game's own word for it, in
   your language.
-- **Fixed:** a name with a word too long for its tile ("Customizable", a long German word) broke inside the word. It is
-  drawn a size smaller now, so the word stays whole.
+- **Fixed:** a name with a word too long for its tile ("Customizable", a long German word) broke inside the word with no
+  hyphen. It is drawn a size smaller now, and a word too long even then is split with a hyphen. Chinese, Japanese and
+  Korean names wrap between characters as before.
 - **Fixed:** an empty Recent tab said `Nothing matches ""` instead of "Items you spawn show up here."
 - Nothing is a fixed list: furniture and chips come from the game's own data when a world loads, so new ones in a game update
   show up without a mod update.
