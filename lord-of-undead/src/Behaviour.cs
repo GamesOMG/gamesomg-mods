@@ -117,19 +117,27 @@ namespace GamesOMG.LordOfUndeadTeleport
         void OpenPanel(string text = null)
         {
             panel.Show(text);
+            EscGuard.BoxOpen = true;
             reenableOnUp = KeyCode.None;
             if (Owner.BlockGameInput.Value) SetDevices(false);
             oldLock = Cursor.lockState; oldVisible = Cursor.visible;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
         }
 
-        void ClosePanel()
+        // key: the key whose press closed the box, read BEFORE the event is Used (a Used event reads as EventType.Used, which
+        // is why the first version of this never deferred anything: the 16:0x re-test logged the pause opening unguarded)
+        void ClosePanel(KeyCode key = KeyCode.None)
         {
             panel.Hide();
-            Event e = null;
-            try { e = Event.current; } catch (Exception) { }   // set only inside OnGUI
-            if (devicesOff && e != null && e.type == EventType.KeyDown && e.keyCode != KeyCode.None)
-            { reenableOnUp = e.keyCode; reenableBy = Time.unscaledTime + 1.5f; }
+            EscGuard.BoxOpen = false;
+            if (key == KeyCode.None)
+            {
+                Event e = null;
+                try { e = Event.current; } catch (Exception) { }   // set only inside OnGUI
+                if (e != null && e.type == EventType.KeyDown) key = e.keyCode;
+            }
+            if (key == KeyCode.Escape) EscGuard.Hold(0.5f);
+            if (devicesOff && key != KeyCode.None) { reenableOnUp = key; reenableBy = Time.unscaledTime + 1.5f; }
             else SetDevices(true);
             Cursor.lockState = oldLock; Cursor.visible = oldVisible;
         }
@@ -150,6 +158,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         void Update()
         {
             if (reenableOnUp != KeyCode.None && !panel.Open && Time.unscaledTime > reenableBy) { reenableOnUp = KeyCode.None; SetDevices(true); }
+            EscGuard.Tick();
             // the Input System route (off while the panel is open: then OnGUI's events carry the keys)
             try
             {
@@ -180,7 +189,11 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (e == null) return;
             if (e.type == EventType.KeyUp)
             {
-                if (reenableOnUp != KeyCode.None && e.keyCode == reenableOnUp && !panel.Open) { reenableOnUp = KeyCode.None; SetDevices(true); }
+                if (reenableOnUp != KeyCode.None && e.keyCode == reenableOnUp && !panel.Open)
+                {
+                    if (reenableOnUp == KeyCode.Escape) EscGuard.Hold(0.25f);   // the keyboard coming back must not read as a fresh Esc
+                    reenableOnUp = KeyCode.None; SetDevices(true);
+                }
                 if (e.keyCode == Owner.TeleportKeyCode) f7Held = false;
                 if (e.keyCode == Owner.BackKeyCode) f10Held = false;
             }
@@ -205,8 +218,9 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (panel.Open)
             {
                 bool wasOpen = panel.Open;
+                KeyCode pressed = e.type == EventType.KeyDown ? e.keyCode : KeyCode.None;
                 if (panel.Key(e, KeyCode.None)) e.Use();
-                if (wasOpen && !panel.Open) { ClosePanel(); return; }
+                if (wasOpen && !panel.Open) { ClosePanel(pressed); return; }
                 panel.Draw();
             }
             else if (toast != null && Time.unscaledTime < toastUntil)

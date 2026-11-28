@@ -56,6 +56,7 @@
     <Reference Include="$(Deps)/BepInEx/core/BepInEx.Unity.Common.dll" Private="false" />
     <Reference Include="$(Deps)/BepInEx/core/Il2CppInterop.Runtime.dll" Private="false" />
     <Reference Include="$(Deps)/BepInEx/core/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(Deps)/BepInEx/core/0Harmony.dll" Private="false" />
     <Reference Include="$(Interop)/Il2Cppmscorlib.dll" Private="false" />
     <Reference Include="$(Interop)/Il2CppSystem.Core.dll" Private="false" />
     <Reference Include="$(Interop)/UnityEngine.CoreModule.dll" Private="false" />

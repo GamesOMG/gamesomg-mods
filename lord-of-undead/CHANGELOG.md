@@ -16,9 +16,11 @@
 - The minions following you within 40 m come along, each to a spot the game picks beside you.
 - **Copy where I stand** puts your own spot on the clipboard as a `/tp` line.
 - While the box is open the game gets no keyboard or mouse, so typing a place never moves you.
-- Known issue: Esc that closes the box can also open the game's pause menu (seen in the 2026-11-28 sitting). This build
-  hands the game its keyboard back only when you let go of the key; whether that stops it is not proven in game yet (the
-  one re-test ran over a death screen, and the pause menu still opened). The game may read Esc another way.
+- Esc closes only the box: the game's pause menu no longer opens behind it (seen in the 2026-11-28 sitting, proven fixed
+  in game the same day, both ways: Esc with the box open closes just the box; Esc with it closed still opens the pause
+  menu). The game gets its keyboard back when you let go of the key that closed the box, so neither Esc, Enter nor F7
+  reaches it as a fresh press. As a second guard, the game's pause entry points are held for half a second after the
+  box's Esc, and a pause menu opening in that moment is closed again.
 - With the game's god mode on (its console's `set godmode 1`), one fall-death zone no longer turns every later teleport
   into "That landing dropped you": the game clears its fall-death flag only when you die, so each move now clears it
   first (found in the 2026-11-28 survey, where it failed every landing after the first fall-death pin).

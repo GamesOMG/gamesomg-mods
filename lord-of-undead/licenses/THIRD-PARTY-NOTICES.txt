@@ -40,3 +40,7 @@ Also in BepInEx/core: AsmResolver, AssetRipper.CIL and AssetRipper.Primitives, I
 SemanticVersioning, each under its own licence as published by its authors (see each project's repository).
 
 The mod itself (BepInEx/plugins/GamesOMGTeleport/) is MIT licensed: LICENSE.txt beside the DLL.
+
+The licence texts in this folder were taken 2026-11-28 from each project's own repository: BepInEx at commit dbc82f0,
+the .NET runtime at tag v6.0.7, and the default branch of UnityDoorstop (master), Il2CppInterop (master), HarmonyX (master),
+MonoMod (reorganize), Cpp2IL (development) and Dobby (master).

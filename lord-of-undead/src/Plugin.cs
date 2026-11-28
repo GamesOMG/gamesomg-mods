@@ -50,6 +50,7 @@ namespace GamesOMG.LordOfUndeadTeleport
 
             Behaviour.Owner = this;
             AddComponent<Behaviour>();
+            EscGuard.Apply(this);
             Log.LogInfo("GamesOMG Teleport " + PluginVersion.Value + " loaded: " + PlaceList.Count + " places");
         }
 
