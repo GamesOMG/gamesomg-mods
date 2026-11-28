@@ -1,0 +1,4 @@
+# test names for tests/run.ps1 (not the game's): id	locale	name	near	region
+t-pizzeria	de	Pizzeria in Midtown		Mitte
+t-hardware	de	Eisenwarenladen		Innenstadt
+t-pizzeria	zh_TW	中城披薩店		中城

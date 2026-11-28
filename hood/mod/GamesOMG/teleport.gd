@@ -24,13 +24,16 @@ var panel
 var keys: Node                        # the listener at the end of the root: sees a key before the game does
 var _last_key_frame := -1
 var _clip := ""                      # headless runs (the tests) have no clipboard: this stands in
+var _dir := ""
+var _names_locale := "?"
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var dir := (get_script() as Script).resource_path.get_base_dir()
-	_load_config(dir.path_join("teleport.cfg"))
-	places = Places.load_file(dir.path_join("places.tsv"))
+	_dir = (get_script() as Script).resource_path.get_base_dir()
+	_load_config(_dir.path_join("teleport.cfg"))
+	places = Places.load_file(_dir.path_join("places.tsv"))
+	apply_locale()
 	mover = Mover.new(self)
 	panel = BoxPanel.new(self)
 	keys = Keys.new()
@@ -69,6 +72,15 @@ func _load_config(path: String) -> void:
 	if key_tp == key_back:
 		key_back = KEY_F10 if key_tp != KEY_F10 else KEY_F9
 		push_warning("[GamesOMG Teleport] teleport and back were the same key; back is " + key_name(key_back))
+
+
+## The places in the game's own words for the language it's set to (names.tsv); again whenever that changes.
+func apply_locale() -> void:
+	var loc := TranslationServer.get_locale()
+	if loc == _names_locale:
+		return
+	_names_locale = loc
+	Places.apply_names(places, Places.load_names(_dir.path_join("names.tsv"), loc))
 
 
 func key_name(k: int) -> String:
@@ -148,6 +160,7 @@ func f7() -> void:
 		if flat > 2.0 or (tp["y"] != null and absf(at.y - p.global_position.y) > 2.0):
 			go_line(tp, null)
 			return
+	apply_locale()
 	if not panel.open(""):
 		say("The box doesn't work in this HOOD version. Copy a /tp line from the map and press " + key_name(key_tp) + ".", true)
 

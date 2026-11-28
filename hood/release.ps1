@@ -33,6 +33,7 @@ $files = [ordered]@{
     'GamesOMG\tp_line.gd'   = 'GamesOMG\tp_line.gd'
     'GamesOMG\teleport.cfg' = 'GamesOMG\teleport.cfg'
     'GamesOMG\places.tsv'   = 'GamesOMG\places.tsv'
+    'GamesOMG\names.tsv'    = 'GamesOMG\names.tsv'
 }
 $extra = Get-ChildItem $src -Recurse -File | ForEach-Object { $_.FullName.Substring($src.Length + 1) } | Where-Object { -not $files.Contains($_) }
 if ($extra) { throw "mod\ holds files that aren't on the release list: $($extra -join ', ')" }

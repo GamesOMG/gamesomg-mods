@@ -42,6 +42,27 @@ function row(p, land) {
 const head = (lines) => lines.map((l) => '# ' + l).join('\n') + '\n# id\tlayer\tlayer name\tname\tnear\tregion\tx\ty\tz (the landing)\tpin_x\tpin_y\tpin_z (the thing itself)\n';
 const build = `HOOD ${map.build ?? '?'}`;
 
+// the game's own names in the other languages its files carry (the map's i18n block: locale -> English -> theirs), per
+// pin: id, locale, name, near, region; a row only where one of them differs from English
+const I18N = map.i18n || {};
+const tr = (loc, s) => clean((I18N[loc] || {})[s] || s);
+const nameRows = [];
+for (const p of pins) {
+  for (const loc of Object.keys(I18N).sort()) {
+    const near = nameCount[p.name] > 1 ? clean(p.district) : '';
+    let name = tr(loc, p.name);
+    if (p.layer === 'contact' && p.role) name = `${name} (${tr(loc, p.role)})`;
+    const en = p.layer === 'contact' && p.role ? `${clean(p.name)} (${clean(p.role)})` : clean(p.name);
+    const n2 = near ? tr(loc, near) : '';
+    const r2 = tr(loc, p.district);
+    if (name !== en || n2 !== near || r2 !== clean(p.district)) nameRows.push([p.id, loc, name, n2, r2].join('\t'));
+  }
+}
+fs.writeFileSync(path.join(here, 'mod', 'GamesOMG', 'names.tsv'),
+  `# GamesOMG Teleport for HOOD: the places' names in the game's own words for each language its files translate (${build}),\n` +
+  '# from the map\'s i18n block (the game\'s .po files). Written by tools/build-places.mjs. Do not hand-edit.\n' +
+  '# id\tlocale\tname\tnear\tregion\n' + nameRows.join('\n') + '\n');
+
 fs.mkdirSync(path.join(here, 'data'), { recursive: true });
 fs.writeFileSync(path.join(here, 'data', 'survey-list.tsv'),
   head([`GamesOMG Teleport for HOOD: the survey's list, every pin of gamesomg.com/hood-map/ (${build}). Landing = the pin;`,

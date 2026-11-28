@@ -27,6 +27,7 @@ Copy-Item $template (Join-Path $game 'HOODTest.exe')
 Copy-Item (Join-Path $mod 'override.cfg') $game
 Copy-Item (Join-Path $mod 'GamesOMG') (Join-Path $game 'GamesOMG') -Recurse
 Copy-Item (Join-Path $here 'fixture-places.tsv') (Join-Path $game 'GamesOMG\places.tsv') -Force
+Copy-Item (Join-Path $here 'fixture-names.tsv') (Join-Path $game 'GamesOMG\names.tsv') -Force
 $runArgs = @('--headless')
 if ($Survey) {
     $sv = Join-Path $top 'survey'

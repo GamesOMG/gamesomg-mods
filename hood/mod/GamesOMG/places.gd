@@ -42,11 +42,50 @@ static func load_file(path: String) -> Array:
 	return parse(fa.get_as_text())
 
 
+## names.tsv rows for one game locale ("de", "pt_BR", "zh_TW"...; "de_DE" falls back to "de"): id -> [name, near, region].
+static func load_names(path: String, locale: String) -> Dictionary:
+	var fa := FileAccess.open(path, FileAccess.READ)
+	if fa == null or locale.is_empty() or locale.begins_with("en"):
+		return {}
+	var rows := {}
+	for raw in fa.get_as_text().split("\n"):
+		var line := raw.strip_edges(false, true)
+		if line.is_empty() or line.begins_with("#"):
+			continue
+		var c := line.split("\t")
+		if c.size() < 5:
+			continue
+		if not rows.has(c[1]):
+			rows[c[1]] = {}
+		rows[c[1]][c[0]] = [c[2], c[3], c[4]]
+	if rows.has(locale):
+		return rows[locale]
+	var lang := locale.get_slice("_", 0)
+	if rows.has(lang):
+		return rows[lang]
+	for k in rows.keys():                    # zh_HK -> zh_TW, pt_PT -> pt_BR: the same language, another country
+		if String(k).get_slice("_", 0) == lang:
+			return rows[k]
+	return {}
+
+
+## The game's own names in your language on top of the English (the English still finds them in a search).
+static func apply_names(all: Array, names: Dictionary) -> void:
+	for p in all:
+		var n = names.get(p["id"])
+		p["local"] = n[0] if n != null else ""
+		p["local_near"] = n[1] if n != null else ""
+		var local_region: String = n[2] if n != null else ""
+		p["name_words"] = words(p["name"] + " " + p["local"])
+		p["other_words"] = words(p["layer_name"] + " " + p["near"] + " " + p["region"] + " " + p["local_near"] + " " + local_region)
+
+
 static func title(p: Dictionary) -> String:
-	var near: String = p.get("near", "")
-	if not near.is_empty() and near.to_lower() != String(p["name"]).to_lower():
-		return p["name"] + " · near " + near
-	return p["name"]
+	var name: String = p["name"] if String(p.get("local", "")).is_empty() else p["local"]
+	var near: String = p.get("near", "") if String(p.get("local_near", "")).is_empty() else p["local_near"]
+	if not near.is_empty() and near.to_lower() != name.to_lower():
+		return name + " · near " + near
+	return name
 
 
 static func words(s: String) -> PackedStringArray:
@@ -114,11 +153,17 @@ static func _best(ws: PackedStringArray, t: String, weight: int) -> int:
 	return best
 
 
-## "1.2 km" / "340 m" / "here": how far a place is from where you stand (distance only until the map's north is read).
+const DIRS := ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+
+
+## "340 m north-east" / "here": how far and which way a place is from where you stand. North = the top of the game's own
+## map (its camera looks straight down with screen-up = world -Z, right = +X: world_map_rig.gd).
 static func away(from: Vector3, to: Vector3) -> String:
-	var d := Vector2(to.x - from.x, to.z - from.z).length()
+	var dx := to.x - from.x
+	var dz := to.z - from.z
+	var d := Vector2(dx, dz).length()
 	if d < 15.0:
 		return "here"
-	if d >= 1000.0:
-		return "%.1f km" % (d / 1000.0)
-	return "%d m" % (int(roundf(d / 10.0)) * 10)
+	var dist := ("%.1f km" % (d / 1000.0)) if d >= 1000.0 else ("%d m" % (int(roundf(d / 10.0)) * 10))
+	var deg := fposmod(rad_to_deg(atan2(dx, -dz)), 360.0)
+	return dist + " " + DIRS[int(roundf(deg / 45.0)) % 8]
