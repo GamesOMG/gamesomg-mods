@@ -1,0 +1,435 @@
+# survey.gd: the overnight sitting's in-game half. TEST BUILD ONLY: never in a release zip (release.ps1 refuses it).
+# Loaded by survey/override.cfg as a second autoload after the mod. It:
+#   1. gets into the city with no clicks: skips the boot intro, starts the game's own solo mode from the main menu with
+#      saving OFF (SaveGame.enabled = false, what HOOD's --no-save does), skips the opening cutscene;
+#   2. runs the player flow with key events through Godot's input path (F7 box, typing, Enter, F10 swap, a /tp line, a
+#      refused line, Esc not opening the pause menu, W in the box not walking, Copy where I stand), then waits for the
+#      shell to press F7 and Esc on the REAL keyboard (want-keys.txt);
+#   3. stands on every landing in survey-list.tsv: before each move and at each measurement it logs the time, HP and the
+#      dead / downed / ragdoll flags. A row measured on a character that isn't alive and standing is never a pass;
+#   4. writes sockets.tsv (every QuestSocket the city holds: taxi stops, job and story spots) for the map to check against;
+#   5. puts your clipboard back and quits the game.
+# Everything lands in survey.cfg's out folder, a line at a time (a crash keeps what was measured).
+extends Node
+
+const TpLine = preload("tp_line.gd")
+const Places = preload("places.gd")
+const SETTLE := 2.5                 # seconds on a landing before it is measured
+const STAND_DY := 1.0               # metres: further off the landing's height = not stood on
+const STAND_DXZ := 2.0              # metres: further off sideways = the game moved you
+
+var out := ""
+var list_file := ""
+var real_keys := true
+var mod
+var ui
+var log_f: FileAccess
+var tsv: FileAccess
+var t0 := 0
+var clip_before := ""
+var passes := 0
+var fails := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	t0 = Time.get_ticks_msec()
+	var dir := (get_script() as Script).resource_path.get_base_dir()
+	var cf := ConfigFile.new()
+	cf.load(dir.path_join("survey.cfg"))
+	out = String(cf.get_value("survey", "out", "")).replace("\\", "/")
+	list_file = dir.path_join(String(cf.get_value("survey", "list", "survey-list.tsv")))
+	real_keys = bool(cf.get_value("survey", "real_keys", true))
+	if out.is_empty():
+		push_error("[GamesOMG Survey] no out folder in survey.cfg")
+		return
+	DirAccess.make_dir_recursive_absolute(out.path_join("shots"))
+	log_f = FileAccess.open(out.path_join("survey-log.txt"), FileAccess.WRITE)
+	AudioServer.set_bus_mute(0, true)          # a daytime sitting: the game stays silent (not saved: a bus mute, not the volume setting)
+	note("survey start, HOOD %s, Godot %s" % [ProjectSettings.get_setting("application/config/version", "?"), Engine.get_version_info().string])
+	_run.call_deferred()
+
+
+func stamp() -> String:
+	var t := Time.get_time_dict_from_system()
+	return "%02d:%02d:%02d" % [t.hour, t.minute, t.second]
+
+
+func note(s: String) -> void:
+	var line := stamp() + " " + s
+	print("[GamesOMG Survey] " + line)
+	if log_f != null:
+		log_f.store_line(line)
+		log_f.flush()
+
+
+func check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		passes += 1
+	else:
+		fails += 1
+	note(("PASS " if ok else "FAIL ") + name + ("" if detail.is_empty() else ": " + detail))
+
+
+func shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img != null:
+		img.save_png(out.path_join("shots").path_join(name + ".png"))
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s, true, true).timeout
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func key(code: int, pressed: bool = true, unicode: int = 0) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = pressed
+	ev.unicode = unicode
+	Input.parse_input_event(ev)
+
+
+func tap(code: int, unicode: int = 0) -> void:
+	key(code, true, unicode)
+	await frames(3)
+	key(code, false, unicode)
+	await frames(3)
+
+
+func type_text(s: String) -> void:
+	for ch in s:
+		var code := OS.find_keycode_from_string(ch.to_upper())
+		await tap(code if code != KEY_NONE else KEY_SPACE, ch.unicode_at(0))
+
+
+func player():
+	return get_tree().get_first_node_in_group(&"local_player")
+
+
+func vitals(p) -> String:
+	if p == null or not is_instance_valid(p):
+		return "hp=?\tdead=?\tdowned=?\tragdoll=?"
+	return "hp=%.0f/%.0f\tdead=%s\tdowned=%s\tragdoll=%s" % [float(p.get("health")), float(p.get("max_health")),
+		str(p.get("_dead")), str(p.get("_downed")), str(p.call("is_ragdolling") if p.has_method("is_ragdolling") else "?")]
+
+
+func alive(p) -> bool:
+	return p != null and is_instance_valid(p) and not bool(p.call("is_dead")) and not bool(p.get("_ragdolling"))
+
+
+func _script_named(n: Node, cls: String) -> bool:
+	var s = n.get_script()
+	return s != null and s is Script and (s as Script).get_global_name() == cls
+
+
+func _run() -> void:
+	ui = get_node_or_null(^"/root/UIManager")
+	mod = get_node_or_null(^"/root/GamesOMGTeleport")
+	check("the mod loaded (override.cfg beside HOOD.exe, res://GamesOMG)", mod != null)
+	if mod == null or ui == null:
+		await finish()
+		return
+	clip_before = mod.clip_get()
+	note("mod %s, %d places" % [str(mod.get_script().get_script_constant_map().get("VERSION", "?")), mod.places.size()])
+	if not await into_city():
+		await finish()
+		return
+	await flow()
+	if real_keys:
+		await real_key_check()
+	await survey()
+	dump_sockets()
+	await finish()
+
+
+## Boot intro → main menu → the game's solo mode with saving off → the city, no clicks.
+func into_city() -> bool:
+	var started := false
+	var seen := {}
+	var until := Time.get_ticks_msec() + 300000
+	while Time.get_ticks_msec() < until:
+		var boot := get_tree().current_scene
+		if boot != null:
+			for c in boot.get_children():
+				if c.name == "BootIntro" and c.has_method("skip") and not bool(c.call("is_done")):
+					c.call("skip", true)
+					note("skipped the boot intro")
+				if _script_named(c, "OpeningCinematic") and not bool(c.get("_skip_all")):
+					c.set("_skip_all", true)
+					note("skipped the opening cutscene")
+		for w in ui.open_stack:
+			if is_instance_valid(w) and not seen.has(w.window_id):
+				seen[w.window_id] = true
+				note("window open: " + String(w.window_id))
+		var lang = ui.find_window(&"menu_language")
+		if lang != null and lang.is_open:
+			lang.call("close")
+			note("closed the language picker (English stays)")
+		var tut = ui.find_window(&"tutorial")
+		if tut != null and tut.is_open:
+			tut.call("close")
+			note("closed the tutorial card")
+		var menu = ui.find_window(&"main_menu")
+		if not started and menu != null and menu.is_open:
+			var save = get_node(^"/root/SaveGame")
+			save.enabled = false
+			var net = get_node(^"/root/Net")
+			var name := "GamesOMG survey"
+			var cfg = get_node_or_null(^"/root/GameConfig")
+			if cfg != null and "player_name" in cfg and not String(cfg.player_name).is_empty():
+				name = String(cfg.player_name)
+			var ok: bool = net.play_solo(name)
+			started = true
+			note("main menu up %.0f s after launch: SaveGame.enabled = false, Net.play_solo -> %s" % [(Time.get_ticks_msec() - t0) / 1000.0, str(ok)])
+			if not ok:
+				check("solo game started", false, String(net.last_error))
+				return false
+		var p = player()
+		if started and p != null and ui.gameplay_active and ui.gameplay_has_focus() and p.is_on_floor():
+			await wait(2.0)
+			p = player()
+			note("in the city %.0f s after launch at %s, %s" % [(Time.get_ticks_msec() - t0) / 1000.0, TpLine.format_v(p.global_position), vitals(p)])
+			check("in the city with saving off", not bool(get_node(^"/root/SaveGame").enabled))
+			await shot("01-city")
+			return true
+		await wait(0.25)
+	check("got into the city within 5 min", false, "windows seen: " + ", ".join(seen.keys()))
+	await shot("01-stuck")
+	return false
+
+
+func flow() -> void:
+	var p = player()
+	var start: Vector3 = p.global_position
+	note("flow: from %s, %s" % [TpLine.format_v(start), vitals(p)])
+	mod.clip_set("")
+	await tap(mod.key_tp)
+	check("F7, empty clipboard: the box opens", mod.panel.is_open())
+	check("the box is on the game's window stack", ui.open_stack.has(mod.panel.win))
+	check("the game stops reading movement while it's open", not ui.movement_has_focus())
+	await shot("02-box")
+	var before: Vector3 = p.global_position
+	key(KEY_W, true, "w".unicode_at(0))
+	await wait(0.8)
+	key(KEY_W, false, "w".unicode_at(0))
+	await frames(4)
+	check("holding W in the box: you don't walk", p.global_position.distance_to(before) < 0.2, str(p.global_position.distance_to(before)))
+	mod.panel.line.text = ""
+	mod.panel.refresh()
+	var pause = ui.find_window(&"pause")
+	await tap(KEY_ESCAPE)
+	await frames(6)
+	check("Esc closes the box", not mod.panel.is_open())
+	check("that Esc did NOT open the pause menu", pause == null or not bool(pause.is_open), "pause window " + ("missing" if pause == null else "open=" + str(pause.is_open)))
+	check("movement is the game's again", ui.movement_has_focus())
+
+	await tap(mod.key_tp)
+	await type_text("taxi")
+	await frames(4)
+	var first = mod.panel.shown[0] if not mod.panel.shown.is_empty() else null
+	check("typing 'taxi' lists places", first != null, str(mod.panel.shown.size()))
+	await shot("03-search")
+	if first != null:
+		await tap(KEY_ENTER)
+		await wait(SETTLE)
+		p = player()
+		var d: float = p.global_position.distance_to(first["land"])
+		check("Enter: standing at %s" % first["name"], d < 3.0 and p.is_on_floor() and alive(p), "%.1f m off, %s" % [d, vitals(p)])
+		await shot("04-landed")
+		await tap(mod.key_back)
+		await wait(1.5)
+		check("F10: back where you stood", player().global_position.distance_to(start) < 2.0, str(player().global_position.distance_to(start)))
+		await tap(mod.key_back)
+		await wait(1.5)
+		check("F10 again: swapped back", player().global_position.distance_to(first["land"]) < 3.0)
+	var to := start + Vector3(4, 0, 4)
+	mod.clip_set(TpLine.format(to.x, start.y, to.z))
+	await tap(mod.key_tp)
+	await wait(SETTLE)
+	p = player()
+	check("a /tp line on the clipboard: F7 goes straight there", Vector2(p.global_position.x - to.x, p.global_position.z - to.z).length() < 2.0 and not mod.panel.is_open(),
+		TpLine.format_v(p.global_position))
+	var held: Vector3 = p.global_position
+	mod.clip_set("/tp 0 -400 0")
+	await tap(mod.key_tp)
+	await wait(1.0)
+	check("a groundless line is refused, nothing moved", player().global_position.distance_to(held) < 0.5 and not mod.panel.is_open())
+	await tap(mod.key_tp)
+	mod.panel.copy_button.pressed.emit()
+	await frames(2)
+	var here: String = TpLine.format_v(player().global_position)
+	check("Copy where I stand puts your spot on the clipboard", mod.clip_get() == here, mod.clip_get() + " vs " + here)
+	await tap(KEY_ESCAPE)
+	await shot("05-flow-done")
+
+
+## The shell presses F7, then Esc, on the real keyboard (SendInput into the HOOD window).
+func real_key_check() -> void:
+	mod.clip_set("")
+	var flag := out.path_join("want-keys.txt")
+	var f := FileAccess.open(flag, FileAccess.WRITE)
+	f.store_line(stamp() + " press F7, wait 2 s, press Escape")
+	f.close()
+	note("real keys: asked the shell for F7 then Esc")
+	var opened := false
+	var until := Time.get_ticks_msec() + 90000
+	while Time.get_ticks_msec() < until and not opened:
+		opened = mod.panel.is_open()
+		await wait(0.1)
+	check("a real F7 from the keyboard opens the box", opened)
+	if opened:
+		await shot("06-real-f7")
+		var pause = ui.find_window(&"pause")
+		until = Time.get_ticks_msec() + 30000
+		while Time.get_ticks_msec() < until and mod.panel.is_open():
+			await wait(0.1)
+		await wait(1.0)
+		check("a real Esc closes it", not mod.panel.is_open())
+		check("and the real Esc did NOT open the pause menu", pause == null or not bool(pause.is_open))
+		await shot("07-real-esc")
+	DirAccess.remove_absolute(flag)
+
+
+func survey() -> void:
+	var p = player()
+	p.set("dev_immortal", true)
+	note("survey: dev_immortal on (hits, drowning and arrest skip you: the flag HOOD's own debug menu sets), %s" % vitals(p))
+	var rows: Array = Places.load_file(list_file)
+	note("survey: %d pins from %s; per pin the pin itself, then the pavement beside it" % [rows.size(), list_file.get_file()])
+	tsv = FileAccess.open(out.path_join("survey.tsv"), FileAccess.WRITE)
+	tsv.store_line("\t".join(["time", "id", "name", "kind", "land_x", "land_y", "land_z", "state", "why", "at_x", "at_y", "at_z", "d_xz", "dy",
+		"on_floor", "interior", "pre", "post"]))
+	var i := 0
+	for pl in rows:
+		i += 1
+		var pin: Vector3 = pl["land"]
+		await measure(pl, "pin", pin, i)
+		p = player()
+		if not alive(p):
+			continue
+		var street = street_near(p, pin)
+		if street == null:
+			_row(pl, "street", "none", "no standable outdoor spot within 20 m at the pin's level or up to 12 m below", null, vitals(p), vitals(p), pin)
+			continue
+		await measure(pl, "street", street, i)
+	note("survey: %d pins done" % rows.size())
+
+
+## One candidate: wait until alive, resolve it the way the mod does, move, settle, measure. Never a pass on a body.
+func measure(pl: Dictionary, kind: String, spot: Vector3, i: int) -> void:
+	var p = player()
+	var tries := 0
+	while not alive(p) and tries < 60:
+		if tries == 0:
+			note("not alive before %s %s (%s): waiting" % [pl["id"], kind, vitals(p)])
+		tries += 1
+		await wait(1.0)
+		p = player()
+	if not alive(p):
+		_row(pl, kind, "void", "character not alive for 60 s", null, vitals(p), vitals(p), spot)
+		return
+	var pre := vitals(p)
+	var r: Dictionary = mod.mover.resolve(p, spot.x, spot.y, spot.z)
+	if not r["ok"]:
+		_row(pl, kind, "refused", String(r["why"]), null, pre, pre, spot)
+		return
+	var msg: String = mod.mover.go(r["land"], pl["name"])
+	if not msg.ends_with("F10 takes you back."):
+		_row(pl, kind, "refused", msg, null, pre, pre, spot)
+		return
+	await wait(SETTLE)
+	mod.mover._watch = false               # the mod's own landing watch is measured here instead
+	p = player()
+	var post := vitals(p)
+	var at: Vector3 = p.global_position
+	var want: Vector3 = r["land"]
+	var dxz := Vector2(at.x - want.x, at.z - want.z).length()
+	var dy := at.y - want.y
+	var state := "stood"
+	var why := ""
+	if not alive(p):
+		state = "void"
+		why = "not alive at the measurement"
+	elif not p.is_on_floor():
+		state = "fail"
+		why = "not on the floor after %.1f s" % SETTLE
+	elif absf(dy) > STAND_DY:
+		state = "fail"
+		why = "%.1f m off the landing's height" % dy
+	elif dxz > STAND_DXZ:
+		state = "fail"
+		why = "%.1f m off sideways (the game moved you)" % dxz
+	_row(pl, kind, state, why, at, pre, post, want, r.get("interior") != null, dxz, dy, p.is_on_floor())
+	if state != "stood" or (kind == "street" and i % 20 == 1):
+		await shot("s-%03d-%s-%s" % [i, kind, pl["id"]])
+
+
+## The nearest outdoor spot the game says you fit on: rings around the pin, the ground found from 3 m above the pin's
+## height down to 12 m below it (the street under an upstairs flat), never inside a building interior.
+func street_near(p, pin: Vector3):
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var ex := [p.get_rid()]
+	for r in [2.0, 3.5, 5.0, 7.0, 9.0, 12.0, 15.0, 20.0]:
+		for k in 16:
+			var a := TAU * k / 16.0
+			var c := pin + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var hit: Dictionary = mod.mover._ray(space, Vector3(c.x, pin.y + 3.0, c.z), Vector3(c.x, pin.y - 12.0, c.z), ex)
+			if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+				continue
+			var spot: Vector3 = hit["position"]
+			if mod.mover.interior_at(spot) != null or not mod.mover.on_map(spot) or not mod.mover.standable(p, spot):
+				continue
+			return spot
+	return null
+
+
+func _row(pl: Dictionary, kind: String, state: String, why: String, at, pre: String, post: String, land: Vector3, interior: bool = false, dxz: float = -1, dy: float = 0, floor := false) -> void:
+	var a: Vector3 = at if at != null else Vector3(NAN, NAN, NAN)
+	if state == "stood":
+		passes += 1
+	tsv.store_line("\t".join([stamp(), pl["id"], pl["name"], kind, "%.2f" % land.x, "%.2f" % land.y, "%.2f" % land.z, state, why,
+		"%.2f" % a.x, "%.2f" % a.y, "%.2f" % a.z, "%.2f" % dxz, "%.2f" % dy, str(floor), str(interior), pre.replace("\t", " "), post.replace("\t", " ")]))
+	tsv.flush()
+
+
+func dump_sockets() -> void:
+	var f := FileAccess.open(out.path_join("sockets.tsv"), FileAccess.WRITE)
+	f.store_line("socket_id\tlabel\tx\ty\tz\tyaw")
+	var n := 0
+	var group := &"quest_socket"
+	var qs = mod.mover.cls("QuestSocket")
+	if qs != null and qs.get_script_constant_map().has("GROUP"):
+		group = StringName(qs.get_script_constant_map()["GROUP"])
+	for s in get_tree().get_nodes_in_group(group):
+		if s is Node3D:
+			f.store_line("\t".join([str(s.get("socket_id")), str(s.get("label")).replace("\t", " "), "%.2f" % s.global_position.x,
+				"%.2f" % s.global_position.y, "%.2f" % s.global_position.z, "%.3f" % s.global_rotation.y]))
+			n += 1
+	var taxi = get_node_or_null(^"/root/Taxi")
+	if taxi != null and taxi.has_method("stops"):
+		for row in taxi.call("stops"):
+			var at: Vector3 = row.get("spot", Vector3.ZERO)
+			f.store_line("\t".join(["taxi:" + str(row.get("id")), str(row.get("name")), "%.2f" % at.x, "%.2f" % at.y, "%.2f" % at.z, "%.3f" % float(row.get("yaw", 0.0))]))
+	f.close()
+	note("sockets.tsv: %d quest sockets + the taxi's stops" % n)
+
+
+func finish() -> void:
+	note("DONE: %d pass, %d fail" % [passes, fails])
+	mod.clip_set(clip_before)
+	var f := FileAccess.open(out.path_join("DONE"), FileAccess.WRITE)
+	f.store_line(stamp() + " %d pass, %d fail" % [passes, fails])
+	f.close()
+	if log_f != null:
+		log_f.close()
+	await wait(1.0)
+	get_tree().quit()

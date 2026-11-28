@@ -1,0 +1,86 @@
+# GamesOMG Teleport for HOOD
+
+Copy a pin on the [GamesOMG HOOD map](https://gamesomg.com/hood-map/), press **F7** in game. You're standing on the pavement
+beside it. **F10** takes you back. Free, no app running beside the game, no account.
+
+Or skip the browser: **F7**, start typing a place (*pizzeria*, *taxi*, *hardware*, *gang*) and press **Enter**. Every pin
+on the map is in the list.
+
+> Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
+> the angry comment. Not for you? The back button still works.
+
+The code was written with Anthropic's Claude, directed by us. HOOD has no teleport of its own for players (its taxi costs
+money and only goes to its stops; its debug menu is locked in the release build). As far as we can find, this is the first HOOD mod.
+
+> ⚠ **Not released yet.** 0.1.0 is built and its offline checks pass on the same Godot 4.7.2 engine build HOOD ships. The
+> in-game test and the survey that stands on every map landing run overnight. There is no download until that is in and
+> GamesOMG says go.
+
+**Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the box and the place names are in English
+(the map's names). A `/tp` line is only numbers, so it works whatever language your game is set to.
+
+## Install
+
+Needs HOOD on Steam (Windows). No mod loader: Godot, the engine HOOD is made with, reads an `override.cfg` beside the game
+and loads the mod from the folder next to it.
+
+1. In Steam, right-click HOOD → Manage → Browse local files. That's the game folder (`HOOD.exe` is in it).
+2. Open `HOOD-GamesOMG-Teleport-<version>.zip` and drag everything in it into that folder: `override.cfg` and the
+   `GamesOMG` folder end up next to `HOOD.exe`.
+3. Start the game from Steam as normal, load in, press **F7**: the GamesOMG Teleport box opens.
+
+**Already have an `override.cfg` there** (another mod)? Don't replace it: open it and add this line under its `[autoload]`
+section (add the section if it has none):
+
+```
+GamesOMGTeleport="*res://GamesOMG/teleport.gd"
+```
+
+## Use it
+
+| Key | What it does |
+|---|---|
+| **F7** | A `/tp` line on your clipboard (the map's **Copy Teleport Command**): you go straight there. Nothing copied (or you're already standing there): the box opens. Paste a line (Ctrl+V) or type a place, ↑ ↓ to pick, Enter or a click goes. Esc or F7 closes it. |
+| **F10** | Back to where you stood before your last teleport. Press it again to swap back. |
+
+The box also has **Copy where I stand**: it puts your own spot on the clipboard as a `/tp` line, for a friend or for later.
+
+Keys live in `GamesOMG\teleport.cfg`. Change one if another mod already uses it, then restart the game. HOOD itself uses
+F1 (camera), F3 (its locked debug menu) and F4 (hide the HUD), so leave those alone.
+
+## Read this before you complain
+
+- **It lands you beside the pin, on the pavement, not inside it.** A shop's pin puts you outside its door, a taxi stop's at
+  the stop.
+- **It checks the landing first, with the game's own checks.** The ground under the line, then the same "do you fit here"
+  test HOOD runs before it puts you back on your feet. A car or a crowd on the spot: it finds room within 3 m. No ground, no
+  room, or outside the city: it says so and moves nothing.
+- **It watches the landing.** Drop more than 6 m in the first seconds and it puts you back where you stood.
+- **Not while you're down, ragdolled, in a car, sitting, carrying something, in a heist, or with one of the game's menus
+  open:** it says so and moves nothing. Get out of the car first; the car stays where you left it.
+- **The box is one of the game's own windows.** While it's open the game frees your mouse and your character doesn't walk
+  when you type "w". Esc closes the box and never opens the pause menu.
+- **Co-op:** it moves only you, the player who pressed the key. Not tested in a co-op game yet.
+- It's a teleport and nothing else: no money, no items, no unlocks, and achievements are untouched. It makes no network
+  calls and reads your clipboard only when you press F7 (or Ctrl+V in its box), and never keeps it.
+
+## Uninstall
+
+Delete `override.cfg` and the `GamesOMG` folder from the game folder. Your saves aren't in there. (If you added the line
+to another mod's `override.cfg` instead, delete just that line.)
+
+## Bugs and questions
+
+[Open an issue](https://github.com/GamesOMG/gamesomg-mods/issues/new/choose): say the mod version, your HOOD version (the
+main menu shows it) and what you did. Not made or endorsed by HOOD's developer. MIT licence.
+
+## Building it
+
+- `tests\run.ps1`: the offline checks. A stand-in for HOOD (same class names and window logic, the world in a SubViewport
+  like HOOD's, Jolt physics) is packed and run headless on Godot's official 4.7.2 release template, whose code is
+  byte-identical to HOOD.exe's. The mod is installed beside it the way a player installs it. `-Survey` dry-runs the
+  overnight survey build the same way.
+- `tools\build-places.mjs`: writes `mod\GamesOMG\places.tsv` from the map's data.
+- `survey\`: the overnight test build (the mod plus `survey.gd`, which starts a solo game with saving off by itself, runs
+  the player flow and stands on every landing). Never in a release zip.
+- `release.ps1 [-Test]`: the zip and its SHA-256.

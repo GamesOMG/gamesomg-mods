@@ -1,0 +1,18 @@
+# Changelog: GamesOMG Teleport for HOOD
+
+## 0.1.0 (not released)
+
+Built 2026-11-28 for HOOD Early Access 0.14.17 (Steam build 26998953, Godot 4.7.2).
+
+- **F7**: a `/tp x y z` line on the clipboard (the map's Copy Teleport Command) takes you straight there. Nothing copied, or
+  you're already standing there: the box opens. Paste a line or type a place, ↑ ↓ to pick, Enter (or a click) goes.
+- **F10**: back to where you stood before your last teleport; again swaps back.
+- **Copy where I stand** in the box: your spot as a `/tp` line.
+- Lands with the game's own move (`Player.teleport`), on ground the game's own check (`Player._standable`) says you fit,
+  with room found within 3 m when a car or a crowd is on the spot. Upstairs interiors: woken the moment you arrive.
+- Refuses, moving nothing: no ground, outside the city, no room to stand, while you're down, ragdolled, in a car, sitting,
+  carrying something, during a heist, with one of the game's menus open, during the cutscene.
+- Watches the landing: dropped more than 6 m in the first seconds = back where you stood.
+- The box is one of the game's own windows, so the game frees the mouse, stops your character walking while you type, and
+  Esc closes only the box (never the pause menu).
+- Installs beside the game with Godot's own `override.cfg`: no loader, no DLL, nothing of the game's changed.

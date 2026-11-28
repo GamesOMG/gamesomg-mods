@@ -1,0 +1,5 @@
+# test places for tests/run.ps1 (not the map's): id	layer	layer name	name	near	region	x	y	z	pin_x	pin_y	pin_z
+t-hardware	taxi	Taxi stops	Downtown Hardware		Downtown	-30.0	0.1	-5.5	-30.0	0.1	-5.5
+t-pizzeria	taxi	Taxi stops	Midtown Pizzeria		Midtown	150.0	0.2	18.0	150.0	0.2	18.0
+s-bank	shop	Shops	Brokhattan Savings Bank		Downtown	50.0	0.0	50.0	50.0	0.0	50.0
+p-flat	property	Properties	Upstairs flat on The Square	The Square	Downtown	-60.0	3.0	-60.0	-60.0	3.0	-60.0

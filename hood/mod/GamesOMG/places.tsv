@@ -1,0 +1,142 @@
+# GamesOMG Teleport for HOOD: every pin of gamesomg.com/hood-map/ (HOOD 26998953), written by tools/build-places.mjs.
+# Planned: landing = the pin, NOT surveyed in game yet (release.ps1 refuses this file). Do not hand-edit.
+# id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
+taxi-carpimp	taxi	Taxi stops	Car Pimp		Chrome Row	103.80	0.15	55.60	103.80	0.15	55.60
+taxi-pizzeria	taxi	Taxi stops	Downtown Pizzeria		Lockup Row	-77.00	0.15	42.00	-77.00	0.15	42.00
+taxi-eastside_gas	taxi	Taxi stops	Eastside Gas	Industrial Park	Industrial Park	95.50	0.15	179.00	95.50	0.15	179.00
+taxi-trash	taxi	Taxi stops	Harbour Basin		Market Street	66.00	-2.98	-22.00	66.00	-2.98	-22.00
+taxi-quay	taxi	Taxi stops	Harbour Warehouse		Industrial Park	136.00	0.15	146.00	136.00	0.15	146.00
+taxi-kastel	taxi	Taxi stops	Kastel HQ		Kastel Row	-42.50	3.04	-11.00	-42.50	3.04	-11.00
+taxi-bank	taxi	Taxi stops	Midtown Bank		Pizza Row	-34.00	0.15	107.50	-34.00	0.15	107.50
+taxi-parking	taxi	Taxi stops	Parking Garage		The Tenements	-79.00	0.04	89.50	-79.00	0.04	89.50
+taxi-grocery	taxi	Taxi stops	Save-Rite & Scrap Yard		Market Street	1.50	0.15	-31.00	1.50	0.15	-31.00
+taxi-kiosk	taxi	Taxi stops	Sewer Kiosk		Chrome Row	87.50	0.15	84.00	87.50	0.15	84.00
+taxi-hardware	taxi	Taxi stops	Square Hardware	The Square	The Square	1.50	0.15	11.20	1.50	0.15	11.20
+taxi-tenements	taxi	Taxi stops	Tenements Pizza	The Tenements	The Tenements	-108.00	0.04	82.00	-108.00	0.04	82.00
+taxi-underpass	taxi	Taxi stops	Underpass Stairs		The Square	64.00	0.10	8.30	64.00	0.10	8.30
+prop-bldg_dockside	property	Properties	Depot Lane Tower		Depot Lane	105.00	-2.85	-46.32	105.00	-2.85	-46.32
+prop-garage_quay	property	Properties	Industrial Park Garage		Industrial Park	89.87	0.15	164.30	89.87	0.15	164.30
+prop-garage_quay_large	property	Properties	Industrial Park Workshop		Industrial Park	89.92	0.03	122.54	89.92	0.03	122.54
+prop-kastel_hq	property	Properties	Kastel Family Apartment		Kastel Row	-58.98	0.15	-21.84	-58.98	0.15	-21.84
+prop-garage_compact_mini	property	Properties	Lockup Row Lock-up		Lockup Row	-57.12	3.04	8.72	-57.12	3.04	8.72
+prop-bldg_terrace_house	property	Properties	Market Street House		Market Street	50.28	-2.85	-36.25	50.28	-2.85	-36.25
+prop-garage_compact	property	Properties	Market Street Lock-up		Market Street	58.52	-2.95	-9.87	58.52	-2.95	-9.87
+prop-flat_terrace_corner	property	Properties	Old Brook Corner Flat		Old Brook	-5.01	0.10	36.83	-5.01	0.10	36.83
+prop-flat_plaza_walkup	property	Properties	Pizza Row Flat		Pizza Row	-5.19	0.05	81.62	-5.19	0.05	81.62
+prop-bldg_west_terrace	property	Properties	Square Corner Block		The Square	65.71	3.00	24.16	65.71	3.00	24.16
+prop-flat_market_row	property	Properties	Square Ground Floor		The Square	5.87	0.00	26.11	5.87	0.00	26.11
+prop-bldg_heights_row	property	Properties	Square Row House		The Square	30.44	0.09	40.46	30.44	0.09	40.46
+prop-flat_downtown_studio	property	Properties	Square Studio		The Square	5.87	0.00	26.11	5.87	0.00	26.11
+prop-flat_canal_duplex	property	Properties	Tenements Flat		The Tenements	-83.77	0.02	78.83	-83.77	0.02	78.83
+prop-flat_heights_loft	property	Properties	Tenements Top Floor		The Tenements	-83.77	0.02	78.83	-83.77	0.02	78.83
+prop-players_garage	property	Properties	The Crib		Lockup Row	-45.48	3.02	-3.28	-45.48	3.02	-3.28
+biz-gas_midtown	business	Businesses	Eastside Gas	Industrial Park	Industrial Park	103.79	0.12	192.13	103.79	0.12	192.13
+biz-gas_terrace	business	Businesses	Nova Gas & Go		Midtown	7.81	0.06	68.34	7.81	0.06	68.34
+biz-gunshop	business	Businesses	Pizza Row Mini Mart		Pizza Row	-9.47	0.12	72.64	-9.47	0.12	72.64
+biz-pizzeria	business	Businesses	Pizza Row Pizzeria		Lockup Row	-86.55	0.25	37.84	-86.55	0.25	37.84
+biz-grocery_quay	business	Businesses	Quay Grocery		Chrome Row	104.47	0.13	80.07	104.47	0.13	80.07
+biz-grocery_terrace	business	Businesses	Save-Rite Market		Market Street	8.50	0.08	-25.22	8.50	0.08	-25.22
+biz-laundromat	business	Businesses	Spin Cycle Laundromat		Old Brook	-34.13	0.17	27.45	-34.13	0.17	27.45
+biz-furniture_downtown	business	Businesses	Square Furniture		The Square	20.63	0.25	35.05	20.63	0.25	35.05
+biz-hardware_downtown	business	Businesses	Square Hardware	The Square	The Square	10.62	0.20	15.93	10.62	0.20	15.93
+biz-pizzeria_midtown	business	Businesses	Tenements Pizza	The Tenements	The Tenements	-110.56	0.25	72.41	-110.56	0.25	72.41
+shop-black-market	shop	Shops	Black Market		Tower Row	53.49	0.00	188.47	53.49	0.00	188.47
+shop-curb-kings	shop	Shops	Curb Kings		Pizza Row	-38.40	0.02	63.96	-38.40	0.02	63.96
+shop-no-questions	shop	Shops	No Questions Customs		Chrome Row	117.82	0.05	57.93	117.82	0.05	57.93
+shop-salvage	shop	Shops	Salvage Yard		Scrap Hill	-10.04	0.01	-49.50	-10.04	0.01	-49.50
+shop-second-gear	shop	Shops	Second Gear Motors		Rust Lane	149.41	0.00	80.02	149.41	0.00	80.02
+shop-velvet-brick	shop	Shops	Velvet & Brick		Pizza Row	-24.43	0.02	67.08	-24.43	0.02	67.08
+contact-kastel_boss	contact	Kastel contacts	Avram Kastel (Boss)		Kastel Row	-56.01	0.20	-30.56	-56.01	0.20	-30.56
+contact-kastel_dealer	contact	Kastel contacts	Bones (Black Market Dealer)		The Square	8.78	0.05	33.82	8.78	0.05	33.82
+contact-kastel_leader	contact	Kastel contacts	Dedan (Capo)		Kastel Row	-50.18	0.20	-27.74	-50.18	0.20	-27.74
+contact-kastel_underboss	contact	Kastel contacts	Ivo (Underboss)		Kastel Row	-42.58	0.20	-27.04	-42.58	0.20	-27.04
+contact-kastel_lieutenant	contact	Kastel contacts	Luka (Lieutenant)		Kastel Row	-46.38	0.20	-23.44	-46.38	0.20	-23.44
+contact-kastel_sergeant	contact	Kastel contacts	Malek (Field Sergeant)		Kastel Row	-47.30	0.15	-20.04	-47.30	0.15	-20.04
+contact-kastel_consigliere	contact	Kastel contacts	Sera (Consigliere)		Kastel Row	-57.58	0.20	-26.99	-57.58	0.20	-26.99
+contact-kastel_soldier	contact	Kastel contacts	Tino (Soldier)		Kastel Row	-55.10	0.15	-20.24	-55.10	0.15	-20.24
+contact-kastel_street_boss	contact	Kastel contacts	Vito (Street Boss)		Lockup Row	-56.50	3.05	17.00	-56.50	3.05	17.00
+contact-kastel_zakaria	contact	Kastel contacts	Zakaria (Family Builder)		Kastel Row	-47.18	4.29	-25.44	-47.18	4.29	-25.44
+job-JobDropBankPlaza	job	Jobs	Delivery drop-off	Bank Plaza	Bank Plaza	-40.00	5.07	122.00	-40.00	5.07	122.00
+job-JobDropCanalEast	job	Jobs	Delivery drop-off	Chrome Row	Chrome Row	95.00	0.17	107.00	95.00	0.17	107.00
+job-JobDropEastEnd	job	Jobs	Delivery drop-off	Eastgate	Eastgate	122.00	0.17	5.00	122.00	0.17	5.00
+job-JobDropGrandAve	job	Jobs	Delivery drop-off	Industrial Park	Industrial Park	136.00	0.17	125.00	136.00	0.17	125.00
+job-JobDropNarrows	job	Jobs	Delivery drop-off	The Tenements	The Tenements	-124.00	0.04	84.00	-124.00	0.04	84.00
+job-JobDropoff1	job	Jobs	Delivery drop-off	Old Brook	Old Brook	-35.00	0.17	41.50	-35.00	0.17	41.50
+job-JobDropoff2	job	Jobs	Delivery drop-off	The Square	The Square	45.00	0.17	41.50	45.00	0.17	41.50
+job-JobDropoff3	job	Jobs	Delivery drop-off	The Tenements	The Tenements	-110.00	0.17	56.50	-110.00	0.17	56.50
+job-JobDropoff4	job	Jobs	Delivery drop-off	Midtown	Midtown	40.00	0.17	107.00	40.00	0.17	107.00
+job-JobDropoff5	job	Jobs	Delivery drop-off	Chrome Row	Chrome Row	122.00	0.17	75.00	122.00	0.17	75.00
+job-JobDropUnionSt	job	Jobs	Delivery drop-off	Deck Street	Deck Street	-90.00	0.17	158.00	-90.00	0.17	158.00
+job-JobPickup1	job	Jobs	Delivery pick-up	Market Street	Market Street	4.00	0.17	-24.00	4.00	0.17	-24.00
+job-JobPickup2	job	Jobs	Delivery pick-up	Midtown	Midtown	71.05	0.27	83.96	71.05	0.27	83.96
+job-JobPickupMidtownYard	job	Jobs	Delivery pick-up	Deck Street	Deck Street	-95.00	0.04	147.00	-95.00	0.04	147.00
+job-HeistOrderDrop1	job	Jobs	Heist order drop	Market Street	Market Street	72.00	-2.96	-33.00	72.00	-2.96	-33.00
+job-HeistOrderDrop2	job	Jobs	Heist order drop	Deck Street	Deck Street	-44.00	5.07	146.00	-44.00	5.07	146.00
+job-HeistOrderDrop3	job	Jobs	Heist order drop	Tower Row	Tower Row	64.00	-3.93	150.00	64.00	-3.93	150.00
+job-JobGiver1	job	Jobs	Job giver	The Square	The Square	20.00	0.17	41.50	20.00	0.17	41.50
+job-JobGiver10	job	Jobs	Job giver	Industrial Park	Industrial Park	87.00	0.17	130.00	87.00	0.17	130.00
+job-JobGiver2	job	Jobs	Job giver	Pizza Row	Pizza Row	-12.00	0.17	56.50	-12.00	0.17	56.50
+job-JobGiver3	job	Jobs	Job giver	Lockup Row	Lockup Row	-90.00	0.17	41.50	-90.00	0.17	41.50
+job-JobGiver4	job	Jobs	Job giver	Midtown	Midtown	60.00	0.17	56.80	60.00	0.17	56.80
+job-JobGiver5	job	Jobs	Job giver	Depot Lane	Depot Lane	90.00	-2.83	-37.00	90.00	-2.83	-37.00
+job-JobGiver6	job	Jobs	Job giver	Market Street	Market Street	2.80	0.17	-30.00	2.80	0.17	-30.00
+job-JobGiver7	job	Jobs	Job giver	Old Brook	Old Brook	-18.30	3.17	2.00	-18.30	3.17	2.00
+job-JobGiver8	job	Jobs	Job giver	Pizza Row	Pizza Row	-20.00	0.17	95.50	-20.00	0.17	95.50
+job-JobGiver9	job	Jobs	Job giver	Midtown	Midtown	60.00	0.17	106.50	60.00	0.17	106.50
+job-JobGiverEastEnd	job	Jobs	Job giver	Eastgate	Eastgate	122.50	0.17	26.00	122.50	0.17	26.00
+job-JobGiverFrontSt	job	Jobs	Job giver	Deck Street	Deck Street	-61.00	0.17	130.00	-61.00	0.17	130.00
+job-JobGiverGrandAve	job	Jobs	Job giver	Industrial Park	Industrial Park	135.50	0.17	140.00	135.50	0.17	140.00
+job-JobGiverMidtownPlaza	job	Jobs	Job giver	Tower Row	Tower Row	0.00	5.07	125.00	0.00	5.07	125.00
+job-JobGiverNarrows	job	Jobs	Job giver	The Tenements	The Tenements	-129.50	0.17	90.00	-129.50	0.17	90.00
+job-JobGiverRiverWalk	job	Jobs	Job giver	Tower Row	Tower Row	0.00	0.17	174.50	0.00	0.17	174.50
+job-kastel-dropoff	job	Jobs	Kastel yard drop-off		Kastel Row	-45.50	3.04	-8.50	-45.50	3.04	-8.50
+job-scrap-drop	job	Jobs	Salvage Yard drop-off		Scrap Hill	-5.38	0.04	-40.70	-5.38	0.04	-40.70
+job-JobVanGiverDowntownYard	job	Jobs	Van job giver	Pizza Row	Pizza Row	-28.06	0.04	65.51	-28.06	0.04	65.51
+job-JobVanGiverFrontSt	job	Jobs	Van job giver	The Tenements	The Tenements	-48.16	0.04	88.00	-48.16	0.04	88.00
+job-JobVanGiverGarage1	job	Jobs	Van job giver	Industrial Park	Industrial Park	110.00	0.07	152.00	110.00	0.07	152.00
+job-JobVanGiverGarage2	job	Jobs	Van job giver	Market Street	Market Street	51.90	-2.93	-13.60	51.90	-2.93	-13.60
+heist-midtown_bank	heist	Heists	First Midtown Bank		Bank Plaza	-29.61	5.05	126.23	-29.61	5.05	126.23
+heist-harbour_den	heist	Heists	Harbour Den		The Tenements	-111.02	0.02	92.19	-111.02	0.02	92.19
+heist-harbour_depot	heist	Heists	Harbour Depot		Depot Lane	94.41	-2.95	-9.74	94.41	-2.95	-9.74
+heist-industrial_warehouse	heist	Heists	Harbour Shipping Warehouse		The Quay	163.81	0.00	157.00	163.81	0.00	157.00
+heist-harbour_yard	heist	Heists	Harbour Yard Warehouse		Industrial Park	84.44	-4.04	151.08	84.44	-4.04	151.08
+heist-sewer_stash	heist	Heists	Sewer Stash Room		Eastgate	97.48	-3.95	18.34	97.48	-3.95	18.34
+heist-harbour_tenement	heist	Heists	Tenements Stash House		The Tenements	-90.00	0.02	92.63	-90.00	0.02	92.63
+mission-narrows_vans	mission	Missions	Deck Street Vans		Deck Street	-81.60	0.04	148.11	-81.60	0.04	148.11
+mission-harbour_vans	mission	Missions	Depot Lane Vans		Depot Lane	108.68	-2.96	-31.87	108.68	-2.96	-31.87
+mission-downtown_bombs	mission	Missions	Garage Roof		Deck Street	-75.33	12.02	114.67	-75.33	12.02	114.67
+mission-canal_wipeout	mission	Missions	Industrial Park Lot		Industrial Park	113.50	0.07	140.25	113.50	0.07	140.25
+mission-harbour_wipeout	mission	Missions	Market Street Sweep		Market Street	38.95	-2.96	-23.19	38.95	-2.96	-23.19
+mission-harbour_bombs	mission	Missions	Rigged Cars		Deck Street	-73.65	12.02	120.31	-73.65	12.02	120.31
+mission-harbour_convoy	mission	Missions	Stop the Delivery		Industrial Park	100.00	0.05	174.60	100.00	0.05	174.60
+mission-narrows_wipeout	mission	Missions	Tenements Purge		The Tenements	-104.00	0.04	86.00	-104.00	0.04	86.00
+mission-midtown_convoy	mission	Missions	Two-Van Run		Pizza Row	-10.00	0.05	101.25	-10.00	0.05	101.25
+deal-WeedClient1	deal	Street deals	Client meet	Scrap Hill	Scrap Hill	-20.81	3.19	-44.25	-20.81	3.19	-44.25
+deal-WeedClient2	deal	Street deals	Client meet	Market Street	Market Street	35.00	-2.96	-30.00	35.00	-2.96	-30.00
+deal-WeedClient3	deal	Street deals	Client meet	The Tenements	The Tenements	-125.45	0.04	61.78	-125.45	0.04	61.78
+deal-WeedClient4	deal	Street deals	Client meet	Chrome Row	Chrome Row	137.08	0.07	67.02	137.08	0.07	67.02
+deal-WeedClient5	deal	Street deals	Client meet	Tower Row	Tower Row	52.00	-3.93	155.00	52.00	-3.93	155.00
+deal-WeedClient6	deal	Street deals	Client meet	The Square	The Square	34.55	0.07	15.22	34.55	0.07	15.22
+atm-ATM_Furniture	atm	ATMs	ATM	The Square	The Square	23.85	0.17	40.55	23.85	0.17	40.55
+atm-ATM_GasStation2	atm	ATMs	ATM	Industrial Park	Industrial Park	103.21	0.09	188.27	103.21	0.09	188.27
+atm-ATM_Pizzeria	atm	ATMs	ATM	Lockup Row	Lockup Row	-87.51	0.15	40.35	-87.51	0.15	40.35
+atm-ATM_Pizzeria2	atm	ATMs	ATM	The Tenements	The Tenements	-107.97	0.02	73.96	-107.97	0.02	73.96
+atm-ATM_QuayGrocery	atm	ATMs	ATM	Chrome Row	Chrome Row	93.76	0.05	84.80	93.76	0.05	84.80
+atm-ATM_SalvageGarage	atm	ATMs	ATM	Scrap Hill	Scrap Hill	-9.19	0.02	-40.95	-9.19	0.02	-40.95
+sewer-casino	sewer	Sewers	Lucky 14		Chrome Row	85.48	-3.95	58.34	85.48	-3.95	58.34
+sewer-kiosk	sewer	Sewers	Sewer entrance (kiosk)		Chrome Row	91.48	0.05	82.34	91.48	0.05	82.34
+sewer-stairwell	sewer	Sewers	Sewer entrance (stairwell)		The Square	69.48	0.05	8.34	69.48	0.05	8.34
+sewer-gardener	sewer	Sewers	The Gardener		Chrome Row	97.48	-3.95	64.34	97.48	-3.95	64.34
+sewer-UnderpassSocket	sewer	Sewers	Underpass stairs	The Square	The Square	68.00	0.07	8.34	68.00	0.07	8.34
+sewer-UnderpassSocketKiosk	sewer	Sewers	Underpass stairs	Chrome Row	Chrome Row	91.50	0.07	84.00	91.50	0.07	84.00
+gang-HarbourGarageRowA	gang	Gang crews	Harbour Boys crew	Industrial Park	Industrial Park	116.00	0.05	139.50	116.00	0.05	139.50
+gang-HarbourGarageRowB	gang	Gang crews	Harbour Boys crew	Industrial Park	Industrial Park	116.00	0.05	151.50	116.00	0.05	151.50
+gang-HarbourGarageRowC	gang	Gang crews	Harbour Boys crew	Chrome Row	Chrome Row	111.50	0.05	89.40	111.50	0.05	89.40
+gang-HarbourGarageRowD	gang	Gang crews	Harbour Boys crew	Industrial Park	Industrial Park	118.20	0.05	127.50	118.20	0.05	127.50
+gang-HarbourQuayGrocery	gang	Gang crews	Harbour Boys crew	Chrome Row	Chrome Row	100.00	0.05	89.40	100.00	0.05	89.40
+gang-HarbourWestLot	gang	Gang crews	Harbour Boys crew	The Tenements	The Tenements	-122.00	0.05	79.50	-122.00	0.05	79.50
+gang-harbour-flat	gang	Gang crews	Harbour flat (breach jobs)		Depot Lane	101.14	1.09	-9.59	101.14	1.09	-9.59
+gang-KastelGarageYard	gang	Gang crews	Kastel crew	Lockup Row	Lockup Row	-50.00	3.05	13.00	-50.00	3.05	13.00
+gang-KastelHqFront	gang	Gang crews	Kastel crew	Kastel Row	Kastel Row	-51.30	0.20	-19.00	-51.30	0.20	-19.00
+gang-KastelLockups	gang	Gang crews	Kastel crew	Lockup Row	Lockup Row	-46.60	0.05	32.00	-46.60	0.05	32.00
+gang-BankStepsCops	gang	Gang crews	Police		Bank Plaza	-12.00	5.05	122.50	-12.00	5.05	122.50
