@@ -2,7 +2,8 @@
 
 ## 0.1.0 (not released)
 
-Built 2026-11-28 for HOOD Early Access 0.14.17 (Steam build 26998953, Godot 4.7.2).
+Built 2026-11-28 for HOOD Early Access 0.14.17 (Steam build 26998953, Godot 4.7.2). Tested in game the same day: every
+place's landing is a spot a live character stood on (the pin in the open, else its street door, else the pavement beside it).
 
 - **F7**: a `/tp x y z` line on the clipboard (the map's Copy Teleport Command) takes you straight there. Nothing copied, or
   you're already standing there: the box opens. Paste a line or type a place, ↑ ↓ to pick, Enter (or a click) goes.

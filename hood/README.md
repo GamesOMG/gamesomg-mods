@@ -12,9 +12,9 @@ on the map is in the list.
 The code was written with Anthropic's Claude, directed by us. HOOD has no teleport of its own for players (its taxi costs
 money and only goes to its stops; its debug menu is locked in the release build). As far as we can find, this is the first HOOD mod.
 
-> ⚠ **Not released yet.** 0.1.0 is built and its offline checks pass on the same Godot 4.7.2 engine build HOOD ships. The
-> in-game test and the survey that stands on every map landing run overnight. There is no download until that is in and
-> GamesOMG says go.
+> ⚠ **Not released yet.** 0.1.0 is built, its offline checks pass on the same Godot 4.7.2 engine build HOOD ships, and it
+> passed its in-game test on HOOD 0.14.17 (2026-11-28: every flow check, real F7 and Esc from the keyboard, and a live
+> character stood on a landing for every map pin). There is no download until GamesOMG says go.
 
 **Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the place names come in the game's own words
 for whichever of its languages you play in (German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian,

@@ -1,0 +1,841 @@
+{
+ "game": "HOOD",
+ "build": 26998953,
+ "surveyed": "2026-11-28",
+ "landings": {
+  "taxi-carpimp": {
+   "x": 103.8,
+   "y": 0.15,
+   "z": 55.6,
+   "kind": "pin"
+  },
+  "taxi-pizzeria": {
+   "x": -77,
+   "y": 0.15,
+   "z": 42,
+   "kind": "pin"
+  },
+  "taxi-eastside_gas": {
+   "x": 95.5,
+   "y": 0.15,
+   "z": 179,
+   "kind": "pin"
+  },
+  "taxi-trash": {
+   "x": 66,
+   "y": -2.98,
+   "z": -22,
+   "kind": "pin"
+  },
+  "taxi-quay": {
+   "x": 136,
+   "y": 0.15,
+   "z": 146,
+   "kind": "pin"
+  },
+  "taxi-kastel": {
+   "x": -42.5,
+   "y": 3.02,
+   "z": -11,
+   "kind": "pin"
+  },
+  "taxi-bank": {
+   "x": -34,
+   "y": 0.15,
+   "z": 107.5,
+   "kind": "pin"
+  },
+  "taxi-parking": {
+   "x": -79,
+   "y": 0.02,
+   "z": 89.5,
+   "kind": "pin"
+  },
+  "taxi-grocery": {
+   "x": 1.5,
+   "y": 0.15,
+   "z": -31,
+   "kind": "pin"
+  },
+  "taxi-kiosk": {
+   "x": 87.5,
+   "y": 0.15,
+   "z": 84,
+   "kind": "pin"
+  },
+  "taxi-hardware": {
+   "x": 1.5,
+   "y": 0.15,
+   "z": 11.2,
+   "kind": "pin"
+  },
+  "taxi-tenements": {
+   "x": -108,
+   "y": 0.02,
+   "z": 82,
+   "kind": "pin"
+  },
+  "taxi-underpass": {
+   "x": 64,
+   "y": 0.05,
+   "z": 8.3,
+   "kind": "pin"
+  },
+  "prop-bldg_dockside": {
+   "x": 105.8,
+   "y": -2.82,
+   "z": -46.2,
+   "kind": "pin"
+  },
+  "prop-garage_quay": {
+   "x": 90.44,
+   "y": 0.15,
+   "z": 164.87,
+   "kind": "pin"
+  },
+  "prop-garage_quay_large": {
+   "x": 94.6,
+   "y": 0.05,
+   "z": 121.82,
+   "kind": "door"
+  },
+  "prop-kastel_hq": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "prop-garage_compact_mini": {
+   "x": -56.55,
+   "y": 3.05,
+   "z": 9.29,
+   "kind": "pin"
+  },
+  "prop-bldg_terrace_house": {
+   "x": 49.71,
+   "y": -2.85,
+   "z": -35.68,
+   "kind": "pin"
+  },
+  "prop-garage_compact": {
+   "x": 59.09,
+   "y": -2.95,
+   "z": -9.3,
+   "kind": "pin"
+  },
+  "prop-flat_terrace_corner": {
+   "x": -4.21,
+   "y": 0.15,
+   "z": 36.83,
+   "kind": "pin"
+  },
+  "prop-flat_plaza_walkup": {
+   "x": -4.39,
+   "y": 0.15,
+   "z": 81.62,
+   "kind": "pin"
+  },
+  "prop-bldg_west_terrace": {
+   "x": 66.28,
+   "y": 2.95,
+   "z": 24.73,
+   "kind": "pin"
+  },
+  "prop-flat_market_row": {
+   "x": 6.67,
+   "y": 0.08,
+   "z": 26.25,
+   "kind": "pin"
+  },
+  "prop-bldg_heights_row": {
+   "x": 30.44,
+   "y": 0.15,
+   "z": 40.46,
+   "kind": "pin"
+  },
+  "prop-flat_downtown_studio": {
+   "x": 5.87,
+   "y": 0.05,
+   "z": 26.91,
+   "kind": "pin"
+  },
+  "prop-flat_canal_duplex": {
+   "x": -83.2,
+   "y": 0.02,
+   "z": 79.4,
+   "kind": "pin"
+  },
+  "prop-flat_heights_loft": {
+   "x": -83.2,
+   "y": 0.02,
+   "z": 79.4,
+   "kind": "pin"
+  },
+  "prop-players_garage": {
+   "x": -53.81,
+   "y": 3.02,
+   "z": -3.92,
+   "kind": "door"
+  },
+  "biz-gas_midtown": {
+   "x": 106.08,
+   "y": 0.05,
+   "z": 188.06,
+   "kind": "door"
+  },
+  "biz-gas_terrace": {
+   "x": 10.1,
+   "y": 0.05,
+   "z": 64.27,
+   "kind": "door"
+  },
+  "biz-gunshop": {
+   "x": -14.5,
+   "y": 0.02,
+   "z": 66.59,
+   "kind": "door"
+  },
+  "biz-pizzeria": {
+   "x": -81.85,
+   "y": 0.15,
+   "z": 40.48,
+   "kind": "door"
+  },
+  "biz-grocery_quay": {
+   "x": 102.05,
+   "y": 0.05,
+   "z": 84.71,
+   "kind": "door"
+  },
+  "biz-grocery_terrace": {
+   "x": 22.82,
+   "y": 0.05,
+   "z": -27.23,
+   "kind": "door"
+  },
+  "biz-laundromat": {
+   "x": -37.52,
+   "y": 0.15,
+   "z": 40.72,
+   "kind": "door"
+  },
+  "biz-furniture_downtown": {
+   "x": 21.46,
+   "y": 0.15,
+   "z": 41.45,
+   "kind": "door"
+  },
+  "biz-hardware_downtown": {
+   "x": 4.88,
+   "y": 0.05,
+   "z": 13.78,
+   "kind": "door"
+  },
+  "biz-pizzeria_midtown": {
+   "x": -107.84,
+   "y": 0.02,
+   "z": 68.3,
+   "kind": "door"
+  },
+  "shop-black-market": {
+   "x": 38.59,
+   "y": 0.15,
+   "z": 188.02,
+   "kind": "door"
+  },
+  "shop-curb-kings": {
+   "x": -37.6,
+   "y": 0.02,
+   "z": 63.96,
+   "kind": "pin"
+  },
+  "shop-no-questions": {
+   "x": 118.62,
+   "y": 0.15,
+   "z": 57.93,
+   "kind": "pin"
+  },
+  "shop-salvage": {
+   "x": -1.72,
+   "y": 0.02,
+   "z": -40.16,
+   "kind": "door"
+  },
+  "shop-second-gear": {
+   "x": 148.69,
+   "y": -0.04,
+   "z": 80.73,
+   "kind": "door"
+  },
+  "shop-velvet-brick": {
+   "x": -24.43,
+   "y": 0.02,
+   "z": 67.08,
+   "kind": "pin"
+  },
+  "contact-kastel_boss": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "contact-kastel_dealer": {
+   "x": 8.78,
+   "y": 0.05,
+   "z": 33.82,
+   "kind": "pin"
+  },
+  "contact-kastel_leader": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "contact-kastel_underboss": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "contact-kastel_lieutenant": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "contact-kastel_sergeant": {
+   "x": -47.3,
+   "y": 0.15,
+   "z": -20.04,
+   "kind": "pin"
+  },
+  "contact-kastel_consigliere": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "contact-kastel_soldier": {
+   "x": -55.1,
+   "y": 0.15,
+   "z": -20.24,
+   "kind": "pin"
+  },
+  "contact-kastel_street_boss": {
+   "x": -56.5,
+   "y": 3.05,
+   "z": 17,
+   "kind": "pin"
+  },
+  "contact-kastel_zakaria": {
+   "x": -50.66,
+   "y": 4.47,
+   "z": -21.2,
+   "kind": "door"
+  },
+  "job-JobDropBankPlaza": {
+   "x": -40,
+   "y": 5.05,
+   "z": 122,
+   "kind": "pin"
+  },
+  "job-JobDropCanalEast": {
+   "x": 95,
+   "y": 0.15,
+   "z": 107,
+   "kind": "pin"
+  },
+  "job-JobDropEastEnd": {
+   "x": 122,
+   "y": 0.15,
+   "z": 5,
+   "kind": "pin"
+  },
+  "job-JobDropGrandAve": {
+   "x": 136,
+   "y": 0.15,
+   "z": 125,
+   "kind": "pin"
+  },
+  "job-JobDropNarrows": {
+   "x": -124,
+   "y": 0.02,
+   "z": 84,
+   "kind": "pin"
+  },
+  "job-JobDropoff1": {
+   "x": -35,
+   "y": 0.15,
+   "z": 41.5,
+   "kind": "pin"
+  },
+  "job-JobDropoff2": {
+   "x": 45,
+   "y": 0.15,
+   "z": 41.5,
+   "kind": "pin"
+  },
+  "job-JobDropoff3": {
+   "x": -110,
+   "y": 0.15,
+   "z": 56.5,
+   "kind": "pin"
+  },
+  "job-JobDropoff4": {
+   "x": 40,
+   "y": 0.15,
+   "z": 107,
+   "kind": "pin"
+  },
+  "job-JobDropoff5": {
+   "x": 122,
+   "y": 0.15,
+   "z": 75,
+   "kind": "pin"
+  },
+  "job-JobDropUnionSt": {
+   "x": -90,
+   "y": 0.15,
+   "z": 158,
+   "kind": "pin"
+  },
+  "job-JobPickup1": {
+   "x": 4,
+   "y": 0.15,
+   "z": -24,
+   "kind": "pin"
+  },
+  "job-JobPickup2": {
+   "x": 71.05,
+   "y": 0.05,
+   "z": 83.96,
+   "kind": "pin"
+  },
+  "job-JobPickupMidtownYard": {
+   "x": -95,
+   "y": 0.02,
+   "z": 147,
+   "kind": "pin"
+  },
+  "job-HeistOrderDrop1": {
+   "x": 72,
+   "y": -2.98,
+   "z": -33,
+   "kind": "pin"
+  },
+  "job-HeistOrderDrop2": {
+   "x": -44,
+   "y": 5.05,
+   "z": 146,
+   "kind": "pin"
+  },
+  "job-HeistOrderDrop3": {
+   "x": 64,
+   "y": -3.95,
+   "z": 150,
+   "kind": "pin"
+  },
+  "job-JobGiver1": {
+   "x": 20,
+   "y": 0.15,
+   "z": 41.5,
+   "kind": "pin"
+  },
+  "job-JobGiver10": {
+   "x": 87,
+   "y": 0.15,
+   "z": 130,
+   "kind": "pin"
+  },
+  "job-JobGiver2": {
+   "x": -12,
+   "y": 0.15,
+   "z": 56.5,
+   "kind": "pin"
+  },
+  "job-JobGiver3": {
+   "x": -90,
+   "y": 0.15,
+   "z": 41.5,
+   "kind": "pin"
+  },
+  "job-JobGiver4": {
+   "x": 60,
+   "y": 0.15,
+   "z": 56.8,
+   "kind": "pin"
+  },
+  "job-JobGiver5": {
+   "x": 90,
+   "y": -2.85,
+   "z": -37,
+   "kind": "pin"
+  },
+  "job-JobGiver6": {
+   "x": 2.8,
+   "y": 0.15,
+   "z": -30,
+   "kind": "pin"
+  },
+  "job-JobGiver7": {
+   "x": -18.3,
+   "y": 3.15,
+   "z": 2,
+   "kind": "pin"
+  },
+  "job-JobGiver8": {
+   "x": -20,
+   "y": 0.15,
+   "z": 95.5,
+   "kind": "pin"
+  },
+  "job-JobGiver9": {
+   "x": 60,
+   "y": 0.15,
+   "z": 106.5,
+   "kind": "pin"
+  },
+  "job-JobGiverEastEnd": {
+   "x": 122.5,
+   "y": 0.15,
+   "z": 26,
+   "kind": "pin"
+  },
+  "job-JobGiverFrontSt": {
+   "x": -61,
+   "y": 0.15,
+   "z": 130,
+   "kind": "pin"
+  },
+  "job-JobGiverGrandAve": {
+   "x": 135.5,
+   "y": 0.15,
+   "z": 140,
+   "kind": "pin"
+  },
+  "job-JobGiverMidtownPlaza": {
+   "x": 0,
+   "y": 5.05,
+   "z": 125,
+   "kind": "pin"
+  },
+  "job-JobGiverNarrows": {
+   "x": -129.5,
+   "y": 0.15,
+   "z": 90,
+   "kind": "pin"
+  },
+  "job-JobGiverRiverWalk": {
+   "x": 0,
+   "y": 0.15,
+   "z": 174.5,
+   "kind": "pin"
+  },
+  "job-kastel-dropoff": {
+   "x": -45.5,
+   "y": 3.02,
+   "z": -8.5,
+   "kind": "pin"
+  },
+  "job-scrap-drop": {
+   "x": -5.38,
+   "y": 0.02,
+   "z": -40.7,
+   "kind": "pin"
+  },
+  "job-JobVanGiverDowntownYard": {
+   "x": -28.06,
+   "y": 0.02,
+   "z": 65.51,
+   "kind": "pin"
+  },
+  "job-JobVanGiverFrontSt": {
+   "x": -48.16,
+   "y": 0.02,
+   "z": 88,
+   "kind": "pin"
+  },
+  "job-JobVanGiverGarage1": {
+   "x": 110,
+   "y": 0.05,
+   "z": 152,
+   "kind": "pin"
+  },
+  "job-JobVanGiverGarage2": {
+   "x": 51.9,
+   "y": -2.95,
+   "z": -13.6,
+   "kind": "pin"
+  },
+  "heist-midtown_bank": {
+   "x": -29.04,
+   "y": 5.05,
+   "z": 126.8,
+   "kind": "pin"
+  },
+  "heist-harbour_den": {
+   "x": -110.45,
+   "y": 0.02,
+   "z": 92.76,
+   "kind": "pin"
+  },
+  "heist-harbour_depot": {
+   "x": 95.21,
+   "y": -2.95,
+   "z": -9.74,
+   "kind": "pin"
+  },
+  "heist-industrial_warehouse": {
+   "x": 154.71,
+   "y": 0.03,
+   "z": 116.4,
+   "kind": "door"
+  },
+  "heist-harbour_yard": {
+   "x": 71.9,
+   "y": -3.95,
+   "z": 163.41,
+   "kind": "door"
+  },
+  "heist-sewer_stash": {
+   "x": 97.48,
+   "y": 18.54,
+   "z": 18.34,
+   "kind": "pin"
+  },
+  "heist-harbour_tenement": {
+   "x": -89.43,
+   "y": 0.02,
+   "z": 93.2,
+   "kind": "pin"
+  },
+  "mission-narrows_vans": {
+   "x": -81.6,
+   "y": 0.02,
+   "z": 148.11,
+   "kind": "pin"
+  },
+  "mission-harbour_vans": {
+   "x": 108.68,
+   "y": -2.98,
+   "z": -31.87,
+   "kind": "pin"
+  },
+  "mission-downtown_bombs": {
+   "x": -75.33,
+   "y": 12,
+   "z": 114.67,
+   "kind": "pin"
+  },
+  "mission-canal_wipeout": {
+   "x": 113.5,
+   "y": 0.05,
+   "z": 140.25,
+   "kind": "pin"
+  },
+  "mission-harbour_wipeout": {
+   "x": 38.95,
+   "y": -2.97,
+   "z": -23.19,
+   "kind": "pin"
+  },
+  "mission-harbour_bombs": {
+   "x": -73.65,
+   "y": 12,
+   "z": 120.31,
+   "kind": "pin"
+  },
+  "mission-harbour_convoy": {
+   "x": 100,
+   "y": 0.03,
+   "z": 174.6,
+   "kind": "pin"
+  },
+  "mission-narrows_wipeout": {
+   "x": -104,
+   "y": 0.02,
+   "z": 86,
+   "kind": "pin"
+  },
+  "mission-midtown_convoy": {
+   "x": -10,
+   "y": 0.03,
+   "z": 101.25,
+   "kind": "pin"
+  },
+  "deal-WeedClient1": {
+   "x": -20.81,
+   "y": 3.15,
+   "z": -44.25,
+   "kind": "pin"
+  },
+  "deal-WeedClient2": {
+   "x": 35,
+   "y": -2.98,
+   "z": -30,
+   "kind": "pin"
+  },
+  "deal-WeedClient3": {
+   "x": -124.65,
+   "y": 0.02,
+   "z": 61.78,
+   "kind": "pin"
+  },
+  "deal-WeedClient4": {
+   "x": 137.08,
+   "y": 0.15,
+   "z": 67.02,
+   "kind": "pin"
+  },
+  "deal-WeedClient5": {
+   "x": 52,
+   "y": -3.95,
+   "z": 155,
+   "kind": "pin"
+  },
+  "deal-WeedClient6": {
+   "x": 33.98,
+   "y": 0.05,
+   "z": 15.79,
+   "kind": "pin"
+  },
+  "atm-ATM_Furniture": {
+   "x": 21.46,
+   "y": 0.15,
+   "z": 41.45,
+   "kind": "door"
+  },
+  "atm-ATM_GasStation2": {
+   "x": 100.95,
+   "y": 1.39,
+   "z": 190.53,
+   "kind": "pin"
+  },
+  "atm-ATM_Pizzeria": {
+   "x": -87.51,
+   "y": 2.05,
+   "z": 40.35,
+   "kind": "pin"
+  },
+  "atm-ATM_Pizzeria2": {
+   "x": -107.97,
+   "y": 1.92,
+   "z": 73.96,
+   "kind": "pin"
+  },
+  "atm-ATM_QuayGrocery": {
+   "x": 93.76,
+   "y": 1.95,
+   "z": 84.8,
+   "kind": "pin"
+  },
+  "atm-ATM_SalvageGarage": {
+   "x": -9.19,
+   "y": 1.92,
+   "z": -40.95,
+   "kind": "pin"
+  },
+  "sewer-casino": {
+   "x": 90.48,
+   "y": -3.95,
+   "z": 58.34,
+   "kind": "street"
+  },
+  "sewer-kiosk": {
+   "x": 91.48,
+   "y": 0.05,
+   "z": 82.34,
+   "kind": "pin"
+  },
+  "sewer-stairwell": {
+   "x": 69.48,
+   "y": 0.05,
+   "z": 8.34,
+   "kind": "pin"
+  },
+  "sewer-gardener": {
+   "x": 99.48,
+   "y": -3.95,
+   "z": 64.34,
+   "kind": "street"
+  },
+  "sewer-UnderpassSocket": {
+   "x": 68,
+   "y": 0.05,
+   "z": 8.34,
+   "kind": "pin"
+  },
+  "sewer-UnderpassSocketKiosk": {
+   "x": 91.5,
+   "y": 0.05,
+   "z": 84,
+   "kind": "pin"
+  },
+  "gang-HarbourGarageRowA": {
+   "x": 116,
+   "y": 0.05,
+   "z": 139.5,
+   "kind": "pin"
+  },
+  "gang-HarbourGarageRowB": {
+   "x": 116,
+   "y": 0.05,
+   "z": 151.5,
+   "kind": "pin"
+  },
+  "gang-HarbourGarageRowC": {
+   "x": 111.5,
+   "y": 0.05,
+   "z": 89.4,
+   "kind": "pin"
+  },
+  "gang-HarbourGarageRowD": {
+   "x": 118.2,
+   "y": 0.05,
+   "z": 127.5,
+   "kind": "pin"
+  },
+  "gang-HarbourQuayGrocery": {
+   "x": 100,
+   "y": 0.05,
+   "z": 89.4,
+   "kind": "pin"
+  },
+  "gang-HarbourWestLot": {
+   "x": -122,
+   "y": 0.88,
+   "z": 79.5,
+   "kind": "pin"
+  },
+  "gang-harbour-flat": {
+   "x": 98.24,
+   "y": -2.95,
+   "z": -14.73,
+   "kind": "door"
+  },
+  "gang-KastelGarageYard": {
+   "x": -50,
+   "y": 3.05,
+   "z": 13,
+   "kind": "pin"
+  },
+  "gang-KastelHqFront": {
+   "x": -51.3,
+   "y": 0.05,
+   "z": -19,
+   "kind": "pin"
+  },
+  "gang-KastelLockups": {
+   "x": -46.6,
+   "y": 0.05,
+   "z": 32,
+   "kind": "pin"
+  },
+  "gang-BankStepsCops": {
+   "x": -12,
+   "y": 5.05,
+   "z": 122.5,
+   "kind": "pin"
+  }
+ }
+}
