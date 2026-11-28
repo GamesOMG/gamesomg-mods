@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (not released yet)
+## 0.4.0 (2026-11-28)
 
 - **Furniture on the Decoration tab.** Beds, sofas, chairs, tables, lamps, the arcade machine, the pool table, the planet
   viewer: the game's furniture that only changes how a base looks, under the game's own names. Each piece goes into your
@@ -22,6 +22,11 @@
 - Nothing is a fixed list: furniture and chips come from the game's own data when a world loads, so new ones in a game update
   show up without a mod update.
 - Help's Decoration section covers furniture, and there's a Blueprints section. Every new line is in every game language.
+- Tested in game on v2.104 (Steam build 26411416), on this release's code: the Decoration tab against the game's own list,
+  furniture included and no machine; a Lava lamp spawned and put down from the backpack the game's way, and not unlocked by
+  placing it; the Blueprints tab against every chip the game links to something, each under its target's name; a Light Box chip
+  decoded with the game's own call, unlocking the Light Box and nothing else; Y on Blueprints fills the backpack (no one of
+  each there); every check of 0.3.0 again; every game language with nothing overflowing; achievements on.
 
 ## 0.3.0 (2026-11-28)
 
