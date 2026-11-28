@@ -16,8 +16,10 @@ money and only goes to its stops; its debug menu is locked in the release build)
 > in-game test and the survey that stands on every map landing run overnight. There is no download until that is in and
 > GamesOMG says go.
 
-**Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the box and the place names are in English
-(the map's names). A `/tp` line is only numbers, so it works whatever language your game is set to.
+**Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the place names come in the game's own words
+for whichever of its languages you play in (German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian,
+Turkish, Simplified or Traditional Chinese), and typing the English name finds them too. The box's own words are English.
+A `/tp` line is only numbers, so it works whatever language your game is set to.
 
 ## Install
 
