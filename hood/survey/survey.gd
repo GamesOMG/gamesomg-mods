@@ -304,15 +304,34 @@ func survey() -> void:
 	p.set("dev_immortal", true)
 	note("survey: dev_immortal on (hits, drowning and arrest skip you: the flag HOOD's own debug menu sets), %s" % vitals(p))
 	var rows: Array = Places.load_file(list_file)
-	note("survey: %d pins from %s; per pin the pin itself, then the pavement beside it" % [rows.size(), list_file.get_file()])
+	note("survey: %d pins from %s; per pin: the pin; if that's indoors or failed, its building's street door; then the nearest pavement" % [rows.size(), list_file.get_file()])
 	tsv = FileAccess.open(out.path_join("survey.tsv"), FileAccess.WRITE)
 	tsv.store_line("\t".join(["time", "id", "name", "kind", "land_x", "land_y", "land_z", "state", "why", "at_x", "at_y", "at_z", "d_xz", "dy",
 		"on_floor", "interior", "pre", "post"]))
+	DirAccess.make_dir_recursive_absolute(out.path_join("cards"))
+	var hud = ui.call("hud_node") if ui.has_method("hud_node") else null
+	var hud_was: bool = hud.visible if hud != null else false
+	if hud != null:
+		hud.visible = false                    # clean card shots; put back after
 	var i := 0
 	for pl in rows:
 		i += 1
 		var pin: Vector3 = pl["land"]
-		await measure(pl, "pin", pin, i)
+		var r: Dictionary = await measure(pl, "pin", pin, i)
+		if r.get("state") == "stood" and not r.get("interior", true):
+			await card(pl, pin)                # out in the open: the pin is the landing
+			continue
+		p = player()
+		if not alive(p):
+			continue
+		var door = door_near(p, pin)
+		if door != null:
+			r = await measure(pl, "door", door, i)
+			if r.get("state") == "stood":
+				await card(pl, pin)
+				continue
+		else:
+			_row(pl, "door", "none", "no building holds the pin, or it has no street door", null, vitals(p), vitals(p), pin)
 		p = player()
 		if not alive(p):
 			continue
@@ -320,12 +339,75 @@ func survey() -> void:
 		if street == null:
 			_row(pl, "street", "none", "no standable outdoor spot within 20 m at the pin's level or up to 12 m below", null, vitals(p), vitals(p), pin)
 			continue
-		await measure(pl, "street", street, i)
+		r = await measure(pl, "street", street, i)
+		if r.get("state") == "stood":
+			await card(pl, pin)
+	if hud != null:
+		hud.visible = hud_was
 	note("survey: %d pins done" % rows.size())
 
 
+## Face the place from where you stand and keep one frame: the map's card shot (our own capture).
+func card(pl: Dictionary, pin: Vector3) -> void:
+	var p = player()
+	var d: Vector3 = pin - p.global_position
+	if Vector2(d.x, d.z).length() > 0.5:
+		p.rotation.y = atan2(-d.x, -d.z)
+	await wait(0.6)
+	await shot_to("cards", pl["id"])
+
+
+func shot_to(sub: String, name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img != null:
+		img.save_png(out.path_join(sub).path_join(name + ".png"))
+
+
+## The pavement in front of the street door of the building that holds the pin (the game's own
+## BuildingInterior.street_door_frame(): its origin is just outside the door, its z axis points out).
+func door_near(p, pin: Vector3):
+	var bi = mod.mover.cls("BuildingInterior")
+	if bi == null:
+		return null
+	var group := StringName(bi.get_script_constant_map().get("GROUP", "building_interior"))
+	var best = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group(group):
+		if not n.has_method("holds_point") or not n.has_method("street_door_frame"):
+			continue
+		if bool(n.call("holds_point", pin, 0.0)):
+			best = n
+			break
+		if bool(n.call("holds_point", pin, 3.0)):
+			var dd: float = n.global_position.distance_to(pin)
+			if dd < best_d:
+				best = n
+				best_d = dd
+	if best == null:
+		return null
+	var fr: Dictionary = best.call("street_door_frame")
+	if not fr.has("xf"):
+		return null
+	var xf: Transform3D = fr["xf"]
+	var at: Vector3 = best.to_global(xf.origin)
+	var outward: Vector3 = (best.global_basis * xf.basis.z).normalized()
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	for step in [0.6, 1.4, 2.2, 3.0]:
+		var c: Vector3 = at + outward * step
+		var hit: Dictionary = mod.mover._ray(space, c + Vector3.UP * 2.0, c + Vector3.DOWN * 4.0, [p.get_rid()])
+		if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+			continue
+		var spot: Vector3 = hit["position"]
+		if mod.mover.interior_at(spot) == null and mod.mover.standable(p, spot):
+			return spot
+	return null
+
+
 ## One candidate: wait until alive, resolve it the way the mod does, move, settle, measure. Never a pass on a body.
-func measure(pl: Dictionary, kind: String, spot: Vector3, i: int) -> void:
+func measure(pl: Dictionary, kind: String, spot: Vector3, i: int) -> Dictionary:
 	var p = player()
 	var tries := 0
 	while not alive(p) and tries < 60:
@@ -336,16 +418,16 @@ func measure(pl: Dictionary, kind: String, spot: Vector3, i: int) -> void:
 		p = player()
 	if not alive(p):
 		_row(pl, kind, "void", "character not alive for 60 s", null, vitals(p), vitals(p), spot)
-		return
+		return {"state": "no"}
 	var pre := vitals(p)
 	var r: Dictionary = mod.mover.resolve(p, spot.x, spot.y, spot.z)
 	if not r["ok"]:
 		_row(pl, kind, "refused", String(r["why"]), null, pre, pre, spot)
-		return
+		return {"state": "no"}
 	var msg: String = mod.mover.go(r["land"], pl["name"])
 	if not msg.ends_with("F10 takes you back."):
 		_row(pl, kind, "refused", msg, null, pre, pre, spot)
-		return
+		return {"state": "no"}
 	await wait(SETTLE)
 	mod.mover._watch = false               # the mod's own landing watch is measured here instead
 	p = player()
@@ -369,8 +451,9 @@ func measure(pl: Dictionary, kind: String, spot: Vector3, i: int) -> void:
 		state = "fail"
 		why = "%.1f m off sideways (the game moved you)" % dxz
 	_row(pl, kind, state, why, at, pre, post, want, r.get("interior") != null, dxz, dy, p.is_on_floor())
-	if state != "stood" or (kind == "street" and i % 20 == 1):
+	if state != "stood":
 		await shot("s-%03d-%s-%s" % [i, kind, pl["id"]])
+	return {"state": state, "interior": r.get("interior") != null}
 
 
 ## The nearest outdoor spot the game says you fit on: rings around the pin, the ground found from 3 m above the pin's

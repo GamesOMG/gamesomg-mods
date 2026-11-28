@@ -31,3 +31,8 @@ func _set_awake(on: bool) -> void:
 	var inside := get_node_or_null(^"Inside")
 	if inside != null: inside.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 func _physics_process(_d: float) -> void: refresh_activation()
+# HOOD's street_door_frame(): {xf: a local Transform3D whose origin is just outside the ground-floor street door and whose
+# z axis points out}. The stand-in's door is on its +X side.
+func street_door_frame() -> Dictionary:
+	var out := Vector3(1, 0, 0)
+	return {"xf": Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), Vector3(interior_max.x + 0.7, interior_min.y, 0)), "away": 0.0, "source": "opening"}

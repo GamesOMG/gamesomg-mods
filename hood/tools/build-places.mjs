@@ -79,7 +79,7 @@ if (!surveyPath) {
 }
 
 // fold the survey: per pin, the pin itself when the survey stood on it out in the open (a taxi stop, an ATM, a street
-// deal); else the pavement beside it when it stood there; else the pin (inside, where there is no pavement near)
+// deal); else the pavement at its building's street door; else the nearest pavement; else the pin (indoors)
 const lines = fs.readFileSync(surveyPath, 'utf8').split(/\r?\n/).filter(Boolean);
 const cols = lines.shift().split('\t');
 const at = (c, k) => c[cols.indexOf(k)];
@@ -98,7 +98,7 @@ for (const l of lines) {
 }
 const stood = new Map();
 for (const [id, g] of got) {
-  const pick = g.pin && !g.pin.inside ? g.pin : g.street || g.pin;
+  const pick = g.pin && !g.pin.inside ? g.pin : g.door || g.street || g.pin;
   if (pick) stood.set(id, pick);
 }
 const kept = pins.filter((p) => stood.has(p.id));
@@ -106,7 +106,7 @@ const missing = pins.filter((p) => !stood.has(p.id));
 fs.writeFileSync(path.join(here, 'mod', 'GamesOMG', 'places.tsv'),
   head([`GamesOMG Teleport for HOOD: every pin of gamesomg.com/hood-map/ with a landing (${build}). Written by tools/build-places.mjs.`,
     `Surveyed in game ${date}: ${kept.length} of ${pins.length} pins stood on by a live character (time, HP and dead/downed/ragdoll on every row).`,
-    'Landing = where the character stood: the pavement beside the pin where there is one, else the pin itself. Do not hand-edit.']) +
+    'Landing = where the character stood: the pin out in the open, else the pavement at its street door or nearest it, else the pin indoors. Do not hand-edit.']) +
   kept.map((p) => row(p, stood.get(p.id))).join('\n') + '\n');
 const landings = {};
 for (const p of kept) { const s = stood.get(p.id); landings[p.id] = { x: +f(s.x), y: +f(s.y), z: +f(s.z), kind: s.kind }; }
