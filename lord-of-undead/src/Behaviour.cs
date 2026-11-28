@@ -21,6 +21,11 @@ namespace GamesOMG.LordOfUndeadTeleport
         bool f7Held, f10Held;
         int lastF7Frame = -1, lastF10Frame = -1;
         bool devicesOff;
+        // the box closed on a key press: the game's keyboard comes back when that key is released (or after 1.5 s).
+        // Re-enabled while the key is still down, the Input System reads it as a fresh press: Esc opened the game's pause
+        // menu behind the closing box (sitting 2026-11-28, build 26969408).
+        KeyCode reenableOnUp = KeyCode.None;
+        float reenableBy;
         CursorLockMode oldLock;
         bool oldVisible;
 #if SURVEY
@@ -112,6 +117,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         void OpenPanel(string text = null)
         {
             panel.Show(text);
+            reenableOnUp = KeyCode.None;
             if (Owner.BlockGameInput.Value) SetDevices(false);
             oldLock = Cursor.lockState; oldVisible = Cursor.visible;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
@@ -120,7 +126,11 @@ namespace GamesOMG.LordOfUndeadTeleport
         void ClosePanel()
         {
             panel.Hide();
-            SetDevices(true);
+            Event e = null;
+            try { e = Event.current; } catch (Exception) { }   // set only inside OnGUI
+            if (devicesOff && e != null && e.type == EventType.KeyDown && e.keyCode != KeyCode.None)
+            { reenableOnUp = e.keyCode; reenableBy = Time.unscaledTime + 1.5f; }
+            else SetDevices(true);
             Cursor.lockState = oldLock; Cursor.visible = oldVisible;
         }
 
@@ -139,6 +149,7 @@ namespace GamesOMG.LordOfUndeadTeleport
 
         void Update()
         {
+            if (reenableOnUp != KeyCode.None && !panel.Open && Time.unscaledTime > reenableBy) { reenableOnUp = KeyCode.None; SetDevices(true); }
             // the Input System route (off while the panel is open: then OnGUI's events carry the keys)
             try
             {
@@ -169,6 +180,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (e == null) return;
             if (e.type == EventType.KeyUp)
             {
+                if (reenableOnUp != KeyCode.None && e.keyCode == reenableOnUp && !panel.Open) { reenableOnUp = KeyCode.None; SetDevices(true); }
                 if (e.keyCode == Owner.TeleportKeyCode) f7Held = false;
                 if (e.keyCode == Owner.BackKeyCode) f10Held = false;
             }

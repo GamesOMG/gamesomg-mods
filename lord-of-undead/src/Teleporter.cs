@@ -139,6 +139,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (b != null) return b;
             Vector3 from = p.transform.position;
             var squad = Followers(p, from);
+            ClearDeathFall(p);
             p.Respawn.TeleportTo(land);
             back = from;
             backLabel = null;
@@ -159,6 +160,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (b != null) return b;
             Vector3 from = p.transform.position, to = back.Value;
             var squad = Followers(p, from);
+            ClearDeathFall(p);
             p.Respawn.TeleportTo(to);
             string name = backLabel;
             back = from;
@@ -192,6 +194,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (pos.y < watchLanding.y - DropLimit || deathFall)
             {
                 watching = false;
+                ClearDeathFall(p);
                 p.Respawn.TeleportTo(watchStart);
                 back = null;
                 log.LogWarning("landing " + Fmt(watchLanding) + " dropped to y " + pos.y.ToString("0.0") + (deathFall ? " (death fall)" : "") +
@@ -249,5 +252,15 @@ namespace GamesOMG.LordOfUndeadTeleport
         }
 
         public static string Fmt(Vector3 v) => new TpTarget(v.x, v.y, v.z).ToString().Substring(4);
+
+        /// <summary>Before every move: the game sets PlayerMovement.IsFallingInDeathCollider when you enter a fall-death
+        /// zone and clears it only when you die. With god mode on you never die, so it stayed set and every later landing
+        /// read as a death fall (sitting 2026-11-28: 758 survey rows in a row). A move takes you out of the zone anyway;
+        /// entering one at the landing sets it again.</summary>
+        public static void ClearDeathFall(GamePlayer p)
+        {
+            try { if (p != null && p.Movement != null && p.Movement.IsFallingInDeathCollider) p.Movement.IsFallingInDeathCollider = false; }
+            catch (Exception) { }
+        }
     }
 }

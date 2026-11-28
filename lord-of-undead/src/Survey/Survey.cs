@@ -35,8 +35,8 @@ namespace GamesOMG.LordOfUndeadTeleport
         string mode;
         HashSet<string> done = new HashSet<string>();
         string firstFail;               // why the planned spot failed, kept on the row of the spot found in game
-        bool godWas;
-        GamePlayer godOn;               // whose infinite health the survey switched on (put back when it stops)
+        bool godWas, deadPaused;
+        GamePlayer godOn;              // whose infinite health the survey switched on (put back when it stops)
 
         // the game's own god-mode health flag (PlayerStats.InfinityHealth, what its console's "set godmode 1" sets), so a
         // level-1 character survives standing in every bandit camp and troll den; put back when the survey stops
@@ -81,6 +81,30 @@ namespace GamesOMG.LordOfUndeadTeleport
         {
             if (!running) return;
             if (p == null) { running = false; cur = null; godOn = null; say("Survey stopped: no world.", true); return; }
+            // dead (a fall-death zone kills even with god-mode health, sitting 2026-11-28): the pin it was standing on is a
+            // fail, and nothing is measured until you're alive again (a body teleported round reads as a clean landing)
+            bool dead = false;
+            try { dead = p.Stats != null && p.Stats.IsDead(); } catch (Exception) { }
+            if (dead)
+            {
+                if (cur != null)
+                {
+                    Vector3 at = p.transform.position;
+                    Write(Row(cur, mode, Teleporter.Fmt(went), Teleporter.Fmt(at), false, went.y - at.y, 0, true, false, "none", 0,
+                              Vector3.Distance(at, new Vector3(cur.PX, cur.PY, cur.PZ)), false,
+                              "killed at the landing" + (firstFail != null ? "; planned failed: " + firstFail : "")), false);
+                }
+                if (!deadPaused) { deadPaused = true; log.LogWarning("survey paused: dead"); }
+                say("Survey paused: you died. Hold Space to resurrect; it carries on by itself.", true);
+                return;
+            }
+            if (deadPaused)
+            {
+                deadPaused = false;
+                try { p.Stats.InfinityHealth = true; } catch (Exception) { }
+                log.LogInfo("survey resumed: alive again");
+                measureAt = Time.unscaledTime + Settle;
+            }
             if (cur != null)
             {
                 if (Time.unscaledTime < measureAt) return;
@@ -119,6 +143,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         void Go(GamePlayer p, Vector3 where)
         {
             went = where;
+            Teleporter.ClearDeathFall(p);
             p.Respawn.TeleportTo(where);
             measureAt = Time.unscaledTime + Settle;
         }

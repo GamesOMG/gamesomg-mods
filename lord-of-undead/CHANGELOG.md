@@ -1,7 +1,11 @@
 # Changelog: GamesOMG Teleport for Lord of Undead
 
-## 0.1.0 (not released yet: waits on the in-game survey)
+## 0.1.0 (not released yet: the survey is in; the release waits on Jason's yes)
 - First build, for Lord of Undead build 26969408 (Update #4) on BepInEx 6.0.0-be.793.
+- **Proven in game 2026-11-28** (Borg-Cube, build 26969408): it loads; F7 opens the box, the search finds a place, Enter
+  goes there; a `/tp` line goes straight there; F10 goes back and swaps back; a line with no ground under it is refused
+  with nothing moved; Copy where I stand copies a `/tp` line; two minions came along. The survey stood on 929 of the
+  map's 999 landings; the places list now holds those spots.
 - **F7** with a `/tp` line on the clipboard (the map's Copy Teleport Command) teleports straight there. With none, it
   opens the box (so does F7 when you're already standing at the copied spot): paste a line, or type a place from the map's own list (every pin: places, chests, ore, plants, camps,
   the enemies they hold), ↑ ↓ to pick, Enter goes. **F10** takes you back, and again swaps back.
@@ -12,3 +16,9 @@
 - The minions following you within 40 m come along, each to a spot the game picks beside you.
 - **Copy where I stand** puts your own spot on the clipboard as a `/tp` line.
 - While the box is open the game gets no keyboard or mouse, so typing a place never moves you.
+- Known issue: Esc that closes the box can also open the game's pause menu (seen in the 2026-11-28 sitting). This build
+  hands the game its keyboard back only when you let go of the key; whether that stops it is not proven in game yet (the
+  one re-test ran over a death screen, and the pause menu still opened). The game may read Esc another way.
+- With the game's god mode on (its console's `set godmode 1`), one fall-death zone no longer turns every later teleport
+  into "That landing dropped you": the game clears its fall-death flag only when you die, so each move now clears it
+  first (found in the 2026-11-28 survey, where it failed every landing after the first fall-death pin).
