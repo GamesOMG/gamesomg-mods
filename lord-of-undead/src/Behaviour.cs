@@ -46,7 +46,11 @@ namespace GamesOMG.LordOfUndeadTeleport
                 BackKey = o.BackKeyCode.ToString(),
             };
 #if SURVEY
-            survey = new Survey(o.Log, tp, o.PlaceList);
+            // the survey's own list (data/survey-list.tsv: every pin with its planned spot and plan, re-run pins first),
+            // never the release places list
+            using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("survey-list.tsv"))
+            using (var r = new System.IO.StreamReader(s))
+                survey = new Survey(o.Log, tp, SurveyList.Parse(r));
 #endif
             o.Log.LogInfo("ready: " + o.TeleportKey.Value + " teleport / panel, " + o.BackKey.Value + " back; " + o.PlaceList.Count + " places");
         }
@@ -180,6 +184,8 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (panel.Open && p == null) ClosePanel();
 #if SURVEY
             survey.Update(p, Say);
+            // dead: nothing of ours over the game's death screen (the 11-28 Esc re-test had the box open over it)
+            if (survey.PausedDead && panel.Open) ClosePanel();
 #endif
         }
 

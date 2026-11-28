@@ -33,24 +33,29 @@ namespace GamesOMG.LordOfUndeadTeleport
             while ((line = r.ReadLine()) != null)
             {
                 if (line.Length == 0 || line[0] == '#') continue;
-                var c = line.Split('\t');
-                if (c.Length < 9) throw new FormatException("places.tsv line " + (n + 1) + ": " + c.Length + " columns, want 9");
-                var p = new Place
-                {
-                    Id = c[0], Layer = c[1], LayerName = c[2], Name = c[3],
-                    Near = c[4].Length > 0 ? c[4] : null, Region = c[5].Length > 0 ? c[5] : null,
-                    X = F(c[6]), Y = F(c[7]), Z = F(c[8]), Order = n++,
-                };
-                if (c.Length >= 12) { p.PX = F(c[9]); p.PY = F(c[10]); p.PZ = F(c[11]); }
-                else { p.PX = p.X; p.PY = p.Y; p.PZ = p.Z; }
-                p.NameWords = Words(p.Name);
-                p.OtherWords = Words(p.LayerName + " " + (p.Near ?? "") + " " + (p.Region ?? ""));
-                list.Add(p);
+                list.Add(FromColumns(line.Split('\t'), n++));
             }
             return list;
         }
 
-        static float F(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+        /// <summary>One places.tsv row (the survey's list starts with the same columns).</summary>
+        internal static Place FromColumns(string[] c, int order)
+        {
+            if (c.Length < 9) throw new FormatException("places line " + (order + 1) + ": " + c.Length + " columns, want 9");
+            var p = new Place
+            {
+                Id = c[0], Layer = c[1], LayerName = c[2], Name = c[3],
+                Near = c[4].Length > 0 ? c[4] : null, Region = c[5].Length > 0 ? c[5] : null,
+                X = F(c[6]), Y = F(c[7]), Z = F(c[8]), Order = order,
+            };
+            if (c.Length >= 12) { p.PX = F(c[9]); p.PY = F(c[10]); p.PZ = F(c[11]); }
+            else { p.PX = p.X; p.PY = p.Y; p.PZ = p.Z; }
+            p.NameWords = Words(p.Name);
+            p.OtherWords = Words(p.LayerName + " " + (p.Near ?? "") + " " + (p.Region ?? ""));
+            return p;
+        }
+
+        internal static float F(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
         internal static string[] Words(string s)
         {

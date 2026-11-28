@@ -4,8 +4,9 @@
 - First build, for Lord of Undead build 26969408 (Update #4) on BepInEx 6.0.0-be.793.
 - **Proven in game 2026-11-28** (Borg-Cube, build 26969408): it loads; F7 opens the box, the search finds a place, Enter
   goes there; a `/tp` line goes straight there; F10 goes back and swaps back; a line with no ground under it is refused
-  with nothing moved; Copy where I stand copies a `/tp` line; two minions came along. The survey stood on 929 of the
-  map's 999 landings; the places list now holds those spots.
+  with nothing moved; Copy where I stand copies a `/tp` line; two minions came along. The first landing survey
+  logged no alive flag and measured some rows on a dead character: those pins are out of the places list until the
+  fixed survey (every row: time, HP, alive before the teleport and at the measurement) stands on them again.
 - **F7** with a `/tp` line on the clipboard (the map's Copy Teleport Command) teleports straight there. With none, it
   opens the box (so does F7 when you're already standing at the copied spot): paste a line, or type a place from the map's own list (every pin: places, chests, ore, plants, camps,
   the enemies they hold), ↑ ↓ to pick, Enter goes. **F10** takes you back, and again swaps back.

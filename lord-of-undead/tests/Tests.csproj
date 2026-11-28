@@ -1,5 +1,5 @@
 <!-- The checks that run without the game: the /tp parser, the place list and its search, and the landing rule over every
-     place (never on the pin, always near it). Run: dotnet run, project tests. -->
+     place (never on the pin, always near it), the survey list and the survey's verdict on a landing. Run: dotnet run, project tests. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -12,5 +12,8 @@
     <Compile Include="Program.cs" />
     <Compile Include="../src/TpLine.cs" />
     <Compile Include="../src/Places.cs" />
+    <!-- the survey build's pure parts: its list and the verdict on one landing -->
+    <Compile Include="../src/Survey/SurveyList.cs" />
+    <Compile Include="../src/Survey/Verdict.cs" />
   </ItemGroup>
 </Project>

@@ -41,6 +41,8 @@
     <Compile Include="src/Survey/*.cs" Condition="'$(Survey)' == 'true'" />
     <!-- every pin of the map with its landing (gamesomg-site tools/lord-of-undead-map/tp/landings.py) -->
     <EmbeddedResource Include="data/places.tsv" LogicalName="places.tsv" />
+    <!-- the survey's own list (gamesomg-site tools/lord-of-undead-map/tp/rerun.py): every pin, the re-run ones first -->
+    <EmbeddedResource Include="data/survey-list.tsv" LogicalName="survey-list.tsv" Condition="'$(Survey)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(Deps)/dotnet/System.Private.CoreLib.dll" Private="false" />

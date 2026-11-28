@@ -1,7 +1,7 @@
 # GamesOMG Teleport for Lord of Undead: every pin of gamesomg.com/lord-of-undead-map/ with a landing.
 # Written by gamesomg-site tools/lord-of-undead-map/tp/landings.py (client build 26969408). Do not hand-edit.
 # id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
-# Surveyed in game: survey.py, build 26969408. Only the pins the survey stood beside.
+# Surveyed in game: survey.py, build 26969408. Only the pins the survey stood beside: 915, 0 of them measured alive by the fixed survey, the rest from the 11-28 file (alive not logged).
 a69hpe	place	Places	Ambush		Swamp	1255	5	858	1257.2	5.3	860.0
 s7c3kf	place	Places	Bandit ambush		Swamp	1656	5	756	1655.0	5.0	759.2
 08bvp7	place	Places	Bandit camp		Valley	198	19	756	200.5	19.7	758.3
@@ -204,20 +204,6 @@ o7ncvc	pickup	Other pickups	Meadowflare	Farmhouse	Valley	233	54	299	231.3	54.1	3
 9j7591	copper	Copper Ore	Copper Ore	Graveyard	Valley	189	33	845	187.6	34.1	847.6
 9yx0vc	copper	Copper Ore	Copper Ore	Copper mine	Valley	871	35	593	867.9	35.2	593.3
 akdyst	copper	Copper Ore	Copper Ore	Troll camp	Valley	707	81	857	707.0	81.2	854.1
-ch2pe3	copper	Copper Ore	Copper Ore	Guard tower	Valley	326	77	139	325.0	79.1	136.1
-dd1q6p	copper	Copper Ore	Copper Ore	Lone grave	Valley	718	76	725	720.5	75.9	727.2
-dfrqhi	copper	Copper Ore	Copper Ore	Copper mine	Valley	864	35	583	861.0	35.3	584.3
-dwulg3	copper	Copper Ore	Copper Ore	Small cave	Valley	254	6	636	252.1	7.4	634.2
-ehxl2r	copper	Copper Ore	Copper Ore	Ponds	Valley	653	154	77	651.7	154.6	74.0
-eik5ws	copper	Copper Ore	Copper Ore	Copper mine	Valley	884	35	597	885.8	35.5	598.7
-enlkrx	copper	Copper Ore	Copper Ore	Copper mine	Valley	881	35	589	878.6	35.3	590.5
-f0txpg	copper	Copper Ore	Copper Ore	Hidden cave	Valley	672	4	602	674.3	5.7	603.6
-frr6kt	copper	Copper Ore	Copper Ore		Valley	919	25	686	921.3	25.5	684.1
-g6myj0	copper	Copper Ore	Copper Ore	Ruined house	Valley	702	7	562	704.5	7.6	561.0
-gdhhuu	copper	Copper Ore	Copper Ore	Big bandit camp	Valley	625	41	449	622.5	43.0	447.3
-h0zwjq	copper	Copper Ore	Copper Ore	Guard tower	Valley	416	59	197	418.4	60.1	197.9
-hc7bmm	copper	Copper Ore	Copper Ore	Crypt	Valley	492	40	842	494.7	42.7	841.0
-iexy18	copper	Copper Ore	Copper Ore	Militia camp	Valley	398	35	852	401.2	34.1	853.3
 j2hiao	copper	Copper Ore	Copper Ore	Copper mine	Valley	876	36	578	876.0	36.0	581.3
 j59yij	copper	Copper Ore	Copper Ore		Valley	412	34	779	411.2	33.0	781.6
 jw529f	copper	Copper Ore	Copper Ore	Bandit camp	Valley	209	24	777	210.8	24.9	774.7

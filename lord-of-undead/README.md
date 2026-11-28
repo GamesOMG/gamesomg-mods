@@ -13,8 +13,9 @@ pin on the map is in the list: places, chests, ore, plants, camps and the enemie
 The code was written with Anthropic's Claude, directed by us. The game has no teleport of its own (its hidden developer
 console spawns items and switches god mode on, nothing more), so this is the first.
 
-> ⚠ **Not released yet.** 0.1.0 is built and its offline checks pass; the in-game proof (a survey that stands on every
-> landing) has not run. There is no download until it has.
+> ⚠ **Not released yet.** 0.1.0 is built, its offline checks pass and the player flow is proven in game (2026-11-28). The
+> landing survey is being run again with a fixed survey that logs the time, HP and alive flag on every row (the first run
+> measured some rows on a dead character). There is no download until that is in and GamesOMG says go.
 
 **Built for** Lord of Undead Early Access, Steam build 26969408 (Update #4), on BepInEx 6.0.0-be.793. **Languages:** the
 panel and the place names are in English (the map's names). A `/tp` line is only numbers, so it works whatever language

@@ -73,5 +73,36 @@ Check(Places.Away(0, 0, 0, 1000) == "1.0 km north", "north is +Z: " + Places.Awa
 Check(Places.Away(0, 0, 340, 0) == "340 m east", "east is +X: " + Places.Away(0, 0, 340, 0));
 Check(Places.Away(0, 0, -100, -100) == "140 m south-west", "south-west: " + Places.Away(0, 0, -100, -100));
 
+// the survey build's list (data/survey-list.tsv, gamesomg-site rerun.py): every pin once, the re-run ones first
+string sl = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "data", "survey-list.tsv");
+var survey = SurveyList.Parse(new StringReader(File.ReadAllText(sl)));
+Check(survey.Count > places.Count, "the survey list holds every pin, more than the places list (" + survey.Count + ")");
+Check(survey.Select(s => s.P.Id).Distinct().Count() == survey.Count, "survey pins are unique");
+Check(places.All(p => survey.Any(s => s.P.Id == p.Id)), "every place of the release list is in the survey list");
+Check(survey.Take(15).Select(s => s.P.Id).Contains("bgr593") && survey[0].Plan == "rim", "the corpse-measured pins lead, bgr593 on the pit's rim");
+Check(survey.Where(s => s.P.Layer == "cave").All(s => s.Plan == "entrance" && s.Aux != null), "every cave stands at its mouth (with its surface pin)");
+Check(survey.Count(s => s.Plan == "rim") == 3, "three pins on the Open mine pit's rim");
+
+// the verdict on one landing (Verdict.cs; the site's survey.py decides the same way)
+Reading Good() => new Reading { Grounded = true, WalkOut = true, Path = "complete", PathM = 6, ReachM = 1.2f, PinM = 3 };
+void V(Reading r, Danger want, string what) { var d = Verdict.Of(r, out string why); Check(d == want, what + ": " + Verdict.Name(d) + " (" + why + ")"); }
+V(Good(), Danger.Green, "solid, nothing close");
+var am = Good(); am.Hostiles = 3; V(am, Danger.Amber, "enemies close");
+var wa = Good(); wa.InWater = true; wa.Hostiles = 2; V(wa, Danger.Red, "in water beats enemies");
+var wo = Good(); wo.WalkOut = false; V(wo, Danger.Red, "can't walk out");
+var fr = Good(); fr.Path = "partial"; fr.ReachM = 8; V(fr, Danger.Red, "the walkable ground ends 8 m short");
+var pa = Good(); pa.Path = "partial"; pa.ReachM = 3; V(pa, Danger.Green, "a partial path that ends beside the pin is a walk to it");
+var np = Good(); np.Path = "no navmesh near the pin"; V(np, Danger.Red, "no walkable ground near the pin");
+var lw = Good(); lw.PathM = 46; V(lw, Danger.Red, "a long walk");
+var en = Good(); en.PathM = 46; en.Entrance = true; V(en, Danger.Green, "a cave's mouth: the walk in is no warning");
+V(new Reading { Refused = true }, Danger.None, "no walkable ground: no button");
+var ng = Good(); ng.Grounded = false; V(ng, Danger.None, "not on the ground");
+var dr = Good(); dr.Drop = 4; V(dr, Danger.None, "dropped");
+var sl2 = Good(); sl2.Drift = 3.5f; V(sl2, Danger.None, "slid off");
+var df = Good(); df.DeathFall = true; V(df, Danger.None, "the fall-death flag");
+var db = Good(); db.InDeathBox = true; V(db, Danger.None, "inside a fall-death box");
+var op = Good(); op.PinM = 1; V(op, Danger.None, "on the pin");
+var both = Good(); both.InWater = true; both.Grounded = false; V(both, Danger.None, "no ground beats water");
+
 Console.WriteLine((fails == 0 ? "PASS" : "FAIL") + ": " + (checks - fails) + " of " + checks + " checks, " + places.Count + " places");
 return fails == 0 ? 0 : 1;
