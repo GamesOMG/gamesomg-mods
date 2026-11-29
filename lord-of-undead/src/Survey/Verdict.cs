@@ -4,7 +4,9 @@
 // kills you, and one with no ground. Everything else keeps it, coloured:
 //   green  solid landing, nothing hostile close
 //   amber  solid landing, enemies close (the card names them)
-//   red    the landing itself is risky: in water, you can't walk out, you can't walk to the pin, or the walk is long
+//   red    the landing itself is risky: in water, no walking route away, the walkable ground stops short of the pin (or
+//          no path to it), or the walk is long. "Walkable" = the game's navigation mesh, so the words say what was
+//          measured, never "you can't" (11-29; survey.py words it the same)
 //   none   no button: no ground (refused, not grounded, dropped, slid off), the game's fall-death zone, or on the pin itself
 // gamesomg-site tools/lord-of-undead-map/tp/survey.py reads the same columns and decides the same way (the site's copy is
 // the one the map shows; this one lets a sitting read the verdict live and picks between a pin's candidate spots).
@@ -45,10 +47,10 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (none.Count > 0) { why = string.Join("; ", none); return Danger.None; }
             var red = new List<string>();
             if (r.InWater) red.Add("in water");
-            if (!r.WalkOut) red.Add("you can't walk out");
+            if (!r.WalkOut) red.Add("no walking route away from the landing");
             bool reach = (r.Path == "complete" || r.Path == "partial") && r.ReachM <= ReachMax;
             if (!reach) red.Add(r.Path == "complete" || r.Path == "partial"
-                ? "you can't walk right up to it (" + M(r.ReachM) + " off the nearest walkable ground)"
+                ? "the walkable ground stops " + M(r.ReachM) + " short of it"
                 : "no walking path to it");
             else if (r.PathM > LongWalk && !r.Entrance) red.Add("a long walk to it (" + M(r.PathM) + ")");
             if (red.Count > 0) { why = string.Join("; ", red); return Danger.Red; }

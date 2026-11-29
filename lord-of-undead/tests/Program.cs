@@ -43,11 +43,16 @@ var places = Places.Parse(new StringReader(File.ReadAllText(tsv)));
 int rows = File.ReadAllLines(tsv).Count(l => l.Length > 0 && l[0] != '#');
 Check(places.Count == rows && rows > 0, "every row of places.tsv parses (" + places.Count + " of " + rows + ")");
 Check(places.Select(p => p.Id).Distinct().Count() == places.Count, "place ids are unique");
+// a cave's landing is its mouth (2 m out from where the walk first sees the sky) and the Open mine's fall-death pins land
+// on the pit's rim (rings out to 30 m): those two plans may stand farther off; the rest stay beside the pin (11-29)
+var planOf = SurveyList.Parse(new StringReader(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "data", "survey-list.tsv"))))
+    .ToDictionary(s => s.P.Id, s => s.Plan);
 foreach (var p in places)
 {
     double d = Math.Sqrt((p.X - p.PX) * (p.X - p.PX) + (p.Z - p.PZ) * (p.Z - p.PZ));
     // the landing rule: beside the pin (rings of 1.5-10 m, /tp rounds to whole metres), never on it
-    if (d < 1.0 || d > 11.5) Check(false, "landing of " + p.Id + " " + p.Title + " is " + d.ToString("0.0") + " m from its pin");
+    double max = planOf.TryGetValue(p.Id, out var plan) && (plan == "entrance" || plan == "rim") ? 31.0 : 11.5;
+    if (d < 1.0 || d > max) Check(false, "landing of " + p.Id + " " + p.Title + " is " + d.ToString("0.0") + " m from its pin");
     if (string.IsNullOrWhiteSpace(p.Name)) Check(false, p.Id + " has no name");
 }
 Check(true, "landing distances");
