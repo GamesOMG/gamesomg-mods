@@ -23,6 +23,7 @@
     <Deterministic>true</Deterministic>
     <Deps>.deps/bepinex</Deps>
     <Interop>.deps/interop</Interop>
+    <SurveyList Condition="'$(SurveyList)' == ''">survey-list.tsv</SurveyList>
   </PropertyGroup>
   <!-- the test-only survey build: -p:Survey=true. Its own DLL name and folders; src/Survey/ is compiled only here, and
        release.ps1 refuses a release DLL that carries it. It never ships. -->
@@ -42,7 +43,9 @@
     <!-- every pin of the map with its landing (gamesomg-site tools/lord-of-undead-map/tp/landings.py) -->
     <EmbeddedResource Include="data/places.tsv" LogicalName="places.tsv" />
     <!-- the survey's own list (gamesomg-site tools/lord-of-undead-map/tp/rerun.py): every pin, the re-run ones first -->
-    <EmbeddedResource Include="data/survey-list.tsv" LogicalName="survey-list.tsv" Condition="'$(Survey)' == 'true'" />
+    <!-- -p:SurveyList=survey-list-walk.tsv embeds another list under the same name (the 12-01 walk test's: the red and
+         no-button pins and every cave, gamesomg-site rerun.py walk), so data/survey-list.tsv (every pin) stays as the tests want it -->
+    <EmbeddedResource Include="data/$(SurveyList)" LogicalName="survey-list.tsv" Condition="'$(Survey)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(Deps)/dotnet/System.Private.CoreLib.dll" Private="false" />
@@ -70,6 +73,7 @@
     <Reference Include="$(Interop)/Unity.InputSystem.dll" Private="false" />
     <Reference Include="$(Interop)/Assembly-CSharp.dll" Private="false" />
     <Reference Include="$(Interop)/R3.dll" Private="false" Condition="'$(Survey)' == 'true'" />
+    <Reference Include="$(Interop)/UnityEngine.TerrainModule.dll" Private="false" Condition="'$(Survey)' == 'true'" />
   </ItemGroup>
   <Target Name="GeneratePluginVersion" BeforeTargets="BeforeCompile;CoreCompile">
     <WriteLinesToFile File="$(IntermediateOutputPath)PluginVersion.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"

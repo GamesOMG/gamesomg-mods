@@ -5,7 +5,9 @@
 //           entrance  a cave: the mouth of it (where the walking path from inside to the surface first sees the sky),
 //                     then the nearest walkable spot, then the planned one
 //           rim       a pin down a fall-death pit: the nearest walkable spot outside every fall-death box, nothing else
-//   aux     x y z     entrance: the surface pin the path walks out to (the place pin of the same name)
+//           cave      (12-01 walk list) a cave: the floor beside the pin on its own level first, then the mouth, the
+//                     nearest walkable spot, the planned one. Every "planned" pin also tries that floor last
+//   aux     x y z     entrance / cave: the surface pin the path walks out to (the place pin of the same name)
 // The order is the order of the file: the re-run pins first, then every other pin.
 using System;
 using System.Collections.Generic;
@@ -22,7 +24,7 @@ namespace GamesOMG.LordOfUndeadTeleport
 
     internal static class SurveyList
     {
-        public static readonly string[] Plans = { "planned", "entrance", "rim" };
+        public static readonly string[] Plans = { "planned", "entrance", "rim", "cave" };
 
         public static List<SurveyPin> Parse(TextReader r)
         {
@@ -37,7 +39,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                 var s = new SurveyPin { P = Places.FromColumns(c, n++), Plan = c[12] };
                 if (Array.IndexOf(Plans, s.Plan) < 0) throw new FormatException("survey-list " + c[0] + ": plan \"" + s.Plan + "\"");
                 if (c.Length >= 16 && c[13].Length > 0) s.Aux = new[] { Places.F(c[13]), Places.F(c[14]), Places.F(c[15]) };
-                if (s.Plan == "entrance" && s.Aux == null) throw new FormatException("survey-list " + c[0] + ": entrance with no surface point");
+                if ((s.Plan == "entrance" || s.Plan == "cave") && s.Aux == null) throw new FormatException("survey-list " + c[0] + ": " + s.Plan + " with no surface point");
                 list.Add(s);
             }
             return list;

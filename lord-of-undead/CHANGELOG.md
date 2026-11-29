@@ -15,6 +15,9 @@
 - Moves you with the game's own teleport (`PlayerRespawn.TeleportTo`, the one its Teleport Stone uses), to a spot
   snapped to the game's walkable NavMesh within 4 m of the line, on the same level. No walkable ground: refused, nothing
   moves.
+- A landing the survey stood on (a line copied from the map, matched to its place) may be a floor the NavMesh does
+  not cover, such as a cave interior: there it lands on that floor at the line's own height, when no NavMesh is on that
+  level and your body fits (added for the 2026-12-01 cave walk test; any other line keeps the NavMesh rule).
 - Watches every landing for 3 s: a drop of more than 8 m, or the game's fall-death zone, puts you back where you stood.
 - The minions following you within 40 m come along, each to a spot the game picks beside you.
 - **Copy where I stand** puts your own spot on the clipboard as a `/tp` line.

@@ -20,6 +20,14 @@
 // how close that gets you to the pin, whether you can walk out (a complete path 40 m off in some direction), the hostile
 // characters within 30 m (the game's own team check, named by their objects), closed doors near the pin.
 // gamesomg-tp-survey-state.txt holds one line: what the survey is doing now (the sitting's watcher reads it).
+// 12-01 (Walk.cs): where the NavMesh does not reach the pin, the WALK TEST drives the player's own CharacterController
+// there and logs how close it got (walk_m, walk_len, walk_stop); where no NavMesh route leads away (and the pin is
+// reached), a way out found by the colliders is walked from the landing (out_m, out_len, out_stop). Every walk's frames
+// go to gamesomg-tp-survey-walk.tsv. A "floor" spot stands on the physical floor 2.5-4 m beside the pin on the pin's own
+// level (a cave floor the NavMesh does not cover); a "cave" pin tries it first. line_m: where the map's whole-metre /tp
+// line lands through the release teleport (Teleporter.Resolve, floor allowed), from where it stood. terrain_dy: the
+// pin's height over the terrain under it (negative = underground); sky: what a ray straight up meets over the landing
+// and over the pin (collider/layer +height), so a "roof" can be named.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -42,7 +50,9 @@ namespace GamesOMG.LordOfUndeadTeleport
         const int AllAreas = -1, Sky = ~(1 << 2);
         internal const string Header = "id\tlayer\tname\tplan\tmode\tplanned\twent\tstood\tt_go\thp_go\tdead_go\tt_meas\thp_meas\tdead_meas\t" +
             "frames_alive\tgrounded\tdrop_m\tdrift_m\tdeath_fall\tdeath_box_m\tin_water\tpath\tpath_m\treach_m\tpin_nav_m\tpin_m\twalk_out\t" +
-            "hostiles\thostile_names\tdoors\tdanger\tnote";
+            "hostiles\thostile_names\tdoors\twalk_m\twalk_len\twalk_stop\twalk_frames\tout_m\tout_len\tout_stop\tline_m\tterrain_dy\tsky\t" +
+            "danger\tnote";
+        const string WalkHeader = "id\tmode\tkind\tframe\tt\tpos\tpoint\tto_end_m\tgrounded\tours_m";
         const string DeathHeader = "time\tid\tname\tmode\twent\tat\thp_go\tframes_alive\tnote";
 
         readonly ManualLogSource log;
@@ -51,8 +61,14 @@ namespace GamesOMG.LordOfUndeadTeleport
         readonly string file = Path.Combine(Paths.BepInExRootPath, "gamesomg-tp-survey.tsv");
         readonly string deathFile = Path.Combine(Paths.BepInExRootPath, "gamesomg-tp-survey-deaths.tsv");
         readonly string stateFile = Path.Combine(Paths.BepInExRootPath, "gamesomg-tp-survey-state.txt");
+        readonly string walkFile = Path.Combine(Paths.BepInExRootPath, "gamesomg-tp-survey-walk.tsv");
 
-        bool running, warm, settling, pausedDead;
+        enum Phase { None, Settle, WalkIn, Back, Route, WalkOut }
+        Phase phase;
+        Walker walker;
+        Route route;
+        Attempt att;
+        bool running, warm, pausedDead;
         float readySince = -1, aliveSince = -1, measureAt;
         int index, rows, frames;
         readonly int[] byDanger = new int[4];
@@ -83,7 +99,12 @@ namespace GamesOMG.LordOfUndeadTeleport
 
         sealed class Attempt
         {
-            public string Mode, Row;
+            public string Mode, Row, WentS = "", StoodS = "", Names = "", Doors = "", WalkStop = "", OutStop = "", Sky = "";
+            public Vector3 Went, Stood;
+            public Alive Go, At;
+            public int Frames, WalkFrames;
+            public Reading R;
+            public float Box = 999f, PinNav = 999f, OutLen, TerrainDy = 999f;
             public Danger D;
         }
 
@@ -127,7 +148,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         {
             if (running)
             {
-                running = false; settling = false; pausedDead = false; cur = null; God(p, false);
+                running = false; phase = Phase.None; pausedDead = false; cur = null; God(p, false);
                 State("stopped (F9)");
                 say("Survey stopped. F9 resumes where it was (the pin in flight starts again).", false);
                 log.LogInfo("survey stopped by F9 at " + Now());
@@ -157,9 +178,10 @@ namespace GamesOMG.LordOfUndeadTeleport
                     if (c.Length > 1) deaths[c[1]] = (deaths.TryGetValue(c[1], out int k) ? k : 0) + 1;
                 }
             else File.WriteAllText(deathFile, DeathHeader + "\n");
+            if (!File.Exists(walkFile)) File.WriteAllText(walkFile, WalkHeader + "\n");
             ReadScene();
             index = 0; rows = 0; Array.Clear(byDanger, 0, 4);
-            running = true; warm = false; readySince = -1; settling = false; pausedDead = false; cur = null;
+            running = true; warm = false; readySince = -1; phase = Phase.None; pausedDead = false; cur = null;
             God(p, true);
             int left = list.Count(s => !done.Contains(s.P.Id));
             say("Survey started: " + left + " pins to stand on (" + done.Count + " already in the file). F9 stops.", false);
@@ -198,7 +220,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         public void Update(GamePlayer p, Action<string, bool> say)
         {
             if (!running) return;
-            if (p == null) { running = false; settling = false; cur = null; godOn = null; State("stopped: no world"); say("Survey stopped: no world.", true); return; }
+            if (p == null) { running = false; phase = Phase.None; cur = null; godOn = null; State("stopped: no world"); say("Survey stopped: no world.", true); return; }
             var now = Read(p);
             if (!Ok(now))
             {
@@ -209,12 +231,14 @@ namespace GamesOMG.LordOfUndeadTeleport
                     if (cur != null)
                     {
                         Vector3 at = p.transform.position;
-                        File.AppendAllText(deathFile, string.Join("\t", now.T, cur.P.Id, cur.P.Name, settling ? mode : "between spots",
-                            settling ? Teleporter.Fmt(went) : "", Teleporter.Fmt(at), settling ? F(go.Hp) : "", settling ? frames.ToString() : "",
+                        bool inSpot = phase != Phase.None;
+                        File.AppendAllText(deathFile, string.Join("\t", now.T, cur.P.Id, cur.P.Name, inSpot ? mode + (phase != Phase.Settle ? " (" + phase + ")" : "") : "between spots",
+                            inSpot ? Teleporter.Fmt(went) : "", Teleporter.Fmt(at), inSpot ? F(go.Hp) : "", inSpot ? frames.ToString() : "",
                             "dead=" + (now.Dead ? 1 : 0) + " hp=" + F(now.Hp)) + "\n");
                         deaths[id] = (deaths.TryGetValue(id, out int k) ? k : 0) + 1;
                     }
-                    settling = false; step = 0; best = null; skipped.Clear(); tried.Clear();   // that pin starts again
+                    phase = Phase.None; att = null; walker = null; route = null;
+                    step = 0; best = null; skipped.Clear(); tried.Clear();   // that pin starts again
                     log.LogWarning("survey PAUSED: dead at " + now.T + " (pin " + id + ", hp " + F(now.Hp) + "); no row for it");
                     State("paused-dead since " + now.T + " pin " + id);
                 }
@@ -236,17 +260,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                 }
                 warm = false; readySince = -1;
             }
-            if (settling)
-            {
-                frames++;
-                if (Time.unscaledTime < measureAt) return;
-                settling = false;
-                var a = Measure(p);
-                if (a == null) return;                                  // died at the measurement: paused above next frame
-                if (best == null || a.D < best.D) best = a;
-                if (a.D <= Danger.Amber) { Finish(now); return; }
-                return;                                                  // next spot on the next frame
-            }
+            if (phase != Phase.None) { Spotting(p, now); return; }
             if (!warm)
             {
                 bool ready = Teleporter.Blocked(p) == null;
@@ -270,8 +284,9 @@ namespace GamesOMG.LordOfUndeadTeleport
                     return;
                 }
                 cur = list[index++];
-                steps = cur.Plan == "entrance" ? new[] { "entrance", "nearest", "planned" }
-                      : cur.Plan == "rim" ? new[] { "rim" } : new[] { "planned", "nearest" };
+                steps = cur.Plan == "cave" ? new[] { "floor", "entrance", "nearest", "planned" }
+                      : cur.Plan == "entrance" ? new[] { "entrance", "nearest", "planned" }
+                      : cur.Plan == "rim" ? new[] { "rim" } : new[] { "planned", "nearest", "floor" };
                 step = 0; best = null; skipped.Clear(); tried.Clear();
                 if (rows % 25 == 0) say("Survey: " + rows + " rows, " + (list.Count - done.Count) + " to go. F9 stops.", false);
             }
@@ -288,7 +303,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                 Teleporter.ClearDeathFall(p);
                 p.Respawn.TeleportTo(spot);
                 measureAt = Time.unscaledTime + Settle;
-                settling = true;
+                phase = Phase.Settle;
                 State("running " + rows + "/" + list.Count + " " + cur.P.Id + " " + m);
                 return;
             }
@@ -310,7 +325,9 @@ namespace GamesOMG.LordOfUndeadTeleport
                 // no teleport: the live check of this frame stands for both (alive before, alive "at the measurement")
                 var r = new Reading { Refused = true };
                 Verdict.Of(r, out string why);
-                row = Row(cur, "refused", "", "", now, now, 0, r, 999, 999, 999, "", "", Danger.None, why + ": " + string.Join("; ", skipped));
+                var pin = new Vector3(cur.P.PX, cur.P.PY, cur.P.PZ);
+                var a = new Attempt { Mode = "refused", Go = now, At = now, R = r, D = Danger.None, TerrainDy = TerrainDy(pin), Sky = "pin: " + SkyOver(pin) };
+                row = Row(cur, a, why + ": " + string.Join("; ", skipped));
                 byDanger[(int)Danger.None]++;
             }
             File.AppendAllText(file, row.Replace('\n', ' ') + "\n");
@@ -341,19 +358,175 @@ namespace GamesOMG.LordOfUndeadTeleport
             r.InDeathBox = box <= 0f;
             string names = Hostiles(p, pos, out r.Hostiles);
             string doors = Doors(pin);
-            var d = Verdict.Of(r, out string why);
-            return new Attempt { Mode = mode, D = d, Row = Row(cur, mode, Teleporter.Fmt(went), Teleporter.Fmt(pos), go, at, frames, r, box, pinNav, r.ReachM, names, doors, d, why) };
+            // where the map's whole-metre /tp line for this spot lands through the release teleport (the floor allowed: a
+            // surveyed landing is a place of the release list)
+            var line = new TpTarget(Mathf.Round(pos.x), Mathf.Round(pos.y), Mathf.Round(pos.z));
+            string lineNote = "";
+            if (tp.Resolve(p, line, out Vector3 lands, out string lineWhy, floorOk: true)) r.LineM = R1(Vector3.Distance(lands, pos));
+            else { r.LineM = 999f; lineNote = "the /tp line " + line + " is refused: " + lineWhy; }
+            return new Attempt
+            {
+                Mode = mode, R = r, Went = went, Stood = pos, WentS = Teleporter.Fmt(went), StoodS = Teleporter.Fmt(pos), Go = go, At = at,
+                Frames = frames, Box = box, PinNav = pinNav, Names = names, Doors = doors, TerrainDy = TerrainDy(pin),
+                Sky = "landing: " + SkyOver(pos) + "; pin: " + SkyOver(pin), OutStop = lineNote,
+            };
         }
 
-        string Row(SurveyPin s, string m, string wentS, string stood, Alive a0, Alive a1, int fr, Reading r, float box, float pinNav,
-                   float reach, string names, string doors, Danger d, string note)
+        // ── after the measurement: the walk test, the way out, then the verdict ───────────────────────────────
+        void Spotting(GamePlayer p, Alive now)
+        {
+            if (phase == Phase.Settle)
+            {
+                frames++;
+                if (Time.unscaledTime < measureAt) return;
+                att = Measure(p);
+                if (att == null) { phase = Phase.None; return; }        // died at the measurement: paused next frame
+                var r = att.R;
+                bool mesh = (r.Path == "complete" || r.Path == "partial") && r.ReachM <= Verdict.ReachMax;
+                if (mesh) { AfterWalkIn(p, now); return; }
+                var pin = new Vector3(cur.P.PX, cur.P.PY, cur.P.PZ);
+                walker = new Walker(WalkPoints(att.Stood, pin), 15f, BoxGap, cur.P.Id + "\t" + mode + "\tin");
+                phase = Phase.WalkIn;
+                State("running " + rows + "/" + list.Count + " " + cur.P.Id + " " + mode + " walk in");
+                return;
+            }
+            if (phase == Phase.WalkIn)
+            {
+                att.WalkFrames++;
+                if (!walker.Step(p)) return;
+                att.R.Walked = true; att.R.WalkM = R1(Math.Min(walker.Best, 999f)); att.R.WalkLen = R1(walker.Len); att.WalkStop = walker.Stop;
+                Log(walker);
+                AfterWalkIn(p, now);
+                return;
+            }
+            if (phase == Phase.Back)
+            {
+                if (Time.unscaledTime < measureAt) return;
+                route = new Route(p, att.Stood, WalkOut);
+                phase = Phase.Route;
+                State("running " + rows + "/" + list.Count + " " + cur.P.Id + " " + mode + " way out: searching");
+                return;
+            }
+            if (phase == Phase.Route)
+            {
+                if (!route.Step(250)) return;
+                if (!route.Found) { att.OutStop = Join(att.OutStop, route.Why); Conclude(now); return; }
+                att.R.OutTried = true; att.OutLen = R1(route.Length);
+                walker = new Walker(route.Path, Math.Min(60f, route.Length / 3f + 8f), BoxGap, cur.P.Id + "\t" + mode + "\tout");
+                phase = Phase.WalkOut;
+                State("running " + rows + "/" + list.Count + " " + cur.P.Id + " " + mode + " way out: walking " + F(route.Length) + " m");
+                return;
+            }
+            if (phase == Phase.WalkOut)
+            {
+                att.WalkFrames++;
+                if (!walker.Step(p)) return;
+                att.R.OutM = R1(Math.Min(walker.Best, 999f));
+                att.OutStop = Join(att.OutStop, walker.Stop + " (" + route.Nodes + " steps searched)");
+                Log(walker);
+                Conclude(now);
+            }
+        }
+
+        static string Join(string a, string b) => string.IsNullOrEmpty(a) ? b : a + "; " + b;
+
+        // the way out is walked from the landing, and only where it can change the card: the NavMesh found no route
+        // away, and the pin itself is reached (by the NavMesh or the walk), else the card is red whatever it finds
+        void AfterWalkIn(GamePlayer p, Alive now)
+        {
+            var r = att.R;
+            bool reach = ((r.Path == "complete" || r.Path == "partial") && r.ReachM <= Verdict.ReachMax) || (r.Walked && r.WalkM <= Verdict.WalkMax);
+            if (r.WalkOut || !reach) { Conclude(now); return; }
+            if (Horiz(p.transform.position, att.Stood) > 0.5f || Math.Abs(p.transform.position.y - att.Stood.y) > 1f)
+            {
+                Teleporter.ClearDeathFall(p);
+                p.Respawn.TeleportTo(att.Went);
+                measureAt = Time.unscaledTime + 1.2f;
+                phase = Phase.Back;
+                return;
+            }
+            route = new Route(p, att.Stood, WalkOut);
+            phase = Phase.Route;
+        }
+
+        void Conclude(Alive now)
+        {
+            att.D = Verdict.Of(att.R, out string why);
+            att.Row = Row(cur, att, why);
+            if (best == null || att.D < best.D) best = att;
+            phase = Phase.None; walker = null; route = null;
+            if (att.D <= Danger.Amber) Finish(now);                    // else the next spot on the next frame
+        }
+
+        void Log(Walker w) { try { File.AppendAllText(walkFile, w.Log); } catch (Exception) { } }
+
+        // the walk to the pin: the NavMesh path's corners from the landing toward the walkable ground nearest the pin (as
+        // far as it goes), then straight at the pin
+        static List<Vector3> WalkPoints(Vector3 from, Vector3 pin)
+        {
+            var pts = new List<Vector3>();
+            var goal = NearestWalkable(pin, out _);
+            if (goal != null && NavMesh.SamplePosition(from, out NavMeshHit a, 2f, AllAreas))
+            {
+                var path = new NavMeshPath();
+                if (NavMesh.CalculatePath(a.position, goal.Value, AllAreas, path) && path.status != NavMeshPathStatus.PathInvalid)
+                {
+                    var c = path.corners;
+                    for (int i = 1; i < c.Length; i++) pts.Add(c[i]);
+                }
+            }
+            pts.Add(pin);
+            return pts;
+        }
+
+        string Row(SurveyPin s, Attempt a, string note)
         {
             var p = s.P;
-            return string.Join("\t", p.Id, p.Layer, p.Name, s.Plan, m, Teleporter.Fmt(new Vector3(p.X, p.Y, p.Z)), wentS, stood,
-                a0.T, F(a0.Hp), a0.Dead ? "1" : "0", a1.T, F(a1.Hp), a1.Dead ? "1" : "0", fr.ToString(),
-                r.Grounded ? "1" : "0", F(r.Drop), F(r.Drift), r.DeathFall ? "1" : "0", F(Math.Min(box, 999f)), r.InWater ? "1" : "0",
-                r.Path, F(r.PathM), F(Math.Min(reach, 999f)), F(Math.Min(pinNav, 999f)), F(r.PinM), r.WalkOut ? "1" : "0",
-                r.Hostiles.ToString(), names, doors, Verdict.Name(d), (note ?? "").Replace('\t', ' '));
+            var r = a.R;
+            return string.Join("\t", p.Id, p.Layer, p.Name, s.Plan, a.Mode, Teleporter.Fmt(new Vector3(p.X, p.Y, p.Z)), a.WentS, a.StoodS,
+                a.Go.T, F(a.Go.Hp), a.Go.Dead ? "1" : "0", a.At.T, F(a.At.Hp), a.At.Dead ? "1" : "0", a.Frames.ToString(),
+                r.Grounded ? "1" : "0", F(r.Drop), F(r.Drift), r.DeathFall ? "1" : "0", F(Math.Min(a.Box, 999f)), r.InWater ? "1" : "0",
+                r.Path, F(r.PathM), F(Math.Min(r.ReachM, 999f)), F(Math.Min(a.PinNav, 999f)), F(r.PinM), r.WalkOut ? "1" : "0",
+                r.Hostiles.ToString(), a.Names, a.Doors,
+                r.Walked ? F(r.WalkM) : "", r.Walked ? F(r.WalkLen) : "", a.WalkStop, a.WalkFrames.ToString(),
+                r.OutTried ? F(r.OutM) : "", r.OutTried ? F(a.OutLen) : "", a.OutStop, F(Math.Min(r.LineM, 999f)),
+                F(Math.Min(a.TerrainDy, 999f)), a.Sky,
+                Verdict.Name(a.D), (note ?? "").Replace('\t', ' ')).Replace('\n', ' ');
+        }
+
+        // ── diagnostics ───────────────────────────────────────────────────────────────────────────────────────
+        // what a ray straight up from just over your head meets: "Rock big 03/Default +6.2 m", or open sky
+        static string SkyOver(Vector3 at)
+        {
+            try
+            {
+                if (Physics.Raycast(at + Vector3.up * 2.2f, Vector3.up, out RaycastHit h, 80f, Sky, QueryTriggerInteraction.Ignore))
+                {
+                    var g = h.collider != null ? h.collider.gameObject : null;
+                    return (g != null ? Clean(g.name) + "/" + LayerMask.LayerToName(g.layer) : "?") + " +" + F(h.distance + 2.2f) + " m";
+                }
+                return "open sky";
+            }
+            catch (Exception e) { return "? " + e.Message; }
+        }
+
+        // the pin's height over the terrain under it (Terrain.SampleHeight ignores the terrain's holes): below 0 = underground
+        static float TerrainDy(Vector3 pin)
+        {
+            try
+            {
+                var ts = Terrain.activeTerrains;
+                for (int i = 0; ts != null && i < ts.Length; i++)
+                {
+                    var t = ts[i];
+                    if (t == null || t.terrainData == null) continue;
+                    Vector3 o = t.transform.position, z = t.terrainData.size;
+                    if (pin.x < o.x || pin.x > o.x + z.x || pin.z < o.z || pin.z > o.z + z.z) continue;
+                    return pin.y - (t.SampleHeight(pin) + o.y);
+                }
+            }
+            catch (Exception) { }
+            return 999f;
         }
 
         // ── where a spot can be ──────────────────────────────────────────────────────────────────────────────
@@ -367,9 +540,43 @@ namespace GamesOMG.LordOfUndeadTeleport
                 return false;
             }
             if (m == "nearest") return Nearest(pin, out spot, out why);
-            if (m == "entrance") return Entrance(pin, new Vector3(s.Aux[0], s.Aux[1], s.Aux[2]), out spot, out why);
+            if (m == "entrance")
+            {
+                if (Entrance(pin, new Vector3(s.Aux[0], s.Aux[1], s.Aux[2]), out spot, out why)) return true;
+                var inside = NearestWalkable(pin, out _);
+                why += " (over the cave's walkable point: " + (inside != null ? SkyOver(inside.Value) : "none") + ")";
+                return false;
+            }
             if (m == "rim") return Rim(pin, out spot, out why);
+            if (m == "floor") return Floor(p, pin, out spot, out why);
             why = "unknown plan " + m;
+            return false;
+        }
+
+        // the physical floor 2.5-4 m beside the pin on the pin's own level, in the open from the pin (no wall between at
+        // waist height), flat enough, with room for your capsule: a cave floor the NavMesh does not cover
+        static bool Floor(GamePlayer p, Vector3 pin, out Vector3 spot, out string why)
+        {
+            spot = default; why = null;
+            int mask = Teleporter.GroundMask(p);
+            if (!Physics.Raycast(pin + Vector3.up * 1.5f, Vector3.down, out RaycastHit under, 6f, mask, QueryTriggerInteraction.Ignore))
+            { why = "no floor under the pin within 4.5 m"; return false; }
+            float fy = under.point.y;
+            int walls = Sky;
+            try { walls &= ~(1 << p.gameObject.layer); } catch (Exception) { }
+            foreach (float r in new[] { 2.5f, 3f, 3.5f, 4f })
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = k * (float)Math.PI / 8f;
+                    var c = new Vector3(pin.x + Mathf.Sin(a) * r, fy, pin.z + Mathf.Cos(a) * r);
+                    if (Physics.Linecast(new Vector3(pin.x, fy + 1f, pin.z), c + Vector3.up, out RaycastHit _, walls, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(c + Vector3.up * 1.5f, Vector3.down, out RaycastHit h, 3.5f, mask, QueryTriggerInteraction.Ignore)) continue;
+                    if (Math.Abs(h.point.y - fy) > 1.2f || Vector3.Angle(h.normal, Vector3.up) > 40f) continue;
+                    if (!Teleporter.Fits(p, h.point)) continue;
+                    spot = h.point + new Vector3(0, 0.05f, 0);
+                    return true;
+                }
+            why = "no open floor 2.5-4 m beside the pin on its level";
             return false;
         }
 

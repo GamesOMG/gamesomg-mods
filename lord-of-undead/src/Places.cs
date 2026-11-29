@@ -38,6 +38,17 @@ namespace GamesOMG.LordOfUndeadTeleport
             return list;
         }
 
+        /// <summary>The place whose landing a line is (a line copied from the map): within 1.5 m across and 2 m up or
+        /// down, the height given. A line without a height ("~") matches by x, z alone for its name, never for a floor
+        /// landing (Teleporter.Resolve wants the height).</summary>
+        public static Place At(List<Place> list, TpTarget t)
+        {
+            foreach (var pl in list)
+                if (Math.Abs(pl.X - t.X) < 1.5f && Math.Abs(pl.Z - t.Z) < 1.5f && (!t.Y.HasValue || Math.Abs(pl.Y - t.Y.Value) < 2f))
+                    return pl;
+            return null;
+        }
+
         /// <summary>One places.tsv row (the survey's list starts with the same columns).</summary>
         internal static Place FromColumns(string[] c, int order)
         {

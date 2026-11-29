@@ -87,7 +87,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             var p = Teleporter.FindPlayer();
             string blocked = Teleporter.Blocked(p);
             if (blocked != null) { Say(blocked, true); return; }
-            if (!tp.Resolve(p, t, out var land, out var why))
+            if (!tp.Resolve(p, t, out var land, out var why, floorOk: Places.At(Owner.PlaceList, t) != null))
             {
                 if (!panel.Open) OpenPanel(t.ToString());   // the line stays in the box, the reason under it
                 Say(why, true);
@@ -100,13 +100,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         }
 
         // a line copied from the map names its pin: the place whose landing it is
-        static string Named(TpTarget t)
-        {
-            foreach (var pl in Owner.PlaceList)
-                if (Math.Abs(pl.X - t.X) < 1.5f && Math.Abs(pl.Z - t.Z) < 1.5f && (!t.Y.HasValue || Math.Abs(pl.Y - t.Y.Value) < 2f))
-                    return pl.Title;
-            return null;
-        }
+        static string Named(TpTarget t) => Places.At(Owner.PlaceList, t)?.Title;
 
         void CopyHere()
         {

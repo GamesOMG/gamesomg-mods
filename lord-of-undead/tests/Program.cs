@@ -110,5 +110,34 @@ var db = Good(); db.InDeathBox = true; V(db, Danger.None, "inside a fall-death b
 var op = Good(); op.PinM = 1; V(op, Danger.None, "on the pin");
 var both = Good(); both.InWater = true; both.Grounded = false; V(both, Danger.None, "no ground beats water");
 
+// the 12-01 walk test (Walk.cs): the player's own controller where the NavMesh said no; survey.py decides the same
+var wk = Good(); wk.Path = "no navmesh here"; wk.ReachM = 999; wk.Walked = true; wk.WalkM = 1.8f; wk.WalkLen = 2.2f;
+V(wk, Danger.Green, "off the NavMesh, but walking reaches the pin");
+var ws = Good(); ws.Path = "partial"; ws.ReachM = 6; ws.Walked = true; ws.WalkM = 5.2f; ws.WalkLen = 8;
+V(ws, Danger.Red, "walking stops 5 m short");
+Check(Verdict.Of(ws, out string wsWhy) == Danger.Red && wsWhy == "walking there stops 5 m short of it", "the card says what the walk measured: " + wsWhy);
+var wl = Good(); wl.Path = "none"; wl.Walked = true; wl.WalkM = 2.4f; wl.WalkLen = 31; V(wl, Danger.Red, "reached by a 31 m walk: a long walk");
+var w3 = Good(); w3.Path = "none"; w3.Walked = true; w3.WalkM = 3.1f; V(w3, Danger.Red, "3.1 m is not within 3 m");
+var ow = Good(); ow.WalkOut = false; ow.OutTried = true; ow.OutM = 1.1f; V(ow, Danger.Green, "no NavMesh route away, but the way out walked");
+var os = Good(); os.WalkOut = false; os.OutTried = true; os.OutM = 9; V(os, Danger.Red, "the way out walked stops 9 m short");
+Check(Verdict.Of(os, out string osWhy) == Danger.Red && osWhy == "walking out stopped 9 m short of open ground", "its words: " + osWhy);
+var on = Good(); on.WalkOut = false; V(on, Danger.Red, "no way out found: the NavMesh words stand");
+var lm = Good(); lm.LineM = 3.4f; V(lm, Danger.None, "the /tp line lands 3.4 m off the measured spot: no button");
+var lk = Good(); lk.LineM = 0.6f; V(lk, Danger.Green, "the /tp line lands beside it");
+
+// a line copied from the map is a surveyed place (Teleporter.Resolve then allows a floor off the NavMesh)
+var cave = places.First(p => p.Layer == "cave");
+Check(Places.At(places, new TpTarget((float)Math.Round(cave.X), (float)Math.Round(cave.Y), (float)Math.Round(cave.Z)))?.Id == cave.Id, "a cave's whole-metre line is its place");
+Check(Places.At(places, new TpTarget(cave.X + 40, cave.Y, cave.Z)) == null, "40 m off is no place");
+Check(Places.At(places, new TpTarget(cave.X, cave.Y + 6, cave.Z)) == null, "6 m above (the roof) is not the place");
+
+// the walk test's own list (data/survey-list-walk.tsv, gamesomg-site rerun.py --walk): red / no-button pins and every cave
+string wlist = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "data", "survey-list-walk.tsv");
+var walkList = SurveyList.Parse(new StringReader(File.ReadAllText(wlist)));
+Check(walkList.Count > 0 && walkList.Select(x => x.P.Id).Distinct().Count() == walkList.Count, "walk list: " + walkList.Count + " pins, each once");
+Check(walkList.All(x => survey.Any(y => y.P.Id == x.P.Id)), "every walk-list pin is a map pin of the survey list");
+Check(survey.Where(x => x.P.Layer == "cave").All(c => walkList.Any(x => x.P.Id == c.P.Id && x.Plan == "cave" && x.Aux != null)), "every cave is on the walk list, floor first, with its surface pin");
+Check(walkList.Where(x => x.Plan == "planned").All(x => x.P.Layer != "cave"), "no cave on a plain plan");
+
 Console.WriteLine((fails == 0 ? "PASS" : "FAIL") + ": " + (checks - fails) + " of " + checks + " checks, " + places.Count + " places");
 return fails == 0 ? 0 : 1;

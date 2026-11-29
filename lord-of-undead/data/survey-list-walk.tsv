@@ -1,0 +1,84 @@
+# GamesOMG Teleport WALK TEST list (survey build only, -p:SurveyList=survey-list-walk.tsv). Written by gamesomg-site
+# tools/lord-of-undead-map/tp/rerun.py --walk gamesomg-tp-survey.tsv. Do not hand-edit.
+# id	layer	layer name	name	near	region	x	y	z (the button's landing)	pin_x	pin_y	pin_z	plan	aux_x	aux_y	aux_z
+bgr593	copper	Copper Ore	Copper Ore	Open mine	Valley	290	23	456	265.6	21.8	455.8	rim			
+4uvviy	stone	Cobblestone	Cobblestone	Ruined house	Valley	792	37	522	793.5	34.8	519.4	planned			
+5erxa1	meadowflare	Meadowflare	Meadowflare	Bandit camp	Valley	719	124	241	719.3	118.5	238.2	planned			
+iispj2	meadowflare	Meadowflare	Meadowflare	Gallows	Valley	358	18	316	357.6	8.7	314.0	planned			
+of9vcb	meadowflare	Meadowflare	Meadowflare		Valley	628	119	256	628.4	114.3	253.8	planned			
+ohh6tg	meadowflare	Meadowflare	Meadowflare		Valley	418	34	246	418.4	20.1	243.3	planned			
+pjzxoo	meadowflare	Meadowflare	Meadowflare	Troll camp	Valley	731	87	823	731.3	81.5	820.9	planned			
+fbs0p4	firebloom	Firebloom	Firebloom	Logging site	Valley	279	65	212	279.4	46.5	209.4	planned			
+xe3c6r	firebloom	Firebloom	Firebloom		Valley	134	41	922	134.1	32.8	919.0	planned			
+xzya2b	firebloom	Firebloom	Firebloom	Big bandit camp	Valley	695	45	459	695.0	36.0	456.8	planned			
+05anhc	bandits	Bandits	Swamp Marksman	Bandit tower	Swamp	1274	12	946	1274.3	5.7	943.7	planned			
+vkphtj	spiders	Spiders	Hollow-weaver	Shaman's cave	Swamp	1626	14	654	1625.7	6.2	651.3	planned			
+5jtpgf	trolls	Trolls	Troll	Troll tower	Swamp	1521	5	924	1521.0	27.1	920.5	planned			
+rgdn7y	trolls	Trolls	Troll	Troll camp	Swamp	1838	5	748	1840.5	26.8	748.0	planned			
+rbovei	trolls	Trolls	Troll Hunter	Sky totem	Swamp	1529	22	809	1527.9	20.4	811.6	planned			
+vp095o	trolls	Trolls	Troll Witch Doctor	Troll tower	Swamp	1835	12	614	1835.8	34.3	616.4	planned			
+1cr1i0	animals	Animals	Boar, Deer	Farmhouse	Valley	228	54	306	227.8	64.2	302.8	planned			
+hohaq6	animals	Animals	Mirelurker, Dragonfly		Swamp	1906	16	569	1906.3	6.2	566.5	planned			
+cjjvts	place	Places	Bandit camp		Valley	690	130	197	689.5	96.7	194.5	planned			
+341d23	place	Places	Gate outpost		Valley	966	25	753	965.6	17.3	750.7	planned			
+9obl39	place	Places	Giant bones		Swamp	1950	4	922	1949.6	0.7	919.7	planned			
+1v5va6	place	Places	Guard tower		Valley	452	52	190	455.7	46.4	188.7	planned			
+3vc0kq	place	Places	Guard tower		Valley	294	82	159	294.0	62.0	156.3	planned			
+4zf0s1	place	Places	Guard tower		Valley	580	88	375	579.9	46.4	372.4	planned			
+i2jpue	place	Places	Hidden cave		Swamp	1495	43	644	1494.5	37.2	642.3	planned			
+y9kkwd	place	Places	Hidden cave		Valley	644	59	785	643.6	37.5	782.4	planned			
+33at20	place	Places	Hidden crypt		Valley	868	134	788	867.0	128.7	792.7	planned			
+wwtg91	place	Places	House on the rock		Valley	539	49	254	536.4	82.4	251.5	planned			
+cmbnef	place	Places	Logging site		Valley	226	78	208	226.2	62.0	206.0	planned			
+iltrsy	place	Places	Lone grave		Valley	564	40	713	563.5	18.2	710.8	planned			
+w9rg14	place	Places	Lone grave		Valley	772	90	732	772.3	38.0	729.4	planned			
+7u9pps	place	Places	Lone house		Valley	653	85	355	653.0	53.3	351.3	planned			
+llfcau	place	Places	Ponds		Valley	705.9	96.7	89.4	705.9	96.7	86.9	planned			
+8mihfr	place	Places	Ruins with skeletons		Valley	457	25	696	458.8	33.7	698.6	planned			
+zz0b3h	place	Places	Sawmill		Valley	290	42	288	288.1	50.7	285.5	planned			
+bf1kxv	place	Places	Small cave		Valley	731	110	345	730.6	84.7	342.2	planned			
+m0zkmr	place	Places	Spider queen's lair		Swamp	1764	52	444	1761.5	67.4	442.9	planned			
+eat4ub	place	Places	Troll camp		Valley	695	86	857	695.1	44.4	855.1	planned			
+0z6odo	camp	Camps to destroy	Bandit camp		Swamp	1355	6	761	1355.0	0.8	758.1	planned			
+a7vgb5	camp	Camps to destroy	Militia camp		Swamp	1371	67	526	1370.8	59.7	523.1	planned			
+o6mjzt	camp	Camps to destroy	Troll camp		Swamp	1827	4	764	1826.7	-10.6	761.1	planned			
+boo7dk	cave	Caves	Cave	Troll pyramid	Swamp	1720	6	712	1719.9	-0.2	709.4	cave	1722.3	5.2	697.6
+031k4v	cave	Caves	Copper mine	Copper mine	Valley	889	35	591	889.4	23.8	588.4	cave	860.1	50.6	591.4
+tzrfqs	cave	Caves	Hidden cave	Hidden cave	Valley	360	12	718	357.4	4.7	726.8	cave	354.5	14.3	728.9
+pkhfa7	cave	Caves	Morkanite mine	Morkanite mine	Swamp	1160	5	698	1159.8	10.8	695.2	cave	1180.5	8.9	680.6
+rgu7hl	cave	Caves	Morkanite mine	Morkanite mine	Swamp	1190	11	656	1184.6	10.8	648.3	cave	1180.5	8.9	680.6
+pg9h43	cave	Caves	Small cave	Small cave	Valley	273	11	607	269.2	4.2	605.4	cave	275.2	12.2	616.3
+e3js7h	cave	Caves	Spider cave	Spider cave	Swamp	1018	-2	915	1009.3	-7.9	924.0	cave	1026.3	9.3	932.4
+491j0b	cave	Caves	Spider queen's lair	Spider queen's lair	Swamp	1756.5	24.7	431.9	1756.5	24.7	429.4	cave	1761.5	67.4	442.9
+edug5u	lootbox	Lootboxes	Lootbox	House on the rock	Valley	528	55	255	529.5	127.5	256.7	planned			
+g9k2g6	lootbox	Lootboxes	Lootbox	Ruins with skeletons	Valley	463	25	694	462.1	29.6	697.0	planned			
+64uje2	pickup	Other pickups	Health Potion	Shaman's cave	Swamp	1621	4	686	1621.4	4.3	684.0	planned			
+3wxhem	place	Places	Copper mine		Valley	863	34	591	860.1	50.6	591.4	planned			
+hg67ad	place	Places	Sky totem		Swamp	1540	9	857	1536.1	39.2	859.3	planned			
+kd0tzl	quest	Quest spots	Find the artifact	Troll pyramid	Swamp	1713	6	705	1711.1	6.8	702.9	planned			
+5gd6ky	cave	Caves	Cave	House on the rock	Valley	553	54	250	552.9	52.6	248.0	cave	536.4	82.4	251.5
+czuvxk	cave	Caves	Small cave	Small cave	Valley	730	91	344	730.0	91.6	340.8	cave	730.6	84.7	342.2
+at8iy1	rare	Rare chests	Rare chest	Copper mine	Valley	878	35	572	880.9	43.8	570.4	planned			
+zykrba	mid	Mid chests	Mid chest	Bandit tower	Swamp	1274	12	948	1277.2	33.3	948.0	planned			
+xcd1j2	mid	Mid chests	Mid chest	Bandit camp	Swamp	1350	6	745	1347.5	29.2	744.2	planned			
+9j85ny	mid	Mid chests	Mid chest	Hidden cave	Swamp	1476	47	671	1477.2	47.3	673.6	planned			
+wdwe8i	low	Low chests	Low chest	House	Valley	118	56	607	115.0	56.1	608.6	planned			
+8pyt73	low	Low chests	Low chest		Valley	202	64	954	202.2	89.3	950.9	planned			
+6wsgwj	low	Low chests	Low chest	Gate outpost	Valley	983	39	734	985.6	62.1	732.6	planned			
+xqlcyf	lootbox	Lootboxes	Lootbox		Valley	201	63	960	199.6	94.5	957.2	planned			
+iaxtmj	lootbox	Lootboxes	Lootbox	Guard tower	Valley	584	88	375	582.7	111.7	378.2	planned			
+f91f7v	lootbox	Lootboxes	Lootbox	Sky totem	Swamp	1540	7	864	1538.1	40.2	861.7	planned			
+ut7w4c	gear	Weapons and armour	Rogor's Shadow	Bandit tower	Swamp	1277	10	942	1277.1	35.0	945.0	planned			
+subud4	copper	Copper Ore	Copper Ore		Valley	284	15	717	280.8	24.9	716.7	planned			
+pxcc2b	copper	Copper Ore	Copper Ore	Copper mine	Valley	871	37	581	868.5	36.6	582.9	planned			
+j2hiao	copper	Copper Ore	Copper Ore	Copper mine	Valley	876	36	578	876.0	36.0	581.3	planned			
+5drxve	morkanite	Morkanite Ore	Morkanite Ore		Swamp	1265	49	570	1262.6	49.3	567.6	planned			
+2m0vkw	gem	Gems	Ruby	Morkanite mine	Swamp	1183	9	685	1182.2	9.5	681.8	planned			
+sd9v9j	gem	Gems	Topaz	Hidden cave	Swamp	1479	47	664	1479.3	47.9	660.6	planned			
+khb2gz	boss	Bosses and named enemies	Spider queen	Spider queen's lair	Swamp	1742	52	428	1742.5	51.9	424.5	planned			
+hmtx17	humans	Villagers and militia	Peasant	House on the rock	Valley	540	49	255	537.6	127.0	253.8	planned			
+wbgj27	humans	Villagers and militia	Peasant	House on the rock	Valley	540	47	259	537.8	127.0	257.1	planned			
+qajcm0	bandits	Bandits	Swamp Marksman	Bandit tower	Swamp	1274	12	949	1275.2	33.3	945.9	planned			
+1v5uk2	spiders	Spiders	Blight-creeper	Spider queen's lair	Swamp	1745	52	439	1748.9	51.9	439.3	planned			
+fs7m2b	animals	Animals	Boar	Boar shed	Valley	126	81	278	123.5	81.1	276.6	planned			
+d6fhqk	animals	Animals	Boar	Boar farm	Valley	481	7	443	481.3	6.6	440.1	planned			

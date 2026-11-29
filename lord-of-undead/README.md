@@ -58,7 +58,8 @@ restart the game. The game itself uses F1 to F4 and F8 (photo mode), so leave th
 - **It lands you beside the pin, not on it.** Every pin's line is a spot a few metres off it, on open ground at its own
   level: a cave's pin at the cave floor, a pin standing over water on the thing it stands on.
 - **It checks the landing first.** The spot is snapped to the game's own walkable ground (the NavMesh its minions walk
-  on, the one its Teleport Stone uses). No walkable ground within 4 m: it says so and moves nothing.
+  on, the one its Teleport Stone uses). No walkable ground within 4 m: it says so and moves nothing. A landing from our map that our
+  survey stood on can be a cave floor the NavMesh does not reach: that one lands on the floor itself.
 - **It watches the landing.** If you drop more than 8 m in the first 3 seconds, or hit the game's own fall-death zone, it
   puts you back where you stood.
 - **Your squad comes along.** Minions following you (your current squad) within 40 m land beside you, each where the

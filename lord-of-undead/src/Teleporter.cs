@@ -5,7 +5,10 @@
 //   1. the ground: a ray straight down at the line's x, z (from 2.5 m over its height, or from the sky for "~"), against
 //      the layers the game's own movement treats as ground (PlayerMovement.GroundLayers)
 //   2. the game's own NavMesh, the walkable ground its AI and its Teleport Stone use: the landing is the nearest NavMesh
-//      point within 4 m of that ground, on the same level. None = refused, nothing moves
+//      point within 4 m of that ground, on the same level. None = refused, nothing moves.
+//      EXCEPT a landing our in-game survey stood on alive (a line that matches a place of places.tsv): some cave
+//      interiors are not on the game's NavMesh at all (12-01 sitting), so there the floor at the line's own height is
+//      the landing, when there is no NavMesh on that level and your body fits there (the player's own capsule)
 //   3. the watch: for 3 s after the move, a drop of more than 8 m under the landing, or the game's own death-fall
 //      collider, puts you straight back where you stood
 //   4. your squad: the minions following you (PlayerSummonSquad.CurrentSquad) that are within 40 m come along, each to a
@@ -70,7 +73,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             return null;
         }
 
-        static int GroundMask(GamePlayer p)
+        internal static int GroundMask(GamePlayer p)
         {
             try
             {
@@ -89,13 +92,57 @@ namespace GamesOMG.LordOfUndeadTeleport
             return true;
         }
 
-        /// <summary>Where a line lands you, or why it can't. Moves nothing.</summary>
-        public bool Resolve(GamePlayer p, TpTarget t, out Vector3 land, out string why)
+        /// <summary>The player's own capsule (CharacterController radius and height), or the game's usual one.</summary>
+        internal static void Capsule(GamePlayer p, out float radius, out float height)
+        {
+            radius = 0.35f; height = 1.8f;
+            try { var cc = p.Movement.Controller; if (cc != null) { radius = cc.radius; height = cc.height; } } catch (Exception) { }
+        }
+
+        // made on first use, never in a type initializer (a failure there would take the whole class down)
+        static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> buf;
+        static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> Buf => buf ??= new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider>(4);
+
+        /// <summary>Your body fits standing on that floor point: nothing but you inside your capsule there.</summary>
+        internal static bool Fits(GamePlayer p, Vector3 floor)
+        {
+            Capsule(p, out float r, out float h);
+            int mask = DefaultRaycastLayers;
+            try { mask &= ~(1 << p.gameObject.layer); var cc = p.Movement.Controller; if (cc != null) mask &= ~(1 << cc.gameObject.layer); } catch (Exception) { }
+            // CheckCapsule is not in the game's stripped build; OverlapCapsule is
+            int hits = Physics.OverlapCapsuleNonAlloc(floor + Vector3.up * (r + 0.1f), floor + Vector3.up * Math.Max(r + 0.1f, h - r), r * 0.9f, Buf, mask, QueryTriggerInteraction.Ignore);
+            return Clear(p, hits);
+        }
+
+        /// <summary>None of the first n colliders of Buf is something other than you (your own body, weapon or hitbox
+        /// colliders are on other layers too: the survey checks a spot while standing on it).</summary>
+        internal static bool Clear(GamePlayer p, int n)
+        {
+            for (int i = 0; i < n && i < Buf.Length; i++)
+            {
+                var c = Buf[i];
+                if (c == null) continue;
+                try { if (p != null && c.transform.IsChildOf(p.transform)) continue; } catch (Exception) { }
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Where a line lands you, or why it can't. Moves nothing. floorOk: the line is a landing the survey
+        /// stood on (Behaviour: it matches a place), so a floor with no NavMesh on its level is allowed.</summary>
+        public bool Resolve(GamePlayer p, TpTarget t, out Vector3 land, out string why, bool floorOk = false)
         {
             land = default;
             why = null;
             int mask = GroundMask(p);
             Vector3 ground;
+            if (floorOk && t.Y.HasValue && Cast(new Vector3(t.X, t.Y.Value + 1.2f, t.Z), 4f, mask, out Vector3 floor) &&
+                !(NavMesh.SamplePosition(floor, out NavMeshHit fh, SnapRadius, AllAreas) && Math.Abs(fh.position.y - floor.y) <= SameLevel) &&
+                Fits(p, floor))
+            {
+                land = floor + new Vector3(0f, 0.05f, 0f);
+                return true;
+            }
             if (t.Y.HasValue)
             {
                 float y = t.Y.Value;
