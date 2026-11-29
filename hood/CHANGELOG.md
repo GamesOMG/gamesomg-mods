@@ -1,6 +1,6 @@
 # Changelog: GamesOMG Teleport for HOOD
 
-## 0.1.0 (not released)
+## 0.1.0 (2026-11-28)
 
 Built 2026-11-28 for HOOD Early Access 0.14.17 (Steam build 26998953, Godot 4.7.2). Tested in game the same day: every
 place's landing is a spot a live character stood on (the pin in the open, else its street door, else the pavement beside it).
