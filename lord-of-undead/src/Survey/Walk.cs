@@ -7,8 +7,11 @@
 //           gravity keeps you on the ground; nobody presses a key, so it adds no walking of its own). Stops at the
 //           end, on no progress for 0.5 s (after skipping up to 3 corners), a fall of 4 m+, the game's fall-death flag
 //           or one of its fall-death boxes under or ahead of you, or the time limit. Best = the closest it got (3D).
-//           "held still" = our Move moved you but the next frame you were back: the game fights it (the first night
-//           tells: every frame is logged to gamesomg-tp-survey-walk.tsv)
+//           "held still" = our Move moved you but the next frame you were back: the game fights it (every frame is
+//           logged to gamesomg-tp-survey-walk.tsv). Then Own switches on for the rest of the run and the survey starts
+//           that pin again: the game's movement is paused for each walk (PlayerMovement.DisableMovement, put back with
+//           EnableMovement when the walk ends, the pin is dropped or the survey stops) and the walk applies the game's
+//           own gravity value itself
 //   Route   a way out found by the colliders alone: a breadth-first search over 0.7 m steps from the landing (a wall
 //           check at knee height, the floor under the next step at most 0.65 m up or 2.1 m down, a slope under 50
 //           degrees, and room for your capsule there) until it reaches ground the NavMesh leads away from (a complete
@@ -39,6 +42,9 @@ namespace GamesOMG.LordOfUndeadTeleport
         Vector3 lastPos, winPos;
         public float Best = 999f, Len;
         public string Stop;
+        public static bool Own;            // drive with the game's movement paused (after a "held still")
+        bool paused;
+        float vy;
 
         public Walker(List<Vector3> points, float limitS, Func<Vector3, float> boxGap, string tag)
         {
@@ -54,7 +60,11 @@ namespace GamesOMG.LordOfUndeadTeleport
         {
             float now = Time.unscaledTime;
             Vector3 pos = p.transform.position;
-            if (t0 < 0) { t0 = now; winT = now; winPos = pos; lastPos = pos; lastGroundY = pos.y; }
+            if (t0 < 0)
+            {
+                t0 = now; winT = now; winPos = pos; lastPos = pos; lastGroundY = pos.y;
+                if (Own) { try { p.Movement.DisableMovement(); paused = true; } catch (Exception) { } }
+            }
             Len += H(pos, lastPos);
             lastPos = pos;
             Best = Math.Min(Best, Vector3.Distance(pos, end));
@@ -92,7 +102,15 @@ namespace GamesOMG.LordOfUndeadTeleport
             try
             {
                 var cc = p.Movement.Controller;
-                cc.Move(dir * Speed * dt);
+                var step = dir * Speed * dt;
+                if (paused)
+                {
+                    float g = 20f;
+                    try { g = Math.Max(5f, Math.Abs(p.Movement.gravity)); } catch (Exception) { }
+                    vy = cc.isGrounded && vy < 0 ? -2f : vy - g * dt;
+                    step += Vector3.up * vy * dt;
+                }
+                cc.Move(step);
                 after = p.transform.position;
             }
             catch (Exception e) { return Done(p, pos, "Controller.Move failed: " + e.Message); }
@@ -105,9 +123,18 @@ namespace GamesOMG.LordOfUndeadTeleport
             return false;
         }
 
+        /// <summary>Give the game its movement back (the walk paused it). Safe to call twice.</summary>
+        public void Release(GamePlayer p)
+        {
+            if (!paused) return;
+            paused = false;
+            try { if (p != null && p.Movement != null) p.Movement.EnableMovement(); } catch (Exception) { }
+        }
+
         bool Done(GamePlayer p, Vector3 pos, string why)
         {
-            Stop = why;
+            Release(p);
+            Stop = why + (Own ? " [own movement]" : "");
             log.Append(tag).Append('\t').Append(frame).Append("\tSTOP\t").Append(F(pos.x)).Append(' ').Append(F(pos.y)).Append(' ').Append(F(pos.z))
                .Append('\t').Append(why).Append('\t').Append(F(Best)).Append("\tlen ").Append(F(Len)).Append('\n');
             return true;

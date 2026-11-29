@@ -148,6 +148,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         {
             if (running)
             {
+                walker?.Release(p);
                 running = false; phase = Phase.None; pausedDead = false; cur = null; God(p, false);
                 State("stopped (F9)");
                 say("Survey stopped. F9 resumes where it was (the pin in flight starts again).", false);
@@ -220,7 +221,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         public void Update(GamePlayer p, Action<string, bool> say)
         {
             if (!running) return;
-            if (p == null) { running = false; phase = Phase.None; cur = null; godOn = null; State("stopped: no world"); say("Survey stopped: no world.", true); return; }
+            if (p == null) { walker = null; running = false; phase = Phase.None; cur = null; godOn = null; State("stopped: no world"); say("Survey stopped: no world.", true); return; }
             var now = Read(p);
             if (!Ok(now))
             {
@@ -237,6 +238,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                             "dead=" + (now.Dead ? 1 : 0) + " hp=" + F(now.Hp)) + "\n");
                         deaths[id] = (deaths.TryGetValue(id, out int k) ? k : 0) + 1;
                     }
+                    walker?.Release(p);
                     phase = Phase.None; att = null; walker = null; route = null;
                     step = 0; best = null; skipped.Clear(); tried.Clear();   // that pin starts again
                     log.LogWarning("survey PAUSED: dead at " + now.T + " (pin " + id + ", hp " + F(now.Hp) + "); no row for it");
@@ -394,8 +396,9 @@ namespace GamesOMG.LordOfUndeadTeleport
             {
                 att.WalkFrames++;
                 if (!walker.Step(p)) return;
-                att.R.Walked = true; att.R.WalkM = R1(Math.Min(walker.Best, 999f)); att.R.WalkLen = R1(walker.Len); att.WalkStop = walker.Stop;
                 Log(walker);
+                if (HeldStill(p)) return;
+                att.R.Walked = true; att.R.WalkM = R1(Math.Min(walker.Best, 999f)); att.R.WalkLen = R1(walker.Len); att.WalkStop = walker.Stop;
                 AfterWalkIn(p, now);
                 return;
             }
@@ -421,11 +424,24 @@ namespace GamesOMG.LordOfUndeadTeleport
             {
                 att.WalkFrames++;
                 if (!walker.Step(p)) return;
+                Log(walker);
+                if (HeldStill(p)) return;
                 att.R.OutM = R1(Math.Min(walker.Best, 999f));
                 att.OutStop = Join(att.OutStop, walker.Stop + " (" + route.Nodes + " steps searched)");
-                Log(walker);
                 Conclude(now);
             }
+        }
+
+        // the game undid our moves: from now on every walk pauses the game's movement (Walker.Own), and this pin starts
+        // again from its first spot (no row from the walk that could not move)
+        bool HeldStill(GamePlayer p)
+        {
+            if (Walker.Own || walker.Stop == null || !walker.Stop.StartsWith("held still")) return false;
+            Walker.Own = true;
+            log.LogWarning("survey: the game undid the walk's moves at " + cur.P.Id + "; every walk now pauses the game's movement; the pin starts again");
+            phase = Phase.None; att = null; walker = null; route = null;
+            step = 0; best = null; skipped.Clear(); tried.Clear();
+            return true;
         }
 
         static string Join(string a, string b) => string.IsNullOrEmpty(a) ? b : a + "; " + b;
