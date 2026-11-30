@@ -272,6 +272,7 @@ kx8fft	pickup	Other pickups	Bones	Stone circle	Valley	313.32	32.21	792.52	311.2	
 49hc70	pickup	Other pickups	Bones	Stone circle	Valley	318.37	32.6	800.35	315.6	33.0	801.5	planned			
 yw2fv5	pickup	Other pickups	Bones	Stone circle	Valley	313.48	32.21	789.02	315.6	32.6	786.9	planned			
 v0auhe	pickup	Other pickups	Bones	Stone circle	Valley	324.9	32.93	799.5	321.9	32.8	799.5	planned			
+u8on6z	pickup	Other pickups	Potion of Oblivion	Ponds	Valley	747.9	159.59	92.7	750.9	161.7	92.7	planned			
 mn0kfz	pickup	Other pickups	Magicka Potion	Shaman's cave	Swamp	1618.28	4.86	691.92	1620.4	4.3	689.8	planned			
 qo8wlj	copper	Copper Ore	Copper Ore	Bandit camp	Valley	147.72	6.88	693.08	145.6	8.1	695.2	planned			
 lnzbwn	copper	Copper Ore	Copper Ore	Graveyard	Valley	175.43	38.47	837.55	178.2	38.4	838.7	planned			
@@ -616,6 +617,7 @@ r6me37	humans	Villagers and militia	Hunter	Hunter camp	Valley	392.77	43.25	226.4
 qdrbws	humans	Villagers and militia	Peasant		Valley	398.78	6.67	486.32	400.9	6.0	484.2	planned			
 81i3tr	humans	Villagers and militia	Militiaman	Militia camp	Valley	413.1	27.96	853.5	413.1	27.8	850.5	planned			
 ms9bah	humans	Villagers and militia	Peasant		Valley	414.58	3.14	550.22	416.7	3.5	548.1	planned			
+fzrnnu	humans	Villagers and militia	Peasant, Hunter	Militia camp	Valley	419.23	26.22	840.15	422.0	27.0	839.0	planned			
 rtrich	humans	Villagers and militia	Peasant		Valley	425.1	4.34	545.5	425.1	4.1	548.5	planned			
 jvajb1	humans	Villagers and militia	Peasant		Valley	426.7	7.98	343.9	429.7	8.3	343.9	planned			
 n5apy8	humans	Villagers and militia	Peasant	Boar farm	Valley	441.77	3.61	399.85	439.0	3.7	401.0	planned			
@@ -660,6 +662,11 @@ c5cjui	humans	Villagers and militia	Miner		Valley	706.68	46.22	447.48	708.8	45.5
 itmk27	humans	Villagers and militia	Peasant	Ponds	Valley	744.78	159.95	120.52	746.9	160.5	118.4	planned			
 gqj2rt	humans	Villagers and militia	Scout	Ruined house	Valley	751.9	21.2	533.53	748.2	21.8	532.0	planned			
 azq182	humans	Villagers and militia	Hunter	Ruined house	Valley	751.6	33.13	484.3	754.6	33.2	484.3	planned			
+h6y2ms	humans	Villagers and militia	Miner, Hunter		Valley	778.63	15.45	622.45	781.4	16.0	623.6	planned			
+f6i6g9	humans	Villagers and militia	Miner	Watchtower	Valley	824.8	22.59	607.8	821.8	23.3	607.8	planned			
+3gcllq	humans	Villagers and militia	Miner	Copper mine	Valley	877.6	34.7	584.5	877.6	34.2	587.5	planned			
+niddto	humans	Villagers and militia	Militiaman, Hunter, Peasant	Gate outpost	Valley	950.98	22.48	745.22	953.1	22.9	743.1	planned			
+ld23t5	humans	Villagers and militia	Militiaman, Hunter, Peasant	Gate outpost	Valley	970.73	25.22	761.75	973.5	24.4	760.6	planned			
 h6k3a6	humans	Villagers and militia	Militiaman	Gate outpost	Valley	971.03	26.53	769.85	973.8	26.3	768.7	planned			
 p8kp9j	humans	Villagers and militia	Hunter	Gate outpost	Valley	974.98	38.56	724.68	977.1	38.2	726.8	planned			
 kx48i5	humans	Villagers and militia	Hunter	Gate outpost	Valley	982.97	28.4	776.75	980.2	28.6	775.6	planned			
@@ -670,6 +677,7 @@ ni6nqk	humans	Villagers and militia	Watchman	Militia camp	Swamp	1092.73	26.19	73
 57drmk	humans	Villagers and militia	Veteran Watchman	Militia camp	Swamp	1120.17	23.93	713.25	1117.4	24.1	712.1	planned			
 xhe1zz	humans	Villagers and militia	Watch Ranger	Militia camp	Swamp	1119.45	24.17	711.67	1118.3	24.1	708.9	planned			
 d5dsk5	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1131.5	48.58	606.0	1131.5	48.0	603.0	planned			
+57kn9w	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1140.85	48.58	611.67	1139.7	48.8	608.9	planned			
 p27obp	humans	Villagers and militia	Watch Sergeant	Sawmill	Swamp	1142.9	48.58	607.5	1142.9	48.8	610.5	planned			
 25gwgr	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1144.75	48.58	598.97	1143.6	48.0	596.2	planned			
 15nmpo	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1148.97	48.58	607.05	1146.2	48.0	605.9	planned			
@@ -679,6 +687,7 @@ qun7bx	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1150.03	48.83	587.5
 ubb31s	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1166.05	48.58	594.57	1164.9	48.0	591.8	planned			
 ti26f4	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1168.62	6.96	708.28	1166.5	7.0	710.4	planned			
 ib6r9v	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1168.8	48.58	592.6	1168.8	48.0	589.6	planned			
+j0lv3d	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1175.4	48.58	602.0	1175.4	48.8	599.0	planned			
 qr2vh2	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1174.95	9.65	695.37	1176.1	8.9	692.6	planned			
 au4vrt	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1178.08	8.63	713.82	1180.2	8.9	711.7	planned			
 84k180	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1181.3	8.9	668.8	1181.3	8.9	665.8	planned			
