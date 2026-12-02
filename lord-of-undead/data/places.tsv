@@ -1,7 +1,7 @@
 # GamesOMG Teleport for Lord of Undead: every pin of gamesomg.com/lord-of-undead-map/ with a landing.
 # Written by gamesomg-site tools/lord-of-undead-map/tp/landings.py (client build 26969408). Do not hand-edit.
 # id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
-# Surveyed in game: survey.py, build 26969408. Only the pins the survey stood beside: 991, 991 of them measured alive by the fixed survey.
+# Surveyed in game: survey.py, build 27054352. Only the pins the survey stood beside: 1000, 1000 of them measured alive by the fixed survey.
 a69hpe	place	Places	Ambush		Swamp	1255	5	858	1257.2	5.3	860.0
 s7c3kf	place	Places	Bandit ambush		Swamp	1656	5	756	1655.0	5.0	759.2
 08bvp7	place	Places	Bandit camp		Valley	198	19	756	200.5	19.7	758.3
@@ -40,16 +40,16 @@ gcguev	place	Places	Hidden cave		Valley	168	69	328	171.2	69.7	329.1
 i2jpue	place	Places	Hidden cave		Swamp	1495	43	644	1494.5	37.2	642.3
 q1uqna	place	Places	Hidden cave		Valley	645	9	615	646.4	9.2	612.1
 u5jr0f	place	Places	Hidden cave		Valley	352	16	731	354.5	14.3	728.9
-y9kkwd	place	Places	Hidden cave		Valley	644	59	785	643.6	37.5	782.4
+y9kkwd	place	Places	Hidden cave		Valley	644	60	785	643.6	37.5	782.4
 tu8nzs	place	Places	Hidden corner		Valley	796	65	444	796.0	61.7	442.0
 33at20	place	Places	Hidden crypt		Valley	868	134	788	867.0	128.7	792.7
 b6vyb9	place	Places	House		Valley	122	56	608	119.2	58.9	606.5
-wwtg91	place	Places	House on the rock		Valley	539	49	254	536.4	82.4	251.5
+wwtg91	place	Places	House on the rock		Valley	539	50	254	536.4	82.4	251.5
 bv8fdp	place	Places	Hunter camp		Valley	359	44	224	356.0	46.4	224.1
 o0gll1	place	Places	Hunter camp		Valley	196	71	503	193.6	72.0	504.4
 ecmgwk	place	Places	Knights' tower		Swamp	1046	115	610	1043.1	115.2	609.0
 r1wwcm	place	Places	Labyrinth		Swamp	1402	33	647	1400.3	33.4	645.2
-cmbnef	place	Places	Logging site		Valley	226	78	208	226.2	62.0	206.0
+cmbnef	place	Places	Logging site		Valley	226	79	208	226.2	62.0	206.0
 olcogg	place	Places	Lone coffin		Swamp	1651	10	996	1649.8	9.8	994.7
 iltrsy	place	Places	Lone grave		Valley	564	40	713	563.5	18.2	710.8
 jk63c7	place	Places	Lone grave		Valley	65	106	532	63.7	106.3	535.1
@@ -65,10 +65,10 @@ r6r6tm	place	Places	Ruined house		Valley	753	21	534	749.9	24.6	533.5
 ug3oll	place	Places	Ruined tower		Valley	208	49	573	208.9	47.7	576.1
 8mihfr	place	Places	Ruins with skeletons		Valley	457	25	696	458.8	33.7	698.6
 bi6fzc	place	Places	Sawmill		Swamp	1172	49	603	1171.8	48.6	599.9
-zz0b3h	place	Places	Sawmill		Valley	290	42	288	288.1	50.7	285.5
+zz0b3h	place	Places	Sawmill		Valley	288	46	288	288.1	50.7	285.5
 jvttmt	place	Places	Shaman's cave		Swamp	1623	4	687	1620.9	9.7	687.9
-hg67ad	place	Places	Sky totem		Swamp	1540	9	857	1536.1	39.2	859.3
-bf1kxv	place	Places	Small cave		Valley	731	110	345	730.6	84.7	342.2
+hg67ad	place	Places	Sky totem		Swamp	1536	40	862	1536.1	39.2	859.3
+bf1kxv	place	Places	Small cave		Valley	731	109	345	730.6	84.7	342.2
 bg9ddq	place	Places	Small cave		Valley	276	10	619	275.2	12.2	616.3
 gleots	place	Places	Small cave		Valley	131	74	542	132.1	77.0	538.8
 78vrdn	place	Places	Spider ambush		Swamp	1342	30	673	1343.5	30.6	675.8
@@ -100,7 +100,7 @@ o6mjzt	camp	Camps to destroy	Troll camp		Swamp	1827	4	764	1826.7	-10.6	761.1
 a7uu3t	quest	Quest spots	Black Marsh	Bandit tower	Swamp	1097	6	805	1095.9	6.5	802.7
 kd0tzl	quest	Quest spots	Find the artifact	Troll pyramid	Swamp	1713	6	705	1711.1	6.8	702.9
 wxn351	quest	Quest spots	Paladins	Crypt	Valley	529	52	828	526.3	51.4	828.3
-5gd6ky	cave	Caves	Cave	House on the rock	Valley	553	54	250	552.9	52.6	248.0
+5gd6ky	cave	Caves	Cave	House on the rock	Valley	553	57	250	552.9	52.6	248.0
 boo7dk	cave	Caves	Cave	Troll pyramid	Swamp	1720	6	712	1719.9	-0.2	709.4
 031k4v	cave	Caves	Copper mine	Copper mine	Valley	889	35	591	889.4	23.8	588.4
 tzrfqs	cave	Caves	Hidden cave	Hidden cave	Valley	360	12	718	357.4	4.7	726.8
@@ -111,7 +111,7 @@ pg9h43	cave	Caves	Small cave	Small cave	Valley	273	11	607	269.2	4.2	605.4
 e3js7h	cave	Caves	Spider cave	Spider cave	Swamp	1018	-2	915	1009.3	-7.9	924.0
 0vgeyz	rare	Rare chests	Rare chest	Crypt	Valley	541	55	837	541.0	54.6	834.1
 7w0zg6	rare	Rare chests	Rare chest	Spider queen's lair	Swamp	1755	52	466	1750.2	52.3	465.2
-at8iy1	rare	Rare chests	Rare chest	Copper mine	Valley	878	35	572	880.9	43.8	570.4
+at8iy1	rare	Rare chests	Rare chest	Copper mine	Valley	881	44	572	880.9	43.8	570.4
 gtp3o6	rare	Rare chests	Rare chest	House on the rock	Valley	548	54	252	545.6	53.7	250.8
 j8209m	rare	Rare chests	Rare chest	Gate outpost	Valley	970	30	746	972.9	30.1	747.5
 qgnr71	rare	Rare chests	Rare chest	Graveyard	Valley	207	34	844	207.5	33.5	841.0
@@ -157,7 +157,7 @@ pkp3yv	low	Low chests	Low chest	Shaman's cave	Swamp	1572	7	697	1570.0	7.2	694.5
 ryom2z	low	Low chests	Low chest	Farmhouse	Valley	514	15	609	510.8	15.0	608.9
 s8q6c8	low	Low chests	Low chest	Knights' tower	Swamp	1048	115	622	1047.8	115.2	618.8
 w507xk	low	Low chests	Low chest	Bandit stash	Valley	143	34	818	144.9	33.8	820.6
-wdwe8i	low	Low chests	Low chest	House	Valley	118	56	607	115.0	56.1	608.6
+wdwe8i	low	Low chests	Low chest	House	Valley	113	56	606	115.0	56.1	608.6
 xhqp7v	low	Low chests	Low chest	Troll tower	Swamp	1523	4	915	1524.6	4.8	912.2
 xwg0vc	low	Low chests	Low chest	Troll camp	Swamp	1936	9	467	1937.9	10.0	469.5
 0qkif5	lootbox	Lootboxes	Lootbox	Hidden cave	Valley	639	52	780	638.7	51.7	782.7
@@ -169,7 +169,7 @@ a5vxnv	lootbox	Lootboxes	Lootbox	Labyrinth	Swamp	1401	33	647	1399.5	33.9	645.0
 abn3dy	lootbox	Lootboxes	Lootbox	Morkanite mine	Swamp	1159	5	692	1156.8	5.5	687.3
 edug5u	lootbox	Lootboxes	Lootbox	House on the rock	Valley	528	55	255	529.5	127.5	256.7
 ei60vk	lootbox	Lootboxes	Lootbox	Guard tower	Valley	463	92	194	461.1	92.5	194.1
-f91f7v	lootbox	Lootboxes	Lootbox	Sky totem	Swamp	1540	7	864	1538.1	40.2	861.7
+f91f7v	lootbox	Lootboxes	Lootbox	Sky totem	Swamp	1540	41	862	1538.1	40.2	861.7
 g9k2g6	lootbox	Lootboxes	Lootbox	Ruins with skeletons	Valley	463	25	694	462.1	29.6	697.0
 gz8nkr	lootbox	Lootboxes	Lootbox	Troll hut	Valley	275	47	378	272.8	47.2	380.2
 hrbapy	lootbox	Lootboxes	Lootbox		Swamp	1304	10	996	1304.0	9.2	999.1
@@ -221,6 +221,7 @@ mn0kfz	pickup	Other pickups	Magicka Potion	Shaman's cave	Swamp	1618	6	692	1620.4
 it45zp	pickup	Other pickups	Meadowflare	Farmhouse	Valley	231	54	311	231.1	54.1	307.8
 kovcph	pickup	Other pickups	Meadowflare	Farmhouse	Valley	234	54	306	231.2	54.1	305.5
 o7ncvc	pickup	Other pickups	Meadowflare	Farmhouse	Valley	234	54	299	231.3	54.1	301.4
+u8on6z	pickup	Other pickups	Potion of Oblivion	Ponds	Valley	748	160	93	750.9	161.7	92.7
 65x7kj	pickup	Other pickups	Teleport Stone	Cultist	Valley	142	82	498	141.9	82.2	495.4
 8edahr	pickup	Other pickups	Veil Potion	Herbalist's hut	Valley	313	40	864	313.3	39.8	861.1
 07l0jm	copper	Copper Ore	Copper Ore	Watchtower	Valley	816	17	624	818.9	19.0	623.7
@@ -275,7 +276,7 @@ qo8wlj	copper	Copper Ore	Copper Ore	Bandit camp	Valley	147	9	693	145.6	8.1	695.2
 qv8hxq	copper	Copper Ore	Copper Ore	Hidden corner	Valley	796	65	444	797.7	65.5	441.5
 qvjd72	copper	Copper Ore	Copper Ore	Watchtower	Valley	823	29	591	825.8	28.5	592.1
 rgg256	copper	Copper Ore	Copper Ore	Hidden corner	Valley	792	65	441	791.9	66.1	437.9
-subud4	copper	Copper Ore	Copper Ore		Valley	284	15	717	280.8	24.9	716.7
+subud4	copper	Copper Ore	Copper Ore		Valley	282	27	719	280.8	24.9	716.7
 szemml	copper	Copper Ore	Copper Ore		Valley	608	51	874	607.6	50.2	871.2
 t2emkd	copper	Copper Ore	Copper Ore	Hidden corner	Valley	769	57	449	769.3	58.4	447.9
 tlesbe	copper	Copper Ore	Copper Ore	Copper mine	Valley	876	35	594	873.7	35.2	592.5
@@ -334,7 +335,7 @@ xqllbe	morkanite	Morkanite Ore	Morkanite Ore	Spider nest	Swamp	1480	5	800	1479.7
 4f9603	stone	Cobblestone	Cobblestone	Hidden cave	Valley	618	8	577	619.7	8.0	579.0
 4oibnt	stone	Cobblestone	Cobblestone	Open mine	Swamp	1287	42	626	1284.2	42.0	626.3
 4qe9fq	stone	Cobblestone	Cobblestone	Bandit camp	Valley	657	140	158	655.7	140.4	160.6
-4uvviy	stone	Cobblestone	Cobblestone	Ruined house	Valley	792	37	522	793.5	34.8	519.4
+4uvviy	stone	Cobblestone	Cobblestone	Ruined house	Valley	796	35	519	793.5	34.8	519.4
 556ym5	stone	Cobblestone	Cobblestone	Small cave	Valley	701	97	312	698.6	96.6	314.5
 57k1o9	stone	Cobblestone	Cobblestone		Valley	274	10	700	272.1	11.2	701.6
 5cgb4o	stone	Cobblestone	Cobblestone	Guard tower	Valley	469	69	192	472.4	69.9	192.0
@@ -506,7 +507,7 @@ jjqm8j	firebloom	Firebloom	Firebloom		Valley	626	49	716	626.2	48.5	718.7
 knopan	firebloom	Firebloom	Firebloom	Ruins with skeletons	Valley	474	21	666	471.1	20.4	667.5
 wvj1yd	firebloom	Firebloom	Firebloom	Hidden cave	Valley	331	22	763	332.4	21.8	760.0
 xe3c6r	firebloom	Firebloom	Firebloom		Valley	134	41	922	134.1	32.8	919.0
-xzya2b	firebloom	Firebloom	Firebloom	Big bandit camp	Valley	695	45	459	695.0	36.0	456.8
+xzya2b	firebloom	Firebloom	Firebloom	Big bandit camp	Valley	695	46	459	695.0	36.0	456.8
 0ek2c8	thorn	Marsh Thorn	Marsh Thorn	Militia camp	Swamp	1134	23	735	1136.9	23.3	736.0
 0is4uq	thorn	Marsh Thorn	Marsh Thorn	Spider nest	Swamp	1450	16	819	1447.7	16.2	818.0
 304772	thorn	Marsh Thorn	Marsh Thorn		Swamp	1097	9	902	1095.2	9.2	903.1
@@ -589,6 +590,7 @@ ub46rh	humans	Villagers and militia	Hunter	Gate outpost	Valley	996	28	770	995.5	
 ur9y7i	humans	Villagers and militia	Hunter	Village	Valley	510	97	103	508.5	97.1	105.7
 15nmpo	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1149	49	607	1146.2	48.0	605.9
 25gwgr	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1145	49	599	1143.6	48.0	596.2
+57kn9w	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1140	49	613	1139.7	48.8	608.9
 65fvrj	humans	Villagers and militia	Lumberjack	Ruined tower	Valley	176	54	558	178.8	52.6	558.7
 7f1mm6	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1196	49	598	1198.5	48.0	597.8
 d5dsk5	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1132	49	606	1131.5	48.0	603.0
@@ -596,6 +598,7 @@ gllpfp	humans	Villagers and militia	Lumberjack	Sawmill	Valley	304	43	275	304.3	4
 gwu9ka	humans	Villagers and militia	Lumberjack	Logging site	Valley	227	81	198	226.1	80.5	201.1
 hwuvn2	humans	Villagers and militia	Lumberjack	Logging site	Valley	265	68	214	262.1	69.2	212.5
 ib6r9v	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1169	49	593	1168.8	48.0	589.6
+j0lv3d	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1175	49	602	1175.4	48.8	599.0
 kn23of	humans	Villagers and militia	Lumberjack	Urn	Valley	173	71	294	170.9	71.5	293.1
 qcd1hp	humans	Villagers and militia	Lumberjack	Sawmill	Valley	289	42	283	285.9	42.3	283.4
 qun7bx	humans	Villagers and militia	Lumberjack	Sawmill	Swamp	1150	49	588	1152.8	49.0	586.4
@@ -616,13 +619,17 @@ h6k3a6	humans	Villagers and militia	Militiaman	Gate outpost	Valley	971	27	770	97
 rq2657	humans	Villagers and militia	Militiaman	Village	Valley	496	97	74	498.6	97.1	72.6
 vl8mlf	humans	Villagers and militia	Militiaman	Village	Valley	528	97	93	526.6	97.3	95.9
 z9jq0z	humans	Villagers and militia	Militiaman	Guard tower	Valley	300	81	166	301.7	80.3	168.1
+ld23t5	humans	Villagers and militia	Militiaman, Hunter, Peasant	Gate outpost	Valley	971	25	762	973.5	24.4	760.6
+niddto	humans	Villagers and militia	Militiaman, Hunter, Peasant	Gate outpost	Valley	951	23	745	953.1	22.9	743.1
 0cdfkq	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1196	9	661	1194.5	8.9	658.4
 1cp5po	humans	Villagers and militia	Miner	Open mine	Swamp	1282	41	594	1279.8	41.6	592.3
+3gcllq	humans	Villagers and militia	Miner	Copper mine	Valley	878	35	585	877.6	34.2	587.5
 7ykk5q	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1182	9	724	1183.6	8.4	721.6
 84k180	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1181	9	669	1181.3	8.9	665.8
 au4vrt	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1178	9	714	1180.2	8.9	711.7
 av3yg6	humans	Villagers and militia	Miner	Open mine	Swamp	1308	40	612	1308.4	40.2	615.1
 c5cjui	humans	Villagers and militia	Miner		Valley	707	46	447	708.8	45.5	449.6
+f6i6g9	humans	Villagers and militia	Miner	Watchtower	Valley	825	23	608	821.8	23.3	607.8
 j703my	humans	Villagers and militia	Miner	Village	Valley	542	95	135	539.4	94.4	136.8
 ls6s4p	humans	Villagers and militia	Miner		Valley	293	13	521	290.1	13.9	522.0
 n4woae	humans	Villagers and militia	Miner	Open mine	Swamp	1309	40	599	1306.3	39.6	600.1
@@ -633,6 +640,7 @@ t7c32c	humans	Villagers and militia	Miner		Swamp	1263	40	611	1260.1	40.4	612.2
 ti26f4	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1169	7	708	1166.5	7.0	710.4
 uc9ork	humans	Villagers and militia	Miner	Open mine	Swamp	1275	40	605	1274.2	38.5	607.5
 x7mrgb	humans	Villagers and militia	Miner	Morkanite mine	Swamp	1184	9	684	1183.9	8.9	680.5
+h6y2ms	humans	Villagers and militia	Miner, Hunter		Valley	779	15	622	781.4	16.0	623.6
 1e024y	humans	Villagers and militia	Peasant	Village	Valley	509	97	102	508.0	97.1	99.2
 4w3ipi	humans	Villagers and militia	Peasant	Ponds	Valley	687	162	70	683.8	161.4	70.4
 5inrnh	humans	Villagers and militia	Peasant	Boar farm	Valley	481	7	451	477.9	6.6	451.7
@@ -665,6 +673,7 @@ x674ta	humans	Villagers and militia	Peasant		Valley	365	2	545	364.5	2.2	548.2
 x67wup	humans	Villagers and militia	Peasant		Valley	708	46	452	705.4	46.0	449.8
 xhr9cp	humans	Villagers and militia	Peasant		Valley	382	3	436	379.2	3.3	437.2
 yk9otv	humans	Villagers and militia	Peasant		Valley	370	3	514	366.9	3.0	514.7
+fzrnnu	humans	Villagers and militia	Peasant, Hunter	Militia camp	Valley	419	26	840	422.0	27.0	839.0
 6gc65m	humans	Villagers and militia	Scout	Guard tower	Valley	594	84	389	592.7	84.7	386.4
 93ys40	humans	Villagers and militia	Scout	Village	Valley	524	97	112	522.9	96.9	115.9
 fk6mbg	humans	Villagers and militia	Scout	Ponds	Valley	689	162	74	688.6	161.7	70.4
@@ -927,7 +936,7 @@ lhuvnn	trolls	Trolls	Troll Witch Doctor	Troll camp	Swamp	1929	9	478	1927.9	8.5	4
 tnge6j	trolls	Trolls	Troll Witch Doctor	Big fish	Swamp	1800	6	904	1802.6	5.9	903.5
 ut1gct	trolls	Trolls	Troll Witch Doctor		Swamp	1566	5	711	1563.2	5.5	710.7
 v9m0zx	trolls	Trolls	Troll Witch Doctor	Troll camp	Swamp	1825	6	731	1823.1	5.9	733.5
-vp095o	trolls	Trolls	Troll Witch Doctor	Troll tower	Swamp	1835	12	614	1835.8	34.3	616.4
+vp095o	trolls	Trolls	Troll Witch Doctor	Troll tower	Swamp	1836	32	619	1835.8	34.3	616.4
 ygh8vz	trolls	Trolls	Troll Witch Doctor	Shaman's cave	Swamp	1565	5	704	1565.2	5.0	701.1
 zzldue	trolls	Trolls	Troll Witch Doctor	Troll fishing camp	Swamp	1928	5	652	1928.4	4.5	648.8
 67p5jz	animals	Animals	Boar	Ruined house	Valley	182	88	432	179.5	88.8	429.7
