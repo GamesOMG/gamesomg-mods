@@ -487,7 +487,8 @@ local function paintTick(r)
 end
 
 local PANEL_W, SHUT = 480, 540          -- width; the slot's x when slid out of sight (alignment = its right edge)
-local UI_HINT = "Enter go  ·  ↑ ↓ pick  ·  ← → fold  ·  Esc close"
+-- F7 closes just the panel. Esc closes it too, but the game also takes Esc and opens its pause menu (seen 12-02)
+local UI_HINT = "Enter go  ·  ↑ ↓ pick  ·  ← → fold  ·  " .. SET.PanelKey .. " close"
 
 local function buildPanel(pc)
     local w = makeHost(pc)

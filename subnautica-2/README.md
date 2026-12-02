@@ -42,7 +42,7 @@ It's laid out from the game's root so mod managers place it.
 
 | Key | What it does |
 |---|---|
-| **F7** | Opens the panel. Paste a `/tp` line copied from the map and press Enter, or type a place and press Enter (↑ ↓ to pick, or click one). Esc or F7 closes it. |
+| **F7** | Opens the panel. Paste a `/tp` line copied from the map and press Enter, or type a place and press Enter (↑ ↓ to pick, or click one). F7 closes it (Esc does too, and opens the game's own menu as it always does). |
 | **F9** | Back to where you were before your last teleport. Press it again to swap back. |
 
 Not F8: Subnautica 2 keeps F8 for its feedback form and F10 for its debug settings. Keys live in
