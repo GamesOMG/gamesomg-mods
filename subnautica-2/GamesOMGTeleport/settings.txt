@@ -1,0 +1,7 @@
+; GamesOMG Teleport keys. Any UE4SS key name works: F1-F12, INSERT, HOME, NUM_ZERO...
+; Subnautica 2 already uses F8 (its feedback form) and F10 (its debug settings), so these default to F7 and F9.
+; Change one if another mod already uses it, then restart the game.
+PanelKey = F7
+BackKey = F9
+; Blackbox, audio log, data card and signal titles give the story away. no = the list names them by kind; yes = by title.
+ShowSpoilers = no
