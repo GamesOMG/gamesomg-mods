@@ -1,7 +1,12 @@
 # Changelog: GamesOMG Teleport for Lord of Undead
 
-## 0.1.0 (not released yet: the survey is in; the release waits on Jason's yes)
-- First build, for Lord of Undead build 26969408 (Update #4) on BepInEx 6.0.0-be.793.
+## 0.1.0 (2026-12-02)
+- First release, for Lord of Undead build 27054352 (Update #5) on BepInEx 6.0.0-be.793. First built for build 26969408
+  (Update #4); the release DLL is compiled against build 27054352's own interop assemblies.
+- **The hard landings re-measured 2026-12-01** (Borg-Cube, build 27054352, whose world moved no place): the pins the 11-29 survey marked hard to reach,
+  the ones it couldn't reach, and every cave, were teleported to and then walked to on foot by a live character (no
+  deaths). The places list is that fold: landings moved to the spot the character stood on, and caves whose floor the
+  game's NavMesh does not cover land on the floor itself.
 - **Proven in game 2026-11-28** (Borg-Cube, build 26969408): it loads; F7 opens the box, the search finds a place, Enter
   goes there; a `/tp` line goes straight there; F10 goes back and swaps back; a line with no ground under it is refused
   with nothing moved; Copy where I stand copies a `/tp` line; two minions came along. The first landing survey

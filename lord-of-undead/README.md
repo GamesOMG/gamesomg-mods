@@ -11,13 +11,18 @@ pin on the map is in the list: places, chests, ore, plants, camps and the enemie
 > the angry comment. Not for you? The back button still works.
 
 The code was written with Anthropic's Claude, directed by us. The game has no teleport of its own (its hidden developer
-console spawns items and switches god mode on, nothing more), so this is the first.
+console spawns items and switches god mode on, nothing more). As far as we can find, this is the first Lord of Undead mod.
 
-> ⚠ **Not released yet.** 0.1.0 is built, its offline checks pass and the player flow is proven in game (2026-11-28). The
-> landings were surveyed again 2026-11-29 with a survey that logs the time, HP and alive flag on every row: every landing
-> in the list was measured on a live character. There is no download until GamesOMG says go.
+**Download:** `LordOfUndead-GamesOMG-Teleport-<version>-Easy-Install.zip` (or `…-Plugin-Only.zip`) from
+[Releases](https://github.com/GamesOMG/gamesomg-mods/releases) (tag `lord-of-undead-teleport-v<version>`). Step-by-step
+install and use guide: [gamesomg.com/lord-of-undead-teleport-mod/](https://gamesomg.com/lord-of-undead-teleport-mod/).
 
-**Built for** Lord of Undead Early Access, Steam build 26969408 (Update #4), on BepInEx 6.0.0-be.793. **Languages:** the
+Tested in game: the whole player flow on build 26969408 (2026-11-28: F7, the search, Enter, a `/tp` line, F10, a refused
+line, Copy where I stand, minions coming along, Esc); every landing in the list stood on by a live character (2026-11-29);
+then on build 27054352 (2026-12-01, whose world moved no place) the hard ones and every cave teleported to again and
+walked to on foot.
+
+**Built for** Lord of Undead Early Access, Steam build 27054352 (Update #5), on BepInEx 6.0.0-be.793. **Languages:** the
 panel and the place names are in English (the map's names). A `/tp` line is only numbers, so it works whatever language
 your game is set to.
 
