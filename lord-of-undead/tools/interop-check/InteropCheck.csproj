@@ -1,0 +1,14 @@
+<!-- interop-check: does a built plugin DLL still bind to a game build's interop? Reads both with Mono.Cecil (BepInEx's own
+     copy, in its core folder); runs nothing of the game's. See Program.cs. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <Core Condition="'$(Core)' == ''">../../.deps/bepinex/BepInEx/core</Core>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Core)/Mono.Cecil.dll" />
+  </ItemGroup>
+</Project>
