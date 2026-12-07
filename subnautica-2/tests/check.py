@@ -13,7 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 MOD = os.path.join(TOP, 'GamesOMGTeleport')
 
-# keys Subnautica 2 binds itself, read from all 18 of its input mapping contexts (IMC_*), build 26494769, 2026-12-02:
+# keys Subnautica 2 binds itself, read from all its input mapping contexts (IMC_*), build 26494769 (2026-12-02), the same on
+# Tar Trek Hotfix 1, build 26960618 (2026-12-07):
 # F1 reset settings (UI), F5 / F6 buffer views, F8 in-game feedback, F10 debug settings
 GAME_KEYS = {'F1', 'F5', 'F6', 'F8', 'F10'}
 SEA = (-390000, -90000, 280000, 500000, -120000, 20000)     # main.lua's SEA: x0 x1 y0 y1 zlo zhi
