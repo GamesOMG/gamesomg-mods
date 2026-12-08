@@ -1,6 +1,6 @@
 # Changelog: GamesOMG Teleport for HOOD
 
-## 0.1.1 (Steam Workshop version, not released)
+## 0.1.1 (2026-12-08, Steam Workshop version)
 
 Built 2026-12-08 for HOOD's own mod loader (0.14.36, Steam build 27238748). Same places, same landings, same keys as 0.1.0.
 

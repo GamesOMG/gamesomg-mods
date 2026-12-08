@@ -8,5 +8,6 @@
 	"kind": "gameplay",
 	"mod_api": 1,
 	"permissions": [],
-	"tags": ["UI", "World", "Quality of Life"]
+	"tags": ["UI", "World", "Quality of Life"],
+	"workshop_id": 3853141238
 }
