@@ -1,5 +1,6 @@
 // ChatGPT C56: inspect the actual loaded world; no move occurs until every check succeeds.
 using System;
+using System.Collections.Generic;
 using SpaceCraft;
 using UnityEngine;
 
@@ -50,10 +51,16 @@ namespace GamesOMG.PlanetCrafterTeleport
         // The same check, also saying what it met: the ground the ray stopped on and, for a refusal, the collider in the
         // way. The landing survey (a test-only build) records these; the verdict is the one the mod gives a player.
         public static bool TryResolve(PlayerMainController player, TeleportRequest request,
-            out Vector3 destination, out string reason, out LandingProbe probe)
+            out Vector3 destination, out string reason, out LandingProbe probe) =>
+            TryResolve(player, request, out destination, out reason, out probe, null);
+
+        // 0.3.4: `leaving` = the scene handles of pockets the landing is outside of (DestinationSectors.LeavingScenes): the game
+        // unloads such a pocket as the player leaves its exit box, so its colliders are neither ground nor in the way there.
+        public static bool TryResolve(PlayerMainController player, TeleportRequest request,
+            out Vector3 destination, out string reason, out LandingProbe probe, ICollection<int> leaving)
         {
             var trace = new System.Text.StringBuilder();
-            bool ok = Resolve(player, request, out destination, out reason, out probe, trace);
+            bool ok = Resolve(player, request, out destination, out reason, out probe, trace, leaving);
             probe.Trace = trace.ToString();
             return ok;
         }
@@ -66,10 +73,13 @@ namespace GamesOMG.PlanetCrafterTeleport
                 + ", scene '" + c.gameObject.scene.name + "'" + (c.enabled ? "" : ", disabled") + "]";
         }
 
+        private static bool Leaving(Collider c, ICollection<int> leaving) =>
+            leaving != null && leaving.Count > 0 && c != null && leaving.Contains(c.gameObject.scene.handle);
+
         private static string F(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
         private static bool Resolve(PlayerMainController player, TeleportRequest request,
-            out Vector3 destination, out string reason, out LandingProbe probe, System.Text.StringBuilder trace)
+            out Vector3 destination, out string reason, out LandingProbe probe, System.Text.StringBuilder trace, ICollection<int> leaving)
         {
             probe = new LandingProbe { GroundY = float.NaN };
             destination = default;
@@ -96,7 +106,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 float low = float.PositiveInfinity, high = float.NegativeInfinity;
                 foreach (var collider in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
                 {
-                    if (!collider.enabled || collider.isTrigger || OwnCollider(player, collider)) continue;
+                    if (!collider.enabled || collider.isTrigger || OwnCollider(player, collider) || Leaving(collider, leaving)) continue;
                     var bounds = collider.bounds;
                     if (x < bounds.min.x || x > bounds.max.x || z < bounds.min.z || z > bounds.max.z) continue;
                     low = Mathf.Min(low, bounds.min.y);
@@ -122,6 +132,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 if (hit.collider == null) { trace.Append("; (destroyed collider)"); continue; }
                 string at = "; y " + F(hit.point.y) + " " + Where(hit.collider);
                 if (OwnCollider(player, hit.collider)) { trace.Append(at + " = the player, passed"); continue; }
+                if (Leaving(hit.collider, leaving)) { trace.Append(at + " = a pocket the landing leaves, passed"); continue; }
                 if (!TryContact(body, hit.collider, out bool contact))
                 {
                     trace.Append(at + " = layer overrides conflict, refused");
@@ -159,7 +170,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             Vector3 top = center + Vector3.up * halfSegment;
             foreach (var collider in Physics.OverlapCapsule(bottom, top, radius, ~0, QueryTriggerInteraction.Collide))
             {
-                if (collider == null || OwnCollider(player, collider)) continue;
+                if (collider == null || OwnCollider(player, collider) || Leaving(collider, leaving)) continue;
                 // Water around the standing spot is fine (the suit has air). WaterHandler is a
                 // render/energy query and may ignore static water volumes, so the volume itself is what is read.
                 if (collider.GetComponentInParent<WaterVolume>() != null) continue;

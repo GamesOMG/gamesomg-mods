@@ -104,7 +104,17 @@ try {
 
     # nothing of the build machine, and no test-only survey code, inside the DLL
     $latin = [Text.Encoding]::GetEncoding(28591).GetString($dll)
-    $wide = [Text.Encoding]::Unicode.GetString($dll) + "`n" + [Text.Encoding]::Unicode.GetString($dll, 1, $dll.Length - 1)
+    # 0.3.4: the embedded data files (the map's packs, the mark and icons) are blanked first, each by its exact bytes: a
+    # compressed pack can hold "d:\" plus noise by chance (pois-magnetaris did, 2026-11-23). Everything else is scanned, and
+    # a data file not found verbatim in the DLL stops the release.
+    foreach ($res in @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'data') -File | Where-Object { $_.Name -like 'pois-*.json.z' -or $_.Name -eq 'foundset-pc.json.z' -or $_.Name -like '*.png' })) {
+        $r = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($res.FullName))
+        $at = $latin.IndexOf($r, [StringComparison]::Ordinal)
+        if ($at -lt 0) { Stop-Release "the DLL does not carry data/$($res.Name) byte for byte" }
+        $latin = $latin.Substring(0, $at) + (New-Object string ([char]0), $r.Length) + $latin.Substring($at + $r.Length)
+    }
+    $scrubbed = [Text.Encoding]::GetEncoding(28591).GetBytes($latin)
+    $wide = [Text.Encoding]::Unicode.GetString($scrubbed) + "`n" + [Text.Encoding]::Unicode.GetString($scrubbed, 1, $scrubbed.Length - 1)
     foreach ($text in @($latin, $wide)) {
         # a drive path (D:\… or D:/…, never the s:// of a URL), a debug file, a user folder, survey code
         $leak = [regex]::Match($text, '(?<![A-Za-z0-9])[A-Za-z]:(\\|/(?!/))[^\x00]{2,80}|[^\x00\\/]{0,60}\.pdb\b|Users[\\/]|Survey|queriesHitBackfaces')

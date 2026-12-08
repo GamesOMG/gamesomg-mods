@@ -33,6 +33,8 @@
     <Compile Include="../src/InputHold.cs" Link="InputHold.cs" />
     <!-- 0.3.0 (Codex C61 F7): which far-switched floors the landing check wakes -->
     <Compile Include="../src/DestinationWake.cs" Link="DestinationWake.cs" />
+    <!-- 0.3.4 (Magnetaris): which pockets (sectors that hide terrain) a landing stands in, and the check frame's switch -->
+    <Compile Include="../src/Pockets.cs" Link="Pockets.cs" />
     <None Include="bindings-all.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="spotset-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../data/pois-*.json.z" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

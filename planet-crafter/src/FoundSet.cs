@@ -6,6 +6,10 @@
 // data/foundset-pc.json.z. A link whose hash is not ours was made over other pins: refused, never guessed.
 // Only that row's layers travel (keys, chips, cards, golden crates and the other collectibles); a crate or ore tick has no bit.
 // No Unity here: the WSL tests run it as it runs in game.
+// 0.3.4 (Magnetaris): when the map adds a world, its pins join the END of the list (trackers.json's row gains one more file),
+// so the hash changes while every older pin keeps its bit. The pack now also carries the hashes of the lists it grew from
+// ("prev": [[hash, n]], build-foundset.mjs checks each is a prefix): a link the map made before Magnetaris joined reads
+// over its first n pins instead of being refused. Links this mod writes carry the newest hash.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -19,6 +23,7 @@ namespace GamesOMG.PlanetCrafterTeleport
         public readonly List<string> Worlds = new List<string>();
         public readonly List<string> Ids = new List<string>();
         public readonly List<int> W = new List<int>();   // each id's planet, an index into Worlds
+        public readonly List<KeyValuePair<string, int>> Prev = new List<KeyValuePair<string, int>>();   // 0.3.4: older lists' hashes, and how many of Ids they cover
         public const string Origin = "https://gamesomg.com";
 
         private static readonly Regex Link = new Regex(@"(?:^|[#&?\s])foundset=([^&\s#]+)", RegexOptions.CultureInvariant);
@@ -40,6 +45,15 @@ namespace GamesOMG.PlanetCrafterTeleport
             foreach (var w in MiniJson.A(MiniJson.Get(o, "w")) ?? new List<object>()) f.W.Add((int)MiniJson.N(w));
             if (f.Ids.Count == 0 || f.W.Count != f.Ids.Count || f.W.Exists(i => i < 0 || i >= f.Worlds.Count)) throw new FormatException("a found set without its planets");
             if (HashOf(f.Ids) != f.Hash) throw new FormatException("the packed hash is not the hash of the packed ids");
+            foreach (var row in MiniJson.A(MiniJson.Get(o, "prev")) ?? new List<object>())
+            {
+                var pair = MiniJson.A(row);
+                if (pair == null || pair.Count != 2) throw new FormatException("an older list without its hash and size");
+                string hash = MiniJson.S(pair[0]);
+                int n = (int)MiniJson.N(pair[1]);
+                if (n <= 0 || n > f.Ids.Count || HashOf(f.Ids.GetRange(0, n)) != hash) throw new FormatException("an older list's hash is not the hash of the first ids");
+                f.Prev.Add(new KeyValuePair<string, int>(hash, n));
+            }
             return f;
         }
 
@@ -73,7 +87,14 @@ namespace GamesOMG.PlanetCrafterTeleport
             var p = Parts.Match(raw);
             if (!p.Success) { reason = L.T("found.damaged"); return false; }
             if (p.Groups[1].Value != Key) { reason = L.T("found.otherList"); return false; }
-            if (p.Groups[2].Value != Hash) { reason = L.T("found.otherHash"); return false; }
+            int count = Ids.Count;
+            if (p.Groups[2].Value != Hash)
+            {
+                // 0.3.4: a link from before the map's list last grew reads over the pins it was made from
+                int older = Prev.FindIndex(kv => kv.Key == p.Groups[2].Value);
+                if (older < 0) { reason = L.T("found.otherHash"); return false; }
+                count = Prev[older].Value;
+            }
             byte[] bytes;
             try
             {
@@ -81,8 +102,8 @@ namespace GamesOMG.PlanetCrafterTeleport
                 if (p.Groups[3].Value == "z") bytes = SpotSet.Inflate(bytes, 1 << 18);
             }
             catch (Exception) { reason = L.T("found.damaged"); return false; }
-            if (bytes.Length > (Ids.Count + 7) / 8) { reason = L.T("found.damaged"); return false; }
-            for (int i = 0; i < Ids.Count; i++) if ((i >> 3) < bytes.Length && (bytes[i >> 3] & (1 << (i & 7))) != 0) ticked.Add(i);
+            if (bytes.Length > (count + 7) / 8) { reason = L.T("found.damaged"); return false; }
+            for (int i = 0; i < count; i++) if ((i >> 3) < bytes.Length && (bytes[i >> 3] & (1 << (i & 7))) != 0) ticked.Add(i);
             return true;
         }
 

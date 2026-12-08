@@ -1,12 +1,31 @@
 # Changelog
 
-## Next (not released yet)
+## 0.3.4
 
+8 December 2026. For **Magnetaris** and the game update that came with it (v2.206). Tested in game on that update: Prime,
+Humble, Toxicity and Magnetaris.
+
+- **Every landing worked out again** on all seven planets for the new update: the ground moved in places.
+- **Landing sites land you clear of the escape pod** you came in, instead of refusing because it's in the way.
+- **Magnetaris in Places.** The map's places for Magnetaris, like the other six planets: grouped by layer, nearest first,
+  with Found ticks. On the GamesOMG map pick Magnetaris, and Copy Teleport works as on any planet.
+- **Areas the game swaps in.** Most of Magnetaris's areas (the Rift, the Fracture and the Island Archive among them) hide
+  land and far scenery while you're inside them; the game swaps them in as you walk in, and where areas overlap, only
+  what all of them hide stays hidden. 0.3.3 also loaded an area for a spot above or below it, which the game never does
+  (the golden crate on the mesa over the Rift is one). Now an area loads only when the landing is really inside it;
+  you're held still while it loads; the landing is checked against what the game shows there once it has, and a teleport
+  out of one against the land outside. A spot right on an area's edge is refused, with a line saying so.
+- **Found links from before Magnetaris still read.** The map's found list grows when Magnetaris joins it, so every found
+  link it makes changes. 0.3.4 reads both: a link copied from the map before that day ticks only the places it was made
+  for. 0.3.3 can't read the map's new links: update.
 - **The new GamesOMG logo.** The header's mark is the G Emblem the site has worn since 11-22, not the old gear.
 - **Return names the place you went to.** Floating Rocks, then an Offline drone, and the Return button said "Return to
   Osmium": it named the nearest map place to where you stood, and an Osmium vein sat closer than the rocks' own pin. Now
   the place you teleported to names it while you're still within 30 m of where it landed you; walk off and it's the
   nearest place, as before.
+- Help's "checks the landing, not the neighbourhood" line names Magnetaris's magnetic storms (away from a lightning rod),
+  plasma orbs and no-gravity zones.
+- Copy diagnostics says whether the Magnetaris areas can be read, and which game builds this version was tested and built on.
 
 ## 0.3.3
 

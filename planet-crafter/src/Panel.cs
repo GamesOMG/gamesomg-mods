@@ -1808,7 +1808,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 GUILayout.Space(theme.Px(3));
             }
             Heading(L.T("help.aboutHead"));
-            LayoutText(L.T("help.version", host.Version, "26411416 (v2.104)"), theme.SmallWrap);
+            LayoutText(L.T("help.version", host.Version, Builds.TestedOn), theme.SmallWrap);
             LayoutText(L.T("help.data", Lib.PlacesPath), theme.SmallWrap);
             LayoutText(L.T("help.backups", Lib.BackupsDir), theme.SmallWrap);
             GUILayout.Space(theme.Px(8));

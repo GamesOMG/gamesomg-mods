@@ -1,53 +1,67 @@
 {
- "map": "0575c990f4584b3db886de6dd51f7a1aa85981e7",
+ "map": "9ae35f1e3d3f9fdfef04eb001c0ee7eab3d24b1c",
  "build": 26411416,
- "made": "2026-11-19",
+ "made": "2026-12-08",
  "start": [
   "zeolite",
   "uranium"
  ],
  "worlds": {
   "prime": {
-   "pins": 3158,
-   "landings": 3037,
+   "pins": 3137,
+   "landings": 3006,
    "cats": 41,
-   "bytes": 153506,
-   "packed": 55634
+   "bytes": 152293,
+   "packed": 55161,
+   "build": 27227092
   },
   "humble": {
-   "pins": 4873,
-   "landings": 4692,
+   "pins": 4869,
+   "landings": 4682,
    "cats": 42,
-   "bytes": 231375,
-   "packed": 83637
+   "bytes": 231049,
+   "packed": 83530,
+   "build": 27227092
   },
   "selenea": {
-   "pins": 1044,
-   "landings": 981,
+   "pins": 1045,
+   "landings": 973,
    "cats": 24,
-   "bytes": 51902,
-   "packed": 18894
+   "bytes": 51860,
+   "packed": 18837,
+   "build": 27227092
   },
   "aqualis": {
    "pins": 994,
    "landings": 983,
    "cats": 19,
    "bytes": 49379,
-   "packed": 18411
+   "packed": 18440,
+   "build": 27227092
   },
   "toxicity": {
    "pins": 3722,
-   "landings": 3639,
+   "landings": 3636,
    "cats": 41,
-   "bytes": 185272,
-   "packed": 65591
+   "bytes": 185237,
+   "packed": 65627,
+   "build": 27227092
   },
   "skeo": {
    "pins": 1086,
-   "landings": 947,
+   "landings": 940,
    "cats": 26,
-   "bytes": 58251,
-   "packed": 20903
+   "bytes": 58147,
+   "packed": 20866,
+   "build": 27227092
+  },
+  "magnetaris": {
+   "pins": 2240,
+   "landings": 1774,
+   "cats": 41,
+   "bytes": 117808,
+   "packed": 39779,
+   "build": 27227092
   }
  }
 }

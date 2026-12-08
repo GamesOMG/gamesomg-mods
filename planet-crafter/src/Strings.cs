@@ -57,6 +57,8 @@ namespace GamesOMG.PlanetCrafterTeleport
             ["land.shape"] = "The player's collision shape could not be checked. You have not moved.",
             ["land.noRoom"] = "No standing room at this destination. You have not moved.",
             ["land.tooManySectors"] = "Too many sectors meet at that spot. Choose another landing.",
+            // 0.3.4: a landing on the edge of an area the game swaps in while you stand in it (Magnetaris's Rift, Fracture, Island Archive)
+            ["land.pocketEdge"] = "That spot sits on the edge of an area the game swaps in and out. Choose a spot a few metres inside or outside it. You have not moved.",
 
             // ── map links (Send to game / spot sets / found marks) ──
             ["link.notSpots"] = "That is not a map link with spots in it.",
@@ -434,7 +436,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             ["help.tilde"] = "~ as the height finds the ground from above, so it can't reach inside a cave.",
             ["help.transfer"] = "Map links are a transfer, not a sync: both ways only add. A backup file is the whole thing.",
             ["help.found"] = "Mark found is yours to set. Teleporting somewhere never marks it found, and a note (the + on a place) never moves it to Found.",
-            ["help.landing"] = "It checks the landing, not the neighbourhood: oxygen, toxic water, heat and enemies are still your problem. Under water is allowed.",
+            ["help.landing"] = "It checks the landing, not the neighbourhood: oxygen, toxic water, heat and enemies are still your problem, and on Magnetaris so are magnetic storms away from a lightning rod, plasma orbs and no-gravity zones. Under water is allowed.",
             ["help.noNetwork"] = "The mod makes no network calls. Show on map opens your browser only when you press it. The clipboard is read only when you ask.",
             ["help.aboutHead"] = "About",
             ["help.version"] = "GamesOMG Teleport {0} · tested on game build {1}",

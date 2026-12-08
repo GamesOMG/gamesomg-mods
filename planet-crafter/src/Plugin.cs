@@ -9,6 +9,11 @@
 // 0.3.2 (player feedback 2026-11-21 08:19, "we can do it now" 08:33): compact rows and one-click teleport are the defaults again, and
 // a .cfg that still holds 0.3.0/0.3.1's untouched defaults moves onto them once (State.ConfigVersion); a refused landing logs
 // what the ground ray met.
+// 0.3.4 (Magnetaris, DLC 2026-12-08): pockets, the sectors that hide terrain and other sectors while you stand in them
+// (Pockets.cs). One loads only when the landing stands in its box in 3D; the player is held (the game's own text-box hold,
+// InputHold) from the first such load until the move; the landing check sees the world as the landing will have it, and a
+// landing that stands in other pockets than the first answer is checked once more with those. After the move the pockets
+// are put where the player stands (DestinationSectors.Reconcile). One DLL for 26411416 and the Magnetaris build.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -43,6 +48,7 @@ namespace GamesOMG.PlanetCrafterTeleport
         private AudioSource audio;
         private AudioClip okClip, noClip;
         private bool reopenAfter;   // the teleport came from the panel and "Close after teleport" is off
+        private InputHold tpHold;   // 0.3.4: holds the player while a pocket (Pockets.cs) loads for a teleport
 
         private void Awake()
         {
@@ -92,6 +98,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             var library = new Library(Path.Combine(Paths.ConfigPath, "gamesomg.planetcrafter.teleport.places.json"),
                 Path.Combine(Paths.ConfigPath, "gamesomg-teleport"), prefs, line => Logger.LogWarning(line));
             panel = new Panel(Logger, library, this, Path.Combine(Paths.CachePath, "gamesomg-teleport"));
+            tpHold = new InputHold(Logger);
         }
 
         private ConfigEntry<string> Key(string section, string key, string def, string about)
@@ -290,13 +297,15 @@ namespace GamesOMG.PlanetCrafterTeleport
             var facts = new List<KeyValuePair<string, string>>
             {
                 new("Mod", "GamesOMG Teleport " + PluginVersion.Value),
-                new("Game", Application.version + " (tested build 26411416 / v2.104)"),
+                new("Game", Application.version + " (" + Builds.Line + ")"),
                 new("Unity", Application.unityVersion),
                 new("BepInEx", typeof(BaseUnityPlugin).Assembly.GetName().Version.ToString()),
                 new("OS", SystemInfo.operatingSystem),
                 new("Screen", Screen.width + "x" + Screen.height),
                 new("Input hold available", InputHold.Available.ToString()),
                 new("Destination far switches readable", FarSwitches.Available.ToString()),
+                new("Pocket sectors readable", PocketScan.Readable.ToString()),
+                new("Pocket lists", PocketScan.RuleName),
                 new("Panel font", "the game's own (as 0.2.6)"),
                 new("Controller in use", panel.UsingPad ? (panel.PlayStation ? "PlayStation layout" : "yes") : "no"),
             };
@@ -476,6 +485,42 @@ namespace GamesOMG.PlanetCrafterTeleport
         private static bool SameContext(PlayerMainController player, PlanetData planet) =>
             TryContext(out var current, out var currentPlanet, out _) && current == player && currentPlanet == planet;
 
+        // the same player on the same planet; while our teleport hold is on, the game reports a window open and no movement
+        // (that is the hold), so then only the hold's own check and the player/planet are read
+        private bool Alive(PlayerMainController player, PlanetData planet)
+        {
+            if (tpHold == null || !tpHold.Active) return SameContext(player, planet);
+            if (tpHold.Check() != null) return false;
+            try
+            {
+                var players = Managers.GetManager<PlayersManager>();
+                var planets = Managers.GetManager<PlanetLoader>();
+                return players != null && planets != null && players.GetActivePlayerController() == player
+                    && planets.GetCurrentPlanetData() == planet && player != null && player.IsOwner && player.IsSpawned;
+            }
+            catch (MissingReferenceException) { return false; }
+            catch (NullReferenceException) { return false; }
+        }
+
+        // from the first pocket this teleport loads until the move: the game's own hold (single player: no movement update
+        // at all, so no fall; co-op: no input). The load keeps what it hides on until the check, so the ground stays too.
+        private void HoldFor(DestinationSectors sectors, PlayerMainController player)
+        {
+            if (sectors == null || sectors.PocketsLoaded.Count == 0 || tpHold == null || tpHold.Active) return;
+            try
+            {
+                if (tpHold.Begin(player)) Logger.LogInfo("Player held while " + sectors.PocketsLoaded.Count + " pocket sector(s) load.");
+                else Logger.LogWarning("Player not held while a pocket loads (input hold unavailable); the ground under them stays on.");
+            }
+            catch (Exception error) { Logger.LogWarning("Player hold failed: " + error.GetType().Name); }
+        }
+
+        private void EndHold(string why)
+        {
+            try { if (tpHold != null && tpHold.Active) tpHold.End(why); }
+            catch (Exception error) { Logger.LogWarning("Player hold release failed: " + error.GetType().Name); }
+        }
+
         private bool TryStartSectors(PlayerMainController player, TeleportRequest request, out DestinationSectors sectors, out string why)
         {
             sectors = null;
@@ -489,6 +534,44 @@ namespace GamesOMG.PlanetCrafterTeleport
             catch (Exception error)
             {
                 Logger.LogWarning("Destination streaming check failed: " + error.GetType().Name);
+                why = L.T("tp.cantLoad");
+                return false;
+            }
+        }
+
+        private bool TryRetarget(DestinationSectors sectors, TeleportRequest request, ICollection<Sector> at, out string why)
+        {
+            why = null;
+            try
+            {
+                if (sectors.Retarget(request, at, out var reason)) return true;
+                why = reason;
+                return false;
+            }
+            catch (Exception error)
+            {
+                Logger.LogWarning("Destination streaming check failed: " + error.GetType().Name);
+                why = L.T("tp.cantLoad");
+                return false;
+            }
+        }
+
+        // the landing check's frame: the pockets as the landing will have them (Pockets.cs)
+        private bool TrySwitchPockets(PocketSwitch pockets, DestinationSectors sectors, out string why)
+        {
+            why = null;
+            if (!sectors.HasPockets) return true;
+            try
+            {
+                var fresh = PocketScan.Take();
+                int n = pockets.Apply(fresh.Pockets, fresh.Of(sectors.Landing));
+                if (n > 0) Logger.LogInfo("Destination: " + n + " objects switched for the landing check (pockets at the landing: " + PocketPlan.Names(fresh.Of(sectors.Landing)) + ").");
+                return true;
+            }
+            catch (Exception error)
+            {
+                Logger.LogWarning("Pocket sectors not prepared: " + error.GetType().Name);
+                pockets.Undo(Logger.LogWarning);
                 why = L.T("tp.cantLoad");
                 return false;
             }
@@ -522,14 +605,14 @@ namespace GamesOMG.PlanetCrafterTeleport
             catch (Exception error) { Logger.LogWarning("Destination far switches not prepared: " + error.GetType().Name); }
         }
 
-        private bool TryLand(PlayerMainController player, TeleportRequest request, out Vector3 landing, out string why)
+        private bool TryLand(PlayerMainController player, TeleportRequest request, ICollection<int> leaving, out Vector3 landing, out string why)
         {
             landing = default;
             why = null;
             try
             {
                 Physics.SyncTransforms();
-                bool okay = TeleportSafety.TryResolve(player, request, out landing, out var reason, out var probe);
+                bool okay = TeleportSafety.TryResolve(player, request, out landing, out var reason, out var probe, leaving);
                 if (!okay)
                 {
                     why = reason;
@@ -561,6 +644,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             busy = true;
             DestinationSectors sectors = null;
             DestinationWake wake = null;
+            var pockets = new PocketSwitch();
             bool moveAttempted = false, moved = false;
             string refused = null;
             try
@@ -568,63 +652,161 @@ namespace GamesOMG.PlanetCrafterTeleport
                 // "Preparing destination…": a slow load never looks like an ignored press, and a second press waits
                 Notice(L.T("tp.preparing"), 15f);
                 if (!TryStartSectors(player, request, out sectors, out refused)) yield break;
+                HoldFor(sectors, player);
                 float deadline = Time.realtimeSinceStartup + 15f;
-                for (int round = 0; ; round++)
+                // 0.3.4: pass 1 checks with the pockets the target's own height stands in; a landing that stands in others is
+                // checked once more with those (pass 2), and refused if it moves again
+                for (int pass = 0; ; pass++)
                 {
-                    while (!sectors.Ready && SameContext(player, planet) && Time.realtimeSinceStartup < deadline)
-                        yield return null;
-                    if (!SameContext(player, planet)) { refused = L.T("tp.cancelled"); yield break; }
-                    if (!sectors.Ready)
+                    for (int round = 0; ; round++)
                     {
-                        Refuse(L.T("tp.stillLoading"), fromPanel);
-                        // Keep one transaction alive while pending scenes settle; no competing cleanup/unload.
-                        float cleanupDeadline = Time.realtimeSinceStartup + 30f;
-                        while (!sectors.Ready && SameContext(player, planet) && Time.realtimeSinceStartup < cleanupDeadline)
+                        while (!sectors.Ready && Alive(player, planet) && Time.realtimeSinceStartup < deadline)
                             yield return null;
-                        yield break;
+                        if (!Alive(player, planet)) { refused = L.T("tp.cancelled"); yield break; }
+                        if (!sectors.Ready)
+                        {
+                            EndHold("destination still loading");
+                            Refuse(L.T("tp.stillLoading"), fromPanel);
+                            // Keep one transaction alive while pending scenes settle; no competing cleanup/unload.
+                            float cleanupDeadline = Time.realtimeSinceStartup + 30f;
+                            while (!sectors.Ready && SameContext(player, planet) && Time.realtimeSinceStartup < cleanupDeadline)
+                                yield return null;
+                            yield break;
+                        }
+                        // 0.2.5: a sector inside a loaded sector (a procedural wreck) has its entry box only now: load it too
+                        if (round >= 4) break;   // nesting in build 26411416 is two deep
+                        if (!TryRescan(sectors, request, out bool more, out refused)) yield break;
+                        HoldFor(sectors, player);
+                        if (!more) break;
                     }
-                    // 0.2.5: a sector inside a loaded sector (a procedural wreck) has its entry box only now: load it too
-                    if (round >= 4) break;   // nesting in build 26411416 is two deep
-                    if (!TryRescan(sectors, request, out bool more, out refused)) yield break;
-                    if (!more) break;
-                }
-                // Allow newly loaded components their first update before checking current collisions.
-                yield return null;
-                if (!SameContext(player, planet)) { refused = L.T("tp.cancelled"); yield break; }
-                // 0.3.0 (Codex C61 F7): floors the game switches on only near the player are on for the check, as they will
-                // be on arrival; same frame as the check, so the game's own switch can't turn them off in between
-                wake = new DestinationWake();
-                WakeDestination(wake, request);
-                if (!TryLand(player, request, out var landing, out refused)) yield break;
-                // Return: where you stand now (and what stands there), recorded once the move succeeds
-                Vector3 from = Panel.Feet(player);
-                string fromName = panel.NameForSpot(PlaceStore.WorldOf(planet.id), from.x, from.z);
-                // The game's UiWindowTeleporter uses teleport=true, including the owner-authoritative co-op path.
-                moveAttempted = true;
-                if (MovePlayer(player, landing, label, request.Away, back))
-                {
-                    moved = true;
-                    Remember(planet, label, landing, from, fromName, back);
+                    // Allow newly loaded components their first update before checking current collisions.
+                    yield return null;
+                    if (!Alive(player, planet)) { refused = L.T("tp.cancelled"); yield break; }
+                    // one frame from here to the move: the pockets as the landing has them, then 0.3.0's far-switched floors
+                    // (Codex C61 F7), on as they will be on arrival; the game's own switches can't run in between
+                    if (!TrySwitchPockets(pockets, sectors, out refused)) yield break;
+                    wake = new DestinationWake();
+                    WakeDestination(wake, request);
+                    if (!TryLand(player, request, sectors.LeavingScenes(), out var landing, out refused)) yield break;
+                    if (sectors.HasPockets)
+                    {
+                        var at = sectors.PocketsAt(landing, out bool edge);
+                        if (at == null || edge)
+                        {
+                            Logger.LogWarning("Landing refused (land.pocketEdge) at " + Label(request) + ": the standing spot "
+                                + (at == null ? "has no single answer for its pockets" : "is within " + PocketPlan.Tolerance + " m of a pocket's box") + ".");
+                            refused = L.T("land.pocketEdge");
+                            yield break;
+                        }
+                        if (!at.SetEquals(sectors.Landing))
+                        {
+                            wake.Undo(Logger.LogWarning);
+                            pockets.Undo(Logger.LogWarning);
+                            string now = Names(at), was = Names(sectors.Landing);
+                            if (pass >= 1)
+                            {
+                                Logger.LogWarning("Landing refused (land.pocketEdge) at " + Label(request) + ": it stands in pockets " + now + " after checking with " + was + ".");
+                                refused = L.T("land.pocketEdge");
+                                yield break;
+                            }
+                            Logger.LogInfo("Landing stands in pockets " + now + ", not " + was + ": checking again with those.");
+                            if (!TryRetarget(sectors, request, at, out refused)) yield break;
+                            HoldFor(sectors, player);
+                            deadline = Time.realtimeSinceStartup + 15f;
+                            continue;
+                        }
+                    }
+                    // Return: where you stand now (and what stands there), recorded once the move succeeds
+                    Vector3 from = Panel.Feet(player);
+                    string fromName = panel.NameForSpot(PlaceStore.WorldOf(planet.id), from.x, from.z);
+                    // The game's UiWindowTeleporter uses teleport=true, including the owner-authoritative co-op path.
+                    moveAttempted = true;
+                    if (MovePlayer(player, landing, label, request.Away, back))
+                    {
+                        moved = true;
+                        Remember(planet, label, landing, from, fromName, back);
+                    }
+                    break;
                 }
             }
             finally
             {
                 try
                 {
-                    // no move: off again what the wake switched on (before any unload); a move: the game's switch takes over
+                    // no move: off again what the wake switched on and the pockets back (before any unload); a move: the game's
+                    // own switches and triggers take over
                     if (wake != null) { if (moveAttempted) wake.Keep(); else wake.Undo(Logger.LogWarning); }
+                    if (moveAttempted) pockets.Keep(); else pockets.Undo(Logger.LogWarning);
+                }
+                catch (Exception error) { Logger.LogWarning("Destination cleanup was deferred: " + error.GetType().Name); }
+                EndHold(moved ? "teleported" : "no teleport");
+                try
+                {
                     // Never unload after a partially completed native move.
-                    if (!moveAttempted && sectors != null && SameContext(player, planet)) sectors.ReleaseUnused();
+                    if (!moveAttempted && sectors != null && SameContext(player, planet))
+                    {
+                        sectors.ReleaseUnused();
+                        string said = DestinationSectors.Reconcile(player, sectors.PocketsLoaded, false);
+                        if (said != null) Logger.LogInfo(said);
+                    }
                 }
                 catch (Exception error) { Logger.LogWarning("Destination cleanup was deferred: " + error.GetType().Name); }
                 finally
                 {
                     busy = false;
+                    // 0.3.4: after a move, the pockets where the player now stands; a pocket still loading, once it has
+                    try
+                    {
+                        if (sectors != null && sectors.HasPockets && (moveAttempted || sectors.PendingPockets().Count > 0))
+                            StartCoroutine(Settle(player, sectors, moveAttempted));
+                    }
+                    catch (Exception error) { Logger.LogWarning("Pocket sectors not settled: " + error.GetType().Name); }
                     // here, not after the try: a yield break inside it ends the coroutine and skips anything below
                     if (refused != null) Refuse(refused, fromPanel);
                     else if (moved && fromPanel && reopenAfter) StartCoroutine(ReopenSoon());
                 }
             }
+        }
+
+        private static string Names(ICollection<Sector> set)
+        {
+            var names = new List<string>();
+            foreach (var s in set) if (s != null) names.Add(s.gameObject.name);
+            names.Sort(StringComparer.Ordinal);
+            return names.Count == 0 ? "none" : string.Join(", ", names.ToArray());
+        }
+
+        // 0.3.4: the game's triggers run on the new spot first (a few physics steps), then the pockets are put where the player
+        // stands (a pocket the player left whose exit box the landing's pocket hid never gets its trigger); a pocket this
+        // teleport loaded that is still loading is settled once it has loaded (the game's UnloadSector does nothing before)
+        private IEnumerator Settle(PlayerMainController player, DestinationSectors sectors, bool moved)
+        {
+            float fixedFrom = Time.fixedTime, until = Time.realtimeSinceStartup + 1.5f;
+            while (Time.fixedTime < fixedFrom + 3 * Time.fixedDeltaTime && Time.realtimeSinceStartup < until) yield return null;
+            if (moved) Reconciled(player, sectors, true);
+            float stop = Time.realtimeSinceStartup + 90f;
+            bool waited = false;
+            while (Time.realtimeSinceStartup < stop)
+            {
+                int pending;
+                try { pending = sectors.PendingPockets().Count; }
+                catch (Exception) { yield break; }
+                if (pending == 0) break;
+                waited = true;
+                yield return null;
+            }
+            if (waited) Reconciled(player, sectors, false);
+        }
+
+        private void Reconciled(PlayerMainController player, DestinationSectors sectors, bool strays)
+        {
+            try
+            {
+                if (player == null || !player) return;
+                string said = DestinationSectors.Reconcile(player, sectors.PocketsLoaded, strays);
+                if (said != null) Logger.LogInfo(said);
+            }
+            catch (Exception error) { Logger.LogWarning("Pocket sectors not settled: " + error.GetType().Name); }
         }
 
         // "Close after teleport" off: Places opens again where you landed
@@ -710,6 +892,7 @@ namespace GamesOMG.PlanetCrafterTeleport
         private void OnDestroy()
         {
             panel?.Hide("the mod was unloaded");
+            EndHold("the mod was unloaded");
             teleportKey?.Dispose();
             panelKey?.Dispose();
             backKey?.Dispose();

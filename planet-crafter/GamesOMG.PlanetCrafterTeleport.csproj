@@ -5,7 +5,7 @@
     <AssemblyName>GamesOMG.PlanetCrafterTeleport</AssemblyName>
     <!-- C56 0.2.6: the ONE version. PluginVersion.Value (the BepInPlugin attribute), the DLL's FileVersion, manifest.json
          and the package names all follow it; tests/version_test.py fails when any disagree. -->
-    <Version>0.3.3</Version>
+    <Version>0.3.4</Version>
     <LangVersion>latest</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NuGetAudit>false</NuGetAudit>

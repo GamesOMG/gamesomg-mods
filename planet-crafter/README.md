@@ -14,8 +14,9 @@ you're on, plus your own saved spots. **F10** takes you back to where you were.
 
 The code was written with OpenAI's Codex and ChatGPT and Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on v2.104 (Steam build 26411416): Prime and both DLC worlds, Humble and Toxicity, single player and
-as the co-op host. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever
+**Tested in game** on v2.206, the Magnetaris update (Steam build 27227092): Prime, Humble, Toxicity and Magnetaris, single
+player. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
+and check it still happens. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever
 language your game is set to.
 
 Full guide: **[gamesomg.com/planet-crafter-teleport-mod](https://gamesomg.com/planet-crafter-teleport-mod/)**
@@ -90,7 +91,12 @@ backup file (Settings → Data → Export), not a link.
   the mod doesn't know what you picked up. Crate and ore marks stay in the game: the map's link only carries the
   collectibles it tracks (keys, chips, cards, golden crates and so on).
 - **It checks the landing, not the neighbourhood.** Floor and room to stand: yes. Oxygen, toxic water, heat, enemies, or a
-  floor that moves after you land: that's still your problem. Under water is allowed (you're wearing a space suit).
+  floor that moves after you land: that's still your problem. So, on Magnetaris, are magnetic storms away from a lightning
+  rod, plasma orbs and no-gravity zones. Under water is allowed (you're wearing a space suit).
+- **Magnetaris's swapped-in areas.** Most of Magnetaris's areas (the Rift, the Fracture and the Island Archive among them)
+  hide land around them while you're inside (the game swaps them in as you enter; where areas overlap, only what all of
+  them hide stays hidden). A teleport into one holds you still while it loads, then checks the
+  landing against what's really there. A spot right on one's edge is refused: pick one a few metres in or out.
 - **What the landing check can't see:** a pocket sealed inside solid rock, with ground under it, can pass as "room to
   stand". The map's pins copy landings we checked ahead of time; a line you type yourself, or a spot you drop
   on the map, gets only the live check. Landed somewhere wrong? F10.
