@@ -200,11 +200,43 @@ func into_city() -> bool:
 			note("in the city %.0f s after launch at %s, %s" % [(Time.get_ticks_msec() - t0) / 1000.0, TpLine.format_v(p.global_position), vitals(p)])
 			check("in the city with saving off", not bool(get_node(^"/root/SaveGame").enabled))
 			await shot("01-city")
+			await calm(8.0)
 			return true
 		await wait(0.25)
 	check("got into the city within 5 min", false, "windows seen: " + ", ".join(seen.keys()))
 	await shot("01-stuck")
 	return false
+
+
+## Since 0.14.36 a new game opens with Tino's call: the phone fills the screen and stays until you pick up (and the mod rightly
+## refuses while one of the game's windows is open). Pick up and close it the game's own way, until nothing has been open for `quiet` s.
+func calm(quiet := 0.0) -> void:
+	var left := quiet
+	for i in 240:
+		var phone = ui.find_window(&"phone") if ui.has_method("find_window") else null
+		if phone != null and phone.is_open:
+			if phone.has_method("is_ringing") and phone.is_ringing():
+				note("a call is ringing: picked up")
+				phone.call("_on_answer")
+				await wait(1.0)
+			phone.close()
+			left = quiet
+			await wait(0.8)
+			continue
+		var other = null
+		for w in ui.open_stack:
+			if is_instance_valid(w) and w != phone and w != mod.panel.win and bool(w.blocks_gameplay):
+				other = w
+		if other != null:
+			note("the game opened its window '%s': closed it" % String(other.window_id))
+			other.close()
+			left = quiet
+			await wait(0.8)
+			continue
+		if left <= 0.0:
+			return
+		left -= 0.25
+		await wait(0.25)
 
 
 func flow() -> void:
@@ -263,6 +295,7 @@ func flow() -> void:
 	await tap(mod.key_tp)
 	await wait(1.0)
 	check("a groundless line is refused, nothing moved", player().global_position.distance_to(held) < 0.5 and not mod.panel.is_open())
+	mod.clip_set("")                           # nothing copied: the box opens (with the refused line still there it stays shut, and the Esc below paused the game)
 	await tap(mod.key_tp)
 	mod.panel.copy_button.pressed.emit()
 	await frames(2)
@@ -316,6 +349,7 @@ func survey() -> void:
 	var i := 0
 	for pl in rows:
 		i += 1
+		await calm()
 		var pin: Vector3 = pl["land"]
 		var r: Dictionary = await measure(pl, "pin", pin, i)
 		if r.get("state") == "stood" and not r.get("interior", true):

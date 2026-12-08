@@ -1,7 +1,7 @@
 # GamesOMG Teleport for HOOD
 
-**Every job, property, shop, business, heist, gang crew, ATM and taxi stop on our map, in one list. Press F7, click one and
-you're there.**
+**Every job, property, shop, business, heist, gang crew, ATM and taxi stop on our map, in one list. Press F7, type a few letters, pick
+one and you're there.**
 
 Use our map too? Copy a pin on the [GamesOMG HOOD map](https://gamesomg.com/hood-map/), press **F7** in game. You're standing on the pavement
 beside it. **F10** takes you back. Free, no app running beside the game, no account.
@@ -13,17 +13,17 @@ on the map is in the list.
 > the angry comment. Not for you? The back button still works.
 
 The code was written with Anthropic's Claude, directed by us. HOOD has no teleport of its own for players (its taxi costs
-money and only goes to its stops; its debug menu is locked in the release build). As far as we can find, this is the first HOOD mod.
+money and only goes to its stops; its debug menu is locked in the release build).
 
 **Download:** `HOOD-GamesOMG-Teleport-<version>.zip` from [Releases](https://github.com/GamesOMG/gamesomg-mods/releases)
-(tag `hood-teleport-v<version>`). Step-by-step install and use guide: [gamesomg.com/hood-teleport-mod/](https://gamesomg.com/hood-teleport-mod/).
+(tag `hood-teleport-v<version>`) or [Nexus Mods](https://www.nexusmods.com/Hood/mods/32). Step-by-step install and use guide: [gamesomg.com/hood-teleport-mod/](https://gamesomg.com/hood-teleport-mod/).
 
-Tested in game on HOOD 0.14.17 (2026-11-28): every step of the flow below, F7 and Esc from a real keyboard, and a live
+Tested in game on HOOD 0.14.36 (Steam build 27238748, 2026-12-08), and on 0.14.17 when it was built: every step of the flow below, F7 and Esc from a real keyboard, and a live
 character stood on the landing of every place in the list.
 
 **Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the place names come in the game's own words
 for whichever of its languages you play in (German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian,
-Turkish, Simplified or Traditional Chinese), and typing the English name finds them too. The box's own words are English.
+Turkish, Simplified or Traditional Chinese; English in Korean and Polish), and typing the English name finds them too. The box's own words are English.
 A `/tp` line is only numbers, so it works whatever language your game is set to.
 
 ## Install
