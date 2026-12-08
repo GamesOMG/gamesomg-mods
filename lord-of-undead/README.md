@@ -25,7 +25,9 @@ line, Copy where I stand, minions coming along, Esc); every landing in the list 
 then on build 27054352 (2026-12-01, whose world moved no place) the hard ones and every cave teleported to again and
 walked to on foot.
 
-**Built for** Lord of Undead Early Access, Steam build 27054352 (Update #5), on BepInEx 6.0.0-be.793. **Languages:** the
+**Built for** Lord of Undead Early Access, Steam build 27054352 (Update #5), on BepInEx 6.0.0-be.793. Checked against build
+27226147 (Update #7) on 2026-12-08, not played on it yet: everything the mod uses in the game is still there, and no place on
+the map moved. **Languages:** the
 panel and the place names are in English (the map's names). A `/tp` line is only numbers, so it works whatever language
 your game is set to.
 

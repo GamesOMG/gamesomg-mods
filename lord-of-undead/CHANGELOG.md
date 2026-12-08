@@ -1,6 +1,8 @@
 # Changelog: GamesOMG Teleport for Lord of Undead
 
 ## 0.1.0 (2026-12-02)
+- **Still fits build 27226147 (Update #7), checked 2026-12-08, no new download:** every game member the released DLL uses
+  resolves in that build's interop assemblies, the source compiles against them unchanged, and no pin moved. Not played on it yet.
 - First release, for Lord of Undead build 27054352 (Update #5) on BepInEx 6.0.0-be.793. First built for build 26969408
   (Update #4); the release DLL is compiled against build 27054352's own interop assemblies.
 - **The hard landings re-measured 2026-12-01** (Borg-Cube, build 27054352, whose world moved no place): the pins the 11-29 survey marked hard to reach,
