@@ -1,0 +1,28 @@
+[h1]Press F7, type a place, press Enter. You're there.[/h1]
+Every job, property, shop, business, heist, gang crew, ATM and taxi stop on our HOOD map, in one list. Type a few letters ([i]pizzeria[/i], [i]taxi[/i], [i]hardware[/i], [i]gang[/i]) and go.
+
+[h2]Keys[/h2]
+[list]
+[*][b]F7[/b] opens the box. Esc or F7 closes it.
+[*][b]F10[/b] takes you back to where you stood. Press it again to swap.
+[*]F7 or F10 already taken? Pick other keys under MODS, GamesOMG Teleport, SETTINGS.
+[/list]
+
+[h2]Works with the map[/h2]
+Copy a pin on [url=https://gamesomg.com/hood-map/]the GamesOMG HOOD map[/url] (Copy Teleport Command), press F7 in game, and you go straight there. The box also has [b]Copy where I stand[/b], so you can send a friend your spot.
+
+[h2]What it won't do[/h2]
+[list]
+[*]It won't drop you through the floor. It checks the ground and the room to stand first, and puts you back if a landing goes wrong.
+[*]It won't move you while you're down, in a car, sitting, carrying something, in a heist, or with a game menu or the phone open. It tells you why.
+[*]It gives you no money, items or unlocks. It moves you and nothing else.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Place names come in German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian, Turkish and Chinese when your game is set to them. English names work too. The box itself is in English.
+[*]Co-op: it only moves the player who presses the key. It's marked Gameplay, so everyone in the session needs it. We haven't tested it in co-op yet.
+[*]Already have our version from Nexus or GitHub? Delete that one (override.cfg and the GamesOMG folder next to HOOD.exe), or turn this one off. You only need one.
+[/list]
+
+Free, and the code is open: [url=https://github.com/GamesOMG/gamesomg-mods]github.com/GamesOMG/gamesomg-mods[/url]. Written with AI help (Anthropic's Claude), directed and tested by us. Questions and bugs: leave a comment, we answer them here.

@@ -1,5 +1,14 @@
 # Changelog: GamesOMG Teleport for HOOD
 
+## 0.1.1 (Steam Workshop version, not released)
+
+Built 2026-12-08 for HOOD's own mod loader (0.14.36, Steam build 27238748). Same places, same landings, same keys as 0.1.0.
+
+- Runs from HOOD's mods folder or the Steam Workshop: `mod.json` (`workshop/`), no `override.cfg`. Turns on and off in the MODS window
+  while the game runs.
+- **SETTINGS** in the MODS window: pick both keys. They change at once and are kept in `user://gamesomg_teleport.cfg`.
+- The copy beside `HOOD.exe` is there too: that one keeps the keys, this one stays quiet and its SETTINGS says so.
+
 ## 0.1.0 (2026-11-28)
 
 Built 2026-11-28 for HOOD Early Access 0.14.17 (Steam build 26998953, Godot 4.7.2). Tested in game the same day: every

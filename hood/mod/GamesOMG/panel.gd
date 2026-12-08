@@ -46,7 +46,10 @@ func build() -> bool:
 	layer.name = "GamesOMGTeleportLayer"
 	layer.layer = 115
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	owner.add_child(layer)
+	# On the root, not under us: HOOD's mod loader is the first autoload, so a child of ours would leave the tree after
+	# UIManager when the game quits, and the game's own window clean-up would throw an error into the log.
+	owner.get_tree().root.add_child(layer)
+	owner._keep_keys_last()
 	win = jw.new()
 	is_juicy = true
 	win.name = "GamesOMGTeleport"

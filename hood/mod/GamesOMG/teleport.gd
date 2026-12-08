@@ -4,17 +4,21 @@
 # Godot reads override.cfg beside the exe after the game's own settings, and a res:// path that isn't in HOOD.pck is read
 # from the folder the exe is in (this export template sets the working folder to the exe's folder at start). So this
 # folder sits beside HOOD.exe and nothing of the game's is changed. Delete override.cfg and this folder to uninstall.
+# The Steam Workshop version is this same code: HOOD's own mod loader starts this script as the entry of mod.json
+# (workshop/mod.json), from res://mods/gamesomg_teleport/. Only there does the game call _mod_settings (the SETTINGS card).
 #
 # F7: a /tp line on the clipboard (the map's Copy Teleport Command) = straight there. None, or you're already standing
 # there = the box: paste a line or type a place, Enter goes. F10: back to where you stood before; again swaps back.
 extends Node
 
-const VERSION := "0.1.0"
+const VERSION := "0.1.1"
 const Places = preload("places.gd")
 const TpLine = preload("tp_line.gd")
 const Mover = preload("mover.gd")
 const BoxPanel = preload("panel.gd")
 const Keys = preload("keys.gd")
+const USER_KEYS := "user://gamesomg_teleport.cfg"      # keys picked in the Mods window: a Workshop update never touches it
+const KEY_CHOICES := ["F5", "F6", "F7", "F8", "F9", "F10", "F11", "Home", "End", "Insert"]   # none of these is bound by HOOD
 
 var key_tp := KEY_F7
 var key_back := KEY_F10
@@ -32,6 +36,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_dir = (get_script() as Script).resource_path.get_base_dir()
 	_load_config(_dir.path_join("teleport.cfg"))
+	_load_config(USER_KEYS)
 	places = Places.load_file(_dir.path_join("places.tsv"))
 	apply_locale()
 	mover = Mover.new(self)
@@ -48,6 +53,85 @@ func _ready() -> void:
 	t.timeout.connect(_keep_keys_last)
 	add_child(t)
 	mover.log_line("%s loaded: %d places · %s teleport · %s back" % [VERSION, places.size(), key_name(key_tp), key_name(key_back)])
+	if other_copy():
+		mover.log_line("the copy beside HOOD.exe is running too: it has the keys, this one stays quiet")
+
+
+# Turned off in the Mods window while the game runs: the listener sits on the root, so it goes with us.
+func _exit_tree() -> void:
+	if panel != null and panel.layer != null and is_instance_valid(panel.layer):
+		if panel.layer.is_inside_tree():
+			panel.close()
+		panel.layer.queue_free()
+	if keys != null and is_instance_valid(keys):
+		keys.owner_node = null
+		keys.queue_free()
+
+
+## The copy installed beside HOOD.exe is running too (it is always /root/GamesOMGTeleport): it keeps the keys, this one
+## stays quiet, or one press would do everything twice.
+func other_copy() -> bool:
+	var other := get_node_or_null(^"/root/GamesOMGTeleport")
+	return other != null and other != self
+
+
+## HOOD's Mods window, SETTINGS: the two keys. They change at once.
+func _mod_settings(box: VBoxContainer, _hood = null) -> void:
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(note)
+	if other_copy():
+		note.text = "GamesOMG Teleport is also installed beside HOOD.exe, and that copy has the keys. Keep one: turn this off, or delete the other copy's files."
+		return
+	note.text = "In the city, press the Teleport key and type a place, or copy a pin on gamesomg.com/hood-map and press it."
+	for row in [["Teleport", "teleport"], ["Back to where you were", "back"]]:
+		var line := HBoxContainer.new()
+		var label := Label.new()
+		label.text = row[0]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(label)
+		var pick := OptionButton.new()
+		pick.name = "Key_" + String(row[1])
+		pick.custom_minimum_size = Vector2(140, 36)
+		_fill_keys(pick, row[1])
+		pick.item_selected.connect(func(i: int) -> void:
+			set_key(row[1], pick.get_item_text(i))
+			for which in ["teleport", "back"]:
+				var other := box.find_child("Key_" + which, true, false) as OptionButton
+				if other != null:
+					_fill_keys(other, which))
+		line.add_child(pick)
+		box.add_child(line)
+
+
+func _fill_keys(pick: OptionButton, which: String) -> void:
+	var now := key_name(key_tp if which == "teleport" else key_back)
+	var names := KEY_CHOICES.duplicate()
+	if not names.has(now):
+		names.append(now)
+	pick.clear()
+	for n in names:
+		pick.add_item(n)
+	pick.select(names.find(now))
+
+
+## A key from the SETTINGS card. Picking the other one's key swaps the two.
+func set_key(which: String, name_of_key: String) -> void:
+	var code := OS.find_keycode_from_string(name_of_key)
+	if code == KEY_NONE:
+		return
+	if which == "teleport":
+		if code == key_back:
+			key_back = key_tp
+		key_tp = code
+	else:
+		if code == key_tp:
+			key_tp = key_back
+		key_back = code
+	var cf := ConfigFile.new()
+	cf.set_value("keys", "teleport", key_name(key_tp))
+	cf.set_value("keys", "back", key_name(key_back))
+	cf.save(USER_KEYS)
 
 
 # Godot hands a key to the root's children last-first, and HOOD's world sits in a SubViewport inside its main scene (the
@@ -89,7 +173,7 @@ func key_name(k: int) -> String:
 
 func key_event(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo:
+	if k == null or not k.pressed or k.echo or other_copy():
 		return
 	var code := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
 	var open: bool = panel.is_open()

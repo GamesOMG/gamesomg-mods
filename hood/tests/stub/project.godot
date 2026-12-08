@@ -7,6 +7,7 @@ config/name="GamesOMG HOOD teleport test"
 run/main_scene="res://boot.tscn"
 
 [autoload]
+HoodModLoader="*res://scripts/mod_loader.gd"
 UIManager="*res://scripts/ui_manager.gd"
 Heists="*res://scripts/heists.gd"
 SaveGame="*res://scripts/save_game.gd"

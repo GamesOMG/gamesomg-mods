@@ -1,0 +1,12 @@
+{
+	"id": "gamesomg_teleport",
+	"name": "GamesOMG Teleport",
+	"version": "0.1.1",
+	"author": "GamesOMG",
+	"description": "Press F7, type a few letters, press Enter: you're at that shop, job, property, heist, gang crew, ATM or taxi stop. Or copy a pin on gamesomg.com/hood-map and press F7. F10 takes you back. It moves you and nothing else: no money, no items, no unlocks.",
+	"entry": "teleport.gd",
+	"kind": "gameplay",
+	"mod_api": 1,
+	"permissions": [],
+	"tags": ["UI", "World", "Quality of Life"]
+}

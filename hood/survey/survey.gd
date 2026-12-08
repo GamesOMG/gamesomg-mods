@@ -21,6 +21,8 @@ const STAND_DXZ := 2.0              # metres: further off sideways = the game mo
 var out := ""
 var list_file := ""
 var real_keys := true
+var ws := false                     # survey.cfg workshop=true: the mods-folder version, started by the game's own loader
+var ws_was_running := false
 var mod
 var ui
 var log_f: FileAccess
@@ -40,6 +42,7 @@ func _ready() -> void:
 	out = String(cf.get_value("survey", "out", "")).replace("\\", "/")
 	list_file = dir.path_join(String(cf.get_value("survey", "list", "survey-list.tsv")))
 	real_keys = bool(cf.get_value("survey", "real_keys", true))
+	ws = bool(cf.get_value("survey", "workshop", false))
 	if out.is_empty():
 		push_error("[GamesOMG Survey] no out folder in survey.cfg")
 		return
@@ -134,7 +137,10 @@ func _script_named(n: Node, cls: String) -> bool:
 func _run() -> void:
 	ui = get_node_or_null(^"/root/UIManager")
 	mod = get_node_or_null(^"/root/GamesOMGTeleport")
-	check("the mod loaded (override.cfg beside HOOD.exe, res://GamesOMG)", mod != null)
+	if ws:
+		check("no copy beside HOOD.exe in this run", mod == null)
+		await ws_start()
+	check("the mod loaded (%s)" % ("HOOD's own mod loader" if ws else "override.cfg beside HOOD.exe, res://GamesOMG"), mod != null)
 	if mod == null or ui == null:
 		await finish()
 		return
@@ -144,11 +150,113 @@ func _run() -> void:
 		await finish()
 		return
 	await flow()
+	if ws:
+		await ws_switch()
 	if real_keys:
 		await real_key_check()
 	await survey()
 	dump_sockets()
 	await finish()
+
+
+const WS_ID := "gamesomg_teleport"
+
+
+func ws_loader():
+	return get_node_or_null(^"/root/HoodModLoader")
+
+
+func ws_row() -> String:
+	var row: Dictionary = ws_loader().mod(WS_ID)
+	return "running=%s enabled=%s kind=%s type=%s source=%s runs_code=%s sticky=%s error='%s' note='%s' guard=%s findings=%s" % [row.get("running"), row.get("enabled"),
+		row.get("kind"), row.get("type"), row.get("source"), row.get("runs_code"), row.get("sticky"), row.get("error"), row.get("note"),
+		row.get("guard", {}).get("verdict"), row.get("guard", {}).get("findings")]
+
+
+## The mods-folder version. First start: found but off, so say yes to it the way the Mods window does, with the game running.
+## Second start (it was left on): the loader starts it by itself.
+func ws_start() -> void:
+	var loader = ws_loader()
+	await wait(3.0)
+	var row: Dictionary = loader.mod(WS_ID)
+	note("loader: " + ws_row())
+	check("the game's loader finds the mod and refuses nothing", not row.is_empty() and String(row.get("error")) == "")
+	check("Mod Guard finds nothing in it", String(row.get("guard", {}).get("verdict")) == "ok")
+	ws_was_running = bool(row.get("running", false))
+	if ws_was_running:
+		check("left on last time: started by itself with the game", true)
+	else:
+		check("new: off until the player says yes", bool(loader.needs_consent(WS_ID)))
+		loader.grant_consent(WS_ID)
+		var r: Dictionary = loader.switch(WS_ID, true)
+		check("turned on with the game running, no restart", bool(r["live"]), str(r))
+		await wait(1.5)
+	mod = loader.get_node_or_null("Entry_" + WS_ID)
+	if mod == null:
+		return
+	var staged: Dictionary = load("res://scripts/core/mod_workshop.gd").stage(String(row["path"]), loader.get_script())
+	check("the game's own Workshop packing takes it (nothing uploaded)", String(staged["error"]) == "" and String(staged["folder"]) != "",
+		"error='%s' runs_code=%s patches=%s kind=%s" % [staged["error"], staged["runs_code"], staged["patches"], staged["manifest"].get("kind")])
+	var box := VBoxContainer.new()
+	add_child(box)
+	check("SETTINGS fills with the two keys", bool(loader.open_settings(WS_ID, box)) and box.find_child("Key_teleport", true, false) != null
+		and box.find_child("Key_back", true, false) != null)
+	box.queue_free()
+	await ws_window()
+
+
+## The title screen's MODS window and our SETTINGS card, as a player sees them.
+func ws_window() -> void:
+	var win = null
+	for i in 240:
+		var boot := get_tree().current_scene
+		if boot != null:
+			for c in boot.get_children():
+				if c.name == "BootIntro" and c.has_method("skip") and not bool(c.call("is_done")):
+					c.call("skip", true)
+		var menu = ui.find_window(&"main_menu")
+		win = ui.find_window(&"menu_mods")
+		if menu != null and menu.is_open and win != null:
+			break
+		await wait(0.25)
+	check("the MODS window is there", win != null)
+	if win == null:
+		return
+	await wait(2.0)
+	win.open()
+	await wait(1.5)
+	win.select(WS_ID)
+	await wait(0.5)
+	await shot("00-mods-window")
+	win.call("_open_settings")
+	await wait(0.8)
+	check("its SETTINGS card is open with our pickers", win.settings_box() != null and win.settings_box().find_child("Key_teleport", true, false) != null)
+	await shot("00-settings")
+	win.call("_close_settings")
+	win.close()
+	await wait(1.0)
+
+
+## In the city: off (F7 does nothing), on again (F7 works).
+func ws_switch() -> void:
+	var loader = ws_loader()
+	var key_tp: int = mod.key_tp
+	var r: Dictionary = loader.switch(WS_ID, false)
+	await wait(1.0)
+	var left := get_tree().root.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("GamesOMGTeleport"))
+	check("turned off in the city, at once, nothing left behind", bool(r["live"]) and left.is_empty(), str(r) + str(left))
+	var stack: int = ui.open_stack.size()
+	await tap(key_tp)
+	await wait(0.5)
+	check("off: F7 does nothing", ui.open_stack.size() == stack)
+	r = loader.switch(WS_ID, true)
+	await wait(1.5)
+	mod = loader.get_node_or_null("Entry_" + WS_ID)
+	check("on again in the city", bool(r["live"]) and mod != null, str(r))
+	mod.clip_set("")
+	await tap(key_tp)
+	check("on again: F7 opens the box", mod.panel.is_open())
+	await tap(KEY_ESCAPE)
 
 
 ## Boot intro → main menu → the game's solo mode with saving off → the city, no clicks.
@@ -225,7 +333,7 @@ func calm(quiet := 0.0) -> void:
 			continue
 		var other = null
 		for w in ui.open_stack:
-			if is_instance_valid(w) and w != phone and w != mod.panel.win and bool(w.blocks_gameplay):
+			if is_instance_valid(w) and w != phone and (mod == null or w != mod.panel.win) and bool(w.blocks_gameplay):
 				other = w
 		if other != null:
 			note("the game opened its window '%s': closed it" % String(other.window_id))

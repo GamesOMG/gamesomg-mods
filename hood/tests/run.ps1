@@ -3,9 +3,11 @@
 # and version resources differ, checked 2026-11-28). The mod is installed beside it exactly as a player installs it:
 # override.cfg + the GamesOMG folder, with tests/fixture-places.tsv as its places.
 #   powershell -ExecutionPolicy Bypass -File tests\run.ps1 [-Survey] [-Godot <dir with the 4.7.2 editor + export_templates>]
+# -Workshop: the same checks on the Steam Workshop / mods-folder version (workshop/build.py), started by a stand-in for
+#          the game's own mod loader, with no override.cfg.
 # -Survey: a dry run of the overnight survey build (survey/) on the stand-in instead of the checks: it must get from the
 #          main menu into the city by itself, pass its flow checks, survey the fixture places and write DONE.
-param([switch]$Survey, [string]$Godot = 'C:\Tools\godot\4.7.2-stable')
+param([switch]$Survey, [switch]$Workshop, [string]$Godot = 'C:\Tools\godot\4.7.2-stable')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $top = Split-Path $here -Parent
@@ -24,10 +26,19 @@ New-Item -ItemType Directory -Force $game | Out-Null
 if (-not (Test-Path (Join-Path $stub '.godot\global_script_class_cache.cfg'))) { throw 'the editor wrote no class cache' }
 & $editor --headless --script (Join-Path $here 'pack.gd') -- $stub (Join-Path $game 'HOODTest.pck') 2>&1 | Select-String 'packed' | ForEach-Object { $_.Line }
 Copy-Item $template (Join-Path $game 'HOODTest.exe')
+if ($Workshop) {
+    & python (Join-Path $top 'workshop\build.py') (Join-Path $out 'ws') | Out-Null
+    if ($LASTEXITCODE) { throw 'workshop/build.py failed' }
+    $w = Join-Path $out 'ws\gamesomg_teleport'
+    Copy-Item (Join-Path $here 'fixture-places.tsv') (Join-Path $w 'places.tsv') -Force
+    Copy-Item (Join-Path $here 'fixture-names.tsv') (Join-Path $w 'names.tsv') -Force
+    & python -c "import sys,zipfile,pathlib; z=zipfile.ZipFile(sys.argv[2],'w'); [z.write(p,'mods/gamesomg_teleport/'+p.name) for p in pathlib.Path(sys.argv[1]).iterdir()]; z.close()" $w (Join-Path $game 'gamesomg_teleport.zip')
+} else {
 Copy-Item (Join-Path $mod 'override.cfg') $game
 Copy-Item (Join-Path $mod 'GamesOMG') (Join-Path $game 'GamesOMG') -Recurse
 Copy-Item (Join-Path $here 'fixture-places.tsv') (Join-Path $game 'GamesOMG\places.tsv') -Force
 Copy-Item (Join-Path $here 'fixture-names.tsv') (Join-Path $game 'GamesOMG\names.tsv') -Force
+}
 $runArgs = @('--headless')
 if ($Survey) {
     $sv = Join-Path $top 'survey'

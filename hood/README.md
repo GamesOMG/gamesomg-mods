@@ -91,3 +91,5 @@ main menu shows it) and what you did. Not made or endorsed by HOOD's developer. 
 - `survey\`: the overnight test build (the mod plus `survey.gd`, which starts a solo game with saving off by itself, runs
   the player flow and stands on every landing). Never in a release zip.
 - `release.ps1 [-Test]`: the zip and its SHA-256.
+- `workshopuild.py`: the Steam Workshop / mods-folder version (the same scripts plus `workshop\mod.json`). `testsun.ps1 -Workshop` checks it offline;
+  `survey\override-workshop.cfg` with `workshop=true` in `survey.cfg` checks it in the real game.

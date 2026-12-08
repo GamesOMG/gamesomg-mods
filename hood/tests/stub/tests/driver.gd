@@ -21,11 +21,11 @@ func _ready() -> void:
 		ev.physical_keycode = a[1]
 		InputMap.action_add_event(a[0], ev)
 	var budget := 600
-	while budget > 0 and (get_node_or_null(^"/root/GamesOMGTeleport") == null or get_tree().current_scene == null):
+	while budget > 0 and (find_mod() == null or get_tree().current_scene == null):
 		budget -= 1
 		await get_tree().process_frame
 	await frames(10)
-	mod = get_node_or_null(^"/root/GamesOMGTeleport")
+	mod = find_mod()
 	ui = get_node(^"/root/UIManager")
 	player = get_tree().get_first_node_in_group(&"local_player")
 	await run()
@@ -34,6 +34,12 @@ func _ready() -> void:
 	f.store_string("\n".join(results) + "\n")
 	f.close()
 	get_tree().quit(fails)
+
+
+## Beside the exe (an autoload) or from the mods folder (the loader's Entry_ node).
+func find_mod() -> Node:
+	var m := get_node_or_null(^"/root/GamesOMGTeleport")
+	return m if m != null else get_node_or_null(^"/root/HoodModLoader/Entry_gamesomg_teleport")
 
 
 func check(name: String, ok: bool, detail: String = "") -> void:
@@ -92,7 +98,7 @@ func put(at: Vector3) -> void:
 
 func run() -> void:
 	# --- loading
-	check("mod loaded from res://GamesOMG beside the exe", mod != null)
+	check("mod loaded", mod != null)
 	if mod == null:
 		return
 	check("places.tsv read", mod.places.size() == 4, str(mod.places.size()))
@@ -102,8 +108,10 @@ func run() -> void:
 	check("game classes found by name", mod.mover.cls("JuicyWindow") != null and mod.mover.cls("BuildingInterior") != null and mod.mover.cls("Vehicle") != null)
 
 	# --- pure parts
-	var T = load("res://GamesOMG/tp_line.gd")
-	var P = load("res://GamesOMG/places.gd")
+	var dir: String = (mod.get_script() as Script).resource_path.get_base_dir()
+	results.append("loaded from " + dir)
+	var T = load(dir + "/tp_line.gd")
+	var P = load(dir + "/places.gd")
 	var a: Dictionary = T.parse("/tp -30.0 0.1 -5.5")
 	check("tp line: 3 numbers", not a.is_empty() and is_equal_approx(a["x"], -30.0) and is_equal_approx(a["y"], 0.1) and is_equal_approx(a["z"], -5.5), str(a))
 	a = T.parse("go here: TP 12, ~, 40 thanks")
@@ -289,3 +297,70 @@ func run() -> void:
 	check("a landing that drops you: back where you stood", near(player.global_position, start, 0.5) and ui.toasts.any(func(t): return String(t[1]).begins_with("That landing dropped you")), str(player.global_position) + " " + last_toast())
 	await tap(KEY_F10)
 	check("after a failed landing F10 has nowhere to go", last_toast().begins_with("Nowhere to go back"), last_toast())
+
+	await settings_card()
+	if mod.get_parent().name == "HoodModLoader":
+		await mods_window()
+
+
+## The Mods window's SETTINGS card: two pickers, a change works at once and is kept in user://.
+func settings_card() -> void:
+	await put(Vector3(0, 0.05, 0))
+	mod.clip_set("")
+	var box := VBoxContainer.new()
+	add_child(box)
+	mod._mod_settings(box, null)
+	var tp := box.find_child("Key_teleport", true, false) as OptionButton
+	var bk := box.find_child("Key_back", true, false) as OptionButton
+	check("settings: two key pickers showing F7 and F10", tp != null and bk != null and tp.text == "F7" and bk.text == "F10")
+	var pick := func(b: OptionButton, name_of: String) -> void:
+		for i in b.item_count:
+			if b.get_item_text(i) == name_of:
+				b.select(i)
+				b.item_selected.emit(i)
+				return
+	pick.call(tp, "F9")
+	await tap(KEY_F7)
+	check("settings: after picking F9, F7 does nothing", not mod.panel.is_open())
+	await tap(KEY_F9)
+	check("settings: F9 opens the box", mod.panel.is_open())
+	await tap(KEY_F9)
+	pick.call(tp, "F10")
+	check("settings: picking the other key's key swaps them", mod.key_tp == KEY_F10 and mod.key_back == KEY_F9 and bk.text == "F9", bk.text)
+	mod.key_tp = KEY_F7
+	mod.key_back = KEY_F8
+	mod._load_config(mod.USER_KEYS)
+	check("settings: kept in user:// and read back", mod.key_tp == KEY_F10 and mod.key_back == KEY_F9)
+	mod.set_key("back", "F8")
+	mod.set_key("teleport", "F7")
+	mod.set_key("back", "F10")
+	box.queue_free()
+
+
+## Turned off and on while the game runs; and beside the other copy it stays quiet.
+func mods_window() -> void:
+	var loader: Node = mod.get_parent()
+	loader.turn_off()
+	await frames(6)
+	await tap(KEY_F7)
+	var left := get_tree().root.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("GamesOMG"))
+	check("turned off: nothing of ours left on the root, no window open", left.is_empty() and ui.open_stack.is_empty(), str(left))
+	loader.turn_on()
+	await frames(80)
+	mod = find_mod()
+	mod.clip_set("")
+	await tap(KEY_F7)
+	check("turned on again: F7 opens the box", mod.panel.is_open())
+	await tap(KEY_ESCAPE)
+	var other := Node.new()
+	other.name = "GamesOMGTeleport"
+	get_tree().root.add_child(other)
+	await frames(80)
+	await tap(KEY_F7)
+	check("the copy beside the exe is there too: this one stays quiet", not mod.panel.is_open())
+	var box := VBoxContainer.new()
+	add_child(box)
+	mod._mod_settings(box, null)
+	check("and its settings card says why", box.get_child_count() == 1 and (box.get_child(0) as Label).text.contains("beside HOOD.exe"))
+	box.queue_free()
+	other.free()
