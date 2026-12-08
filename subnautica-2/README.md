@@ -14,7 +14,7 @@ is from you.
 
 The code was written with Anthropic's Claude and OpenAI's Codex and ChatGPT, directed by us and tested in the game.
 
-**Tested in game** on Subnautica 2 v0.2.0.1 (Tar Trek Hotfix 1, Steam build 26960618), single player, on an NVIDIA card. **Languages:** the panel and
+**Tested in game** on Subnautica 2 v0.2.0.1 (Tar Trek Hotfix 1, Steam build 26960618), single player, on an NVIDIA card (RTX 4080) and an AMD card (RX 7800 XT). **Languages:** the panel and
 the place list are in English (the game's English names). A pasted `/tp` line is only numbers, so it works whatever
 language your game is set to.
 
