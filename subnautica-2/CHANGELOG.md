@@ -1,6 +1,6 @@
 # Changelog: GamesOMG Teleport for Subnautica 2
 
-## 0.1.0 (not released)
+## 0.1.0 (2026-12-08)
 - First build. **F7** opens the panel (it slides in from the right, full height, see-through): paste a `/tp` line copied
   from a pin on the GamesOMG Subnautica 2 map and press Enter, or type a place's name and pick it from the list (points of
   interest, abandoned bases, lifepods, biohacking chambers, signals, caves, air fissures, blackboxes, data cards,
