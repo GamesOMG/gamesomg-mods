@@ -1,6 +1,9 @@
 # GamesOMG Teleport for Lord of Undead
 
-Copy a pin on the [GamesOMG Lord of Undead map](https://gamesomg.com/lord-of-undead-map/), press **F7** in game. You're
+**Chests, lootboxes, ore, plants, caves, camps and bosses, in one list. Press F7, pick one, Enter, and you're there**, minions
+included.
+
+Use our map too? Copy a pin on the [GamesOMG Lord of Undead map](https://gamesomg.com/lord-of-undead-map/), press **F7** in game. You're
 standing beside it, and the minions following you come too. **F10** takes you back. Free, no app running beside the game,
 no account.
 

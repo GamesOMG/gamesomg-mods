@@ -1,6 +1,9 @@
 # GamesOMG Teleport for HOOD
 
-Copy a pin on the [GamesOMG HOOD map](https://gamesomg.com/hood-map/), press **F7** in game. You're standing on the pavement
+**Every job, property, shop, business, heist, gang crew, ATM and taxi stop on our map, in one list. Press F7, click one and
+you're there.**
+
+Use our map too? Copy a pin on the [GamesOMG HOOD map](https://gamesomg.com/hood-map/), press **F7** in game. You're standing on the pavement
 beside it. **F10** takes you back. Free, no app running beside the game, no account.
 
 Or skip the browser: **F7**, start typing a place (*pizzeria*, *taxi*, *hardware*, *gang*) and press **Enter**. Every pin

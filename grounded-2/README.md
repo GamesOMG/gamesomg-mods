@@ -1,6 +1,8 @@
 # GamesOMG Teleport for Grounded 2
 
-Copy a spot on the [GamesOMG Grounded 2 map](https://gamesomg.com/grounded-2-map/), press **F7** in game, paste it
+**The yard in one list: outposts, labs, MIX.Rs, wonders and bosses. Press F7, click one and you're there**, found or not.
+
+Use our map too? Copy a spot on the [GamesOMG Grounded 2 map](https://gamesomg.com/grounded-2-map/), press **F7** in game, paste it
 (**Ctrl+V**), press **Enter**. You're standing there. **F8** takes you back. Free, no app running beside the game, no
 account.
 
