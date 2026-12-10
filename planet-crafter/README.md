@@ -1,6 +1,9 @@
 # GamesOMG Teleport for The Planet Crafter
 
-Copy a spot on the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), go back to the game, press **F7**.
+**Every chest, crate, safe, wreck, key and rare ore on your planet, in one list. Click one and you're there.** Press **F3**:
+the places of all seven planets (Magnetaris included) are built in, nearest first. No coordinates, no map needed.
+
+Use our map too? Copy a spot on the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), go back to the game, press **F7**.
 You're standing there. No app running in the background, no account, no menu to dig through, free.
 
 It checks the landing before it moves you: a floor under your feet and room to stand (what that can't see is below).
