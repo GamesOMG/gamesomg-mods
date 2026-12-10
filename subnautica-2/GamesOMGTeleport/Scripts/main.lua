@@ -8,7 +8,7 @@
 -- Swimming only: in a vehicle it says so and does nothing (the survey measured a swimmer's spots, not a sub's).
 -- Keys and the spoiler switch live in settings.txt next to this mod's folder name.
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 local TAG = "[GamesOMG Teleport] "
 local UEHelpers = require("UEHelpers")
 

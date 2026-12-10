@@ -1,5 +1,10 @@
 # Changelog: GamesOMG Teleport for Subnautica 2
 
+## 0.1.1 (2026-12-10)
+- For Tar Trek Hotfix 2 (v0.2.0.2, Steam build 27219222). Re-tested on it in single player: the panel, search, Enter, F9
+  back, 100 places in a row through the mod's own teleport, the game's own save, and loading that save with the mod on. Hotfix 2
+  warned that community mods may crash until updated: this one does not. Nothing changed in the mod but its version number.
+
 ## 0.1.0 (2026-12-08)
 - First build. **F7** opens the panel (it slides in from the right, full height, see-through): paste a `/tp` line copied
   from a pin on the GamesOMG Subnautica 2 map and press Enter, or type a place's name and pick it from the list (points of
