@@ -1,6 +1,6 @@
 {
   "name": "GamesOMG_Teleport",
-  "version_number": "0.3.4",
+  "version_number": "0.3.5",
   "website_url": "https://gamesomg.com/planet-crafter-teleport-mod/",
   "description": "Copy a spot on the GamesOMG Planet Crafter map, press F7 in game, and you're standing there. Checked landings, a places panel (F3, or View/Share on a controller), Return (F10). Free, no app, no account.",
   "dependencies": [

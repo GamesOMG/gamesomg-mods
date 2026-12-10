@@ -256,7 +256,7 @@ Check(fixtureSets == 2, "both live-map links (deflated and plain) were checked")
 
 // 0.2.1 Places: the packs build-pois.mjs made from the map's data, read as the panel reads them
 var prime = PoiWorld.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "pois-prime.json.z")));
-Check(prime.World == "prime" && prime.Build == 27227092 && prime.Map.Length == 40 && prime.Pins.Count > 3000, "Prime's pack: its world, the game build and the map commit it came from");
+Check(prime.World == "prime" && prime.Build == 27285103 && prime.Map.Length == 40 && prime.Pins.Count > 3000, "Prime's pack: its world, the game build and the map commit it came from");
 var frog = prime.ById["w103761069"];
 Check(prime.NameOf(frog) == "Generic frog eggs" && prime.Cats[frog.Cat].Key == "eggs" && prime.Cats[frog.Cat].Findable, "a pin keeps the map's own name and layer");
 Check(frog.HasLanding && frog.LX == 785 && frog.LY == 31 && frog.LZ == 795 && !frog.Landing.AutomaticHeight, "its checked landing is the map's Copy Teleport one: /tp 785 31 795");
@@ -456,8 +456,10 @@ foreach (var w in new[] { "humble", "selenea", "aqualis", "toxicity", "skeo" })
     Check(!fs.TryRead("#foundset=" + fs.Key + "." + fs.Hash + ".b" + SpotSet.Base64Url(new byte[(fs.Ids.Count + 7) / 8 + 1]), out _, out var tooLong) && tooLong.Contains("damaged"), "more bits than pins is damaged");
     Check(fs.TryRead("#foundset=" + fs.Key + "." + fs.Hash + ".b", out var noneTicked, out _) && noneTicked.Count == 0, "an empty set reads as no ticks");
     // 0.3.4: links the live map made before Magnetaris joined its list (build-foundset.mjs "old"): read over their first pins
-    Check(fs.Prev.Count == 1 && fs.Prev[0].Value < fs.Ids.Count && FoundSet.HashOf(fs.Ids.GetRange(0, fs.Prev[0].Value)) == fs.Prev[0].Key,
-        "0.3.4: the pack knows the live map's older list, the first pins of its own");
+    Check(fs.Prev.Count >= 1 && fs.Prev.TrueForAll(p => p.Value < fs.Ids.Count && FoundSet.HashOf(fs.Ids.GetRange(0, p.Value)) == p.Key),
+        "0.3.4: the pack knows the live map's older lists, each the first pins of its own");
+    // 0.3.5 (v2.208): the Magnetaris-era list (805, 1c7iluu) and the one before Magnetaris (666, 1vvtysp) both still read
+    Check(fs.Prev.Count >= 2, "0.3.5: every older list the last pack read is still read");
     int olds = 0;
     foreach (var oldObj in MiniJson.A(fx["old"]))
     {
@@ -467,10 +469,11 @@ foreach (var w in new[] { "humble", "selenea", "aqualis", "toxicity", "skeo" })
         Check(fs.TryRead(MiniJson.S(o["link"]), out var got, out var why), "0.3.4: an older map link reads: " + MiniJson.S(o["name"]) + " " + why);
         var gotIds = new System.Collections.Generic.HashSet<string>();
         foreach (int i in got) gotIds.Add(fs.Ids[i]);
-        Check(gotIds.SetEquals(want) && got.TrueForAll(i => i < fs.Prev[0].Value), "0.3.4: ...as the older map reads it, only its own pins: " + MiniJson.S(o["name"]));
+        int own = fs.Prev.Find(p => MiniJson.S(o["link"]).Contains("." + p.Key + ".")).Value;
+        Check(own > 0 && gotIds.SetEquals(want) && got.TrueForAll(i => i < own), "0.3.4: ...as the older map reads it, only its own pins: " + MiniJson.S(o["name"]));
         olds++;
     }
-    Check(olds == 3, "0.3.4: every older-map fixture was read");
+    Check(olds == 3 * fs.Prev.Count, "0.3.4: every older-map fixture was read (three per older list)");
     Check(!fs.TryRead("#foundset=" + fs.Key + "." + fs.Prev[0].Key + ".b" + SpotSet.Base64Url(new byte[(fs.Prev[0].Value + 7) / 8 + 1]), out _, out var oldLong) && oldLong.Contains("damaged"),
         "0.3.4: an older link with more bits than its own pins is damaged, never read into the new world's pins");
     Check(fs.CodeOf(i => i == 0).Contains("." + fs.Hash + "."), "0.3.4: what the mod writes carries the newest list's hash");
@@ -485,7 +488,7 @@ foreach (var w in new[] { "humble", "selenea", "aqualis", "toxicity", "skeo" })
     int toxicFirst = fs.W.IndexOf(4);
     Check(fs.Worlds[4] == "toxicity" && toxicFirst >= 0 && packs["toxicity"].ById.ContainsKey(fs.Ids[toxicFirst]), "a toxicity tick belongs to Toxicity's Places");
     int magFirst = fs.W.IndexOf(6);
-    Check(magFirst >= fs.Prev[0].Value && packs["magnetaris"].ById.ContainsKey(fs.Ids[magFirst]), "0.3.4: a Magnetaris tick belongs to Magnetaris's Places, after every older pin");
+    Check(fs.Prev.Exists(p => p.Value <= magFirst) && packs["magnetaris"].ById.ContainsKey(fs.Ids[magFirst]), "0.3.4: a Magnetaris tick belongs to Magnetaris's Places, after every older pin");
 }
 // 0.3.0: the data, settings, keys and focus half of the look-and-settings pass (tests/Polish030.cs)
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");

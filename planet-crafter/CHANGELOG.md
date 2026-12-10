@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.5
+
+10 December 2026. For **Magnetaris Patch #1** (v2.208). Tested in game on that update: Prime and Magnetaris.
+
+- **The patch's new finds are in Places**, with Found ticks: the tiny canisters holding the two new diorama blueprints (the
+  deep canyons, the rift and the shipwreck scrapyard) and two more big safes. Every Magnetaris landing was worked out again
+  on the new update.
+- **Found links still read across the patch.** The map's found list gains those finds at its end, so a link copied from
+  the map before the patch (or before Magnetaris) still ticks the places it was made for. 0.3.4 can't read the map's new
+  links: update.
+
 ## 0.3.4
 
 8 December 2026. For **Magnetaris** and the game update that came with it (v2.206). Tested in game on that update: Prime,

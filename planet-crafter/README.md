@@ -1,9 +1,6 @@
 # GamesOMG Teleport for The Planet Crafter
 
-**Every chest, crate, safe, wreck, key and rare ore on your planet, in one list. Click one and you're there.** Press **F3**:
-the places of all seven planets (Magnetaris included) are built in, nearest first. No coordinates, no map needed.
-
-Use our map too? Copy a spot on the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), go back to the game, press **F7**.
+Copy a spot on the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), go back to the game, press **F7**.
 You're standing there. No app running in the background, no account, no menu to dig through, free.
 
 It checks the landing before it moves you: a floor under your feet and room to stand (what that can't see is below).
@@ -17,8 +14,8 @@ you're on, plus your own saved spots. **F10** takes you back to where you were.
 
 The code was written with OpenAI's Codex and ChatGPT and Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on v2.206, the Magnetaris update (Steam build 27227092): Prime, Humble, Toxicity and Magnetaris, single
-player. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
+**Tested in game** on v2.208, Magnetaris Patch #1 (Steam build 27285103): Prime and Magnetaris, single player. Before it, on
+v2.206 (27227092): Prime, Humble, Toxicity and Magnetaris. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
 and check it still happens. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever
 language your game is set to.
 
