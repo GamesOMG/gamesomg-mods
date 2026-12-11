@@ -1,6 +1,7 @@
 # Changelog: GamesOMG Teleport for Satisfactory
 
 ## Next (not released yet)
+- **1.1.1 tested in game on 1.2.5.2, FICSMAS (Steam build 27064678)**, the only game update since 1.2.5.1: no new version needed.
 - **The new GamesOMG logo.** The header's mark is the G Emblem the site has worn since 11-22, not the old gear.
 
 ## 1.1.1

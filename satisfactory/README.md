@@ -15,7 +15,8 @@ Free. No app running in the background, no account, no time limit.
 
 The code was written with Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on Satisfactory 1.2.5.1 (build 520140) with SML 3.12.1, 23 Nov 2026: solo (the host path: a cave, an
+**Tested in game** on Satisfactory 1.2.5.2, FICSMAS (Steam build 27064678), played by us after that update, the only one since 1.2.5.1.
+First on 1.2.5.1 (build 520140) with SML 3.12.1, 23 Nov 2026: solo (the host path: a cave, an
 overhang, under a factory, a far hard drive, Back, a pasted /tp line, from a vehicle, German and Japanese, switching worlds)
 and as a guest on a dedicated server (moved by the server, Found from the server's save, guests turned off, a server without
 the mod). That was 1.0.0. 1.1.0 kept its teleport and save reading and brought the new panel (My places, Settings),
