@@ -106,7 +106,7 @@ nowhere. It works with stacking mods: the game's answer decides what fits, not a
 
 The panel is opaque and every text colour is at least 4.5:1 against what it sits on (WCAG AA), measured by the build.
 
-Tested in game on The Planet Crafter v2.206, the Magnetaris update (Steam build 27227092) with BepInEx 5.4.23.5, single player. The co-op guest
+Tested in game on The Planet Crafter v2.208, Magnetaris Patch #1 (Steam build 27285103, 10 Dec 2026), and v2.206 (build 27227092) before it, with BepInEx 5.4.23.5, single player. The co-op guest
 path is the game's own crafting request; it has not been played with a second person yet. Free, from
 [GamesOMG](https://gamesomg.com/mods/). Not made or endorsed by Miju Games.
 

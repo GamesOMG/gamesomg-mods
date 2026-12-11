@@ -18,8 +18,13 @@ money and only goes to its stops; its debug menu is locked in the release build)
 **Download:** `HOOD-GamesOMG-Teleport-<version>.zip` from [Releases](https://github.com/GamesOMG/gamesomg-mods/releases)
 (tag `hood-teleport-v<version>`) or [Nexus Mods](https://www.nexusmods.com/Hood/mods/32). Step-by-step install and use guide: [gamesomg.com/hood-teleport-mod/](https://gamesomg.com/hood-teleport-mod/).
 
-Tested in game on HOOD 0.14.36 (Steam build 27238748, 2026-12-08), and on 0.14.17 when it was built: every step of the flow below, F7 and Esc from a real keyboard, and a live
+Tested in game on HOOD 0.14.38 (Steam build 27245245, 2026-12-10), both ways in (the mods folder and `override.cfg`): every step of the
+flow below, F7 and Esc from a real keyboard, and a sample of landings. On 0.14.36 (build 27238748) and on 0.14.17 when it was built, a live
 character stood on the landing of every place in the list.
+
+**"Unchecked scripts" on the title screen** (since 0.14.38): the `override.cfg` way gets a card at the bottom left naming
+`GamesOMGTeleport` and saying to delete the file unless you put it there on purpose. It shows once, blocks nothing, and needs
+no click: leave the file. The mods-folder / Workshop version doesn't get it.
 
 **Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the place names come in the game's own words
 for whichever of its languages you play in (German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian,
@@ -91,5 +96,6 @@ main menu shows it) and what you did. Not made or endorsed by HOOD's developer. 
 - `survey\`: the overnight test build (the mod plus `survey.gd`, which starts a solo game with saving off by itself, runs
   the player flow and stands on every landing). Never in a release zip.
 - `release.ps1 [-Test]`: the zip and its SHA-256.
-- `workshopuild.py`: the Steam Workshop / mods-folder version (the same scripts plus `workshop\mod.json`). `testsun.ps1 -Workshop` checks it offline;
+- `workshopuild.py`: the Steam Workshop / mods-folder version (the same scripts plus `workshop\mod.json`). `tests
+un.ps1 -Workshop` checks it offline;
   `survey\override-workshop.cfg` with `workshop=true` in `survey.cfg` checks it in the real game.

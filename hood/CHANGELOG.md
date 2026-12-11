@@ -4,6 +4,10 @@
 
 Built 2026-12-08 for HOOD's own mod loader (0.14.36, Steam build 27238748). Same places, same landings, same keys as 0.1.0.
 
+- **Still works on 0.14.38 (Steam build 27245245), played 2026-12-10, no new version:** 0.1.1 through the game's loader (Mod Guard
+  "Scan: OK") 37 checks green, 0.1.0 through `override.cfg` 24 green, real F7 and Esc both times. 0.1.0 now gets the game's one-time
+  "Unchecked scripts" card on the title screen; it blocks nothing.
+
 - Runs from HOOD's mods folder or the Steam Workshop: `mod.json` (`workshop/`), no `override.cfg`. Turns on and off in the MODS window
   while the game runs.
 - **SETTINGS** in the MODS window: pick both keys. They change at once and are kept in `user://gamesomg_teleport.cfg`.
