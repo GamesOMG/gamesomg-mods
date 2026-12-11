@@ -23,11 +23,11 @@ install and use guide: [gamesomg.com/lord-of-undead-teleport-mod/](https://games
 Tested in game: the whole player flow on build 26969408 (2026-11-28: F7, the search, Enter, a `/tp` line, F10, a refused
 line, Copy where I stand, minions coming along, Esc); every landing in the list stood on by a live character (2026-11-29);
 then on build 27054352 (2026-12-01, whose world moved no place) the hard ones and every cave teleported to again and
-walked to on foot.
+walked to on foot; on build 27226147 (Update #7, 2026-12-10) a copied `/tp` line, the search, F10 back, minions coming along,
+and Esc closing the box without the game's pause menu.
 
-**Built for** Lord of Undead Early Access, Steam build 27054352 (Update #5), on BepInEx 6.0.0-be.793. Checked against build
-27226147 (Update #7) on 2026-12-08, not played on it yet: everything the mod uses in the game is still there, and no place on
-the map moved. **Languages:** the
+**Built for** Lord of Undead Early Access, Steam build 27054352 (Update #5), on BepInEx 6.0.0-be.793. Played on build
+27226147 (Update #7) on 2026-12-10: no place on the map moved in it. **Languages:** the
 panel and the place names are in English (the map's names). A `/tp` line is only numbers, so it works whatever language
 your game is set to.
 
