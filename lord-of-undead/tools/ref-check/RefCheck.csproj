@@ -1,0 +1,13 @@
+<!-- ref-check: every type, method and field the built mod refers to must exist in a build's interop assemblies. See Program.cs. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- BepInEx's own copy (fetch-dependency.ps1) -->
+    <Reference Include="../../.deps/bepinex/BepInEx/core/Mono.Cecil.dll" />
+  </ItemGroup>
+</Project>

@@ -3,12 +3,11 @@
 **Chests, lootboxes, ore, plants, caves, camps and bosses, in one list. Press F7, pick one, Enter, and you're there**, minions
 included.
 
-Use our map too? Copy a pin on the [GamesOMG Lord of Undead map](https://gamesomg.com/lord-of-undead-map/), press **F7** in game. You're
-standing beside it, and the minions following you come too. **F10** takes you back. Free, no app running beside the game,
-no account.
+Open a heading to see what's under it, or start typing (*copper mine*, *graveyard*, *rare chest*). Found it? Tick it, and it
+moves out of the list into the **Found** drawer. **F10** takes you back.
 
-Or skip the browser: **F7**, start typing a place (*copper mine*, *graveyard*, *rare chest*) and press **Enter**. Every
-pin on the map is in the list: places, chests, ore, plants, camps and the enemies they hold.
+Use our map too? Copy a pin on the [GamesOMG Lord of Undead map](https://gamesomg.com/lord-of-undead-map/), press **F7** in game, and you're
+standing beside it. The list holds every place the map can teleport you to.
 
 > Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
 > the angry comment. Not for you? The back button still works.
@@ -20,16 +19,18 @@ console spawns items and switches god mode on, nothing more). As far as we can f
 [Releases](https://github.com/GamesOMG/gamesomg-mods/releases) (tag `lord-of-undead-teleport-v<version>`). Step-by-step
 install and use guide: [gamesomg.com/lord-of-undead-teleport-mod/](https://gamesomg.com/lord-of-undead-teleport-mod/).
 
-Tested in game: the whole player flow on build 26969408 (2026-11-28: F7, the search, Enter, a `/tp` line, F10, a refused
+**0.2.0 is not released yet.** The version you can download is 0.1.0: it has the search, not the list, the ticks or the Found
+drawer.
+
+**Tested in game (0.1.0):** the whole player flow on build 26969408 (2026-11-28: F7, the search, Enter, a `/tp` line, F10, a refused
 line, Copy where I stand, minions coming along, Esc); every landing in the list stood on by a live character (2026-11-29);
 then on build 27054352 (2026-12-01, whose world moved no place) the hard ones and every cave teleported to again and
 walked to on foot; on build 27226147 (Update #7, 2026-12-10) a copied `/tp` line, the search, F10 back, minions coming along,
 and Esc closing the box without the game's pause menu.
 
-**Built for** Lord of Undead Early Access, Steam build 27054352 (Update #5), on BepInEx 6.0.0-be.793. Played on build
-27226147 (Update #7) on 2026-12-10: no place on the map moved in it. **Languages:** the
-panel and the place names are in English (the map's names). A `/tp` line is only numbers, so it works whatever language
-your game is set to.
+**Built for** Lord of Undead Early Access, Steam build 27226147 (Update #7), on BepInEx 6.0.0-be.793. No place on the map has moved
+since build 27054352. **Languages:** the panel and the place names are in English (the map's names). A `/tp` line is only numbers,
+so it works whatever language your game is set to.
 
 ## Install
 
@@ -55,8 +56,16 @@ one folder (`BepInEx\plugins\GamesOMGTeleport`) and touches nothing else.
 
 | Key | What it does |
 |---|---|
-| **F7** | A `/tp` line on your clipboard (the map's **Copy Teleport Command**): you go straight there. Nothing copied (or you're already standing there): the box opens. Paste a line (Ctrl+V) or type a place, ↑ ↓ to pick, Enter goes. Esc or F7 closes it. |
+| **F7** | A `/tp` line on your clipboard (the map's **Copy Teleport Command**): you go straight there. Nothing copied (or you're already standing there): the box opens. Open a heading, type a place, or paste a line (Ctrl+V). ↑ ↓ to pick, Enter or a click goes. Esc or F7 closes it. |
+| **Tab** | In the box: ticks the picked place, or unticks it. A click on its tick box does the same. |
 | **F10** | Back to where you stood before your last teleport. Press it again to swap back. |
+
+**The list** has the map's own headings, each with its found / all count. **A ticked place leaves it** and sits in **Found** at the
+bottom, under the same heading; untick it there and it goes back where it was. A heading with nothing left is gone from the list.
+The search finds the places in Found too. Nothing is ticked for you, not even a place you teleport to.
+
+**Each of your worlds has its own ticks**, and a new world starts with none. They're in small text files of the mod's own, in
+`BepInEx\config\GamesOMGTeleport`, so updating the mod doesn't touch them. Your saves are never written.
 
 The box also has **Copy where I stand**: it puts your own spot on the clipboard as a `/tp` line, for a friend or for later.
 
@@ -83,9 +92,10 @@ restart the game. The game itself uses F1 to F4 and F8 (photo mode), so leave th
 
 ## Uninstall
 
-- **This mod only:** delete `BepInEx\plugins\GamesOMGTeleport`.
+- **This mod only:** delete `BepInEx\plugins\GamesOMGTeleport`. Your ticks stay in `BepInEx\config\GamesOMGTeleport` for when you
+  come back; delete that folder too if you won't.
 - **Everything the Easy zip added:** delete `BepInEx`, `dotnet`, `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`
-  and `changelog.txt` from the game folder. Your saves aren't in there.
+  and `changelog.txt` from the game folder. Your ticks go with `BepInEx`. Your saves aren't in there.
 
 ## Bugs and questions
 
@@ -99,8 +109,12 @@ Windows, the .NET SDK (8 or newer), Lord of Undead installed.
 2. `dotnet run -c Release --project tools\interop-gen -- "<Lord of Undead folder>" .deps\interop` builds the game's interop
    assemblies offline from `GameAssembly.dll` and `global-metadata.dat`, the way BepInEx does on the game's first start
    (the game never runs). They are the game's own stripped API: anything the mod calls is in the game's build.
+   `dotnet run -c Release --project tools\ref-check -- <the mod's dll> .deps\interop .deps\bepinex\BepInEx\core .deps\bepinex\dotnet` says what
+   a built DLL refers to that those files don't have: run it on the released DLL after a game update.
 3. `dotnet build -c Release` → `bin\Release\net6.0\GamesOMG.LordOfUndeadTeleport.dll`. `dotnet run --project tests` runs
-   the checks that need no game (the `/tp` parser, the place list, the landing rule over every place).
+   the checks that need no game: the F7 box and the found list (the shipped code on stand-ins for Unity), the `/tp` parser, the place
+   list, the landing rule over every place. `python tests\plant.py` breaks the code one line at a time and wants each break noticed.
+   `dotnet run --project tests -- --picture box.html` draws the box as a web page.
 4. `data\places.tsv` (every pin and its landing) comes from the site: `gamesomg-site\tools\lord-of-undead-map\tp\landings.py`.
 
 Not made or endorsed by Megame. MIT licence (this mod). BepInEx and the parts it ships carry their own licences, listed

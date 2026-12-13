@@ -1,0 +1,11 @@
+# GamesOMG Teleport survey list: the three pins still without a landing, and known ones as a control (survey build only,
+# -p:SurveyList=survey-list-three.tsv). Written by gamesomg-site tools/lord-of-undead-map/tp/three.py. Do not hand-edit.
+# id	layer	layer name	name	near	region	x	y	z (the first spot)	pin_x	pin_y (the ground there)	pin_z	plan	spots to try, in order (x y z;...)
+llfcau	place	Places	Ponds		Valley	702	161	87	705.9	160.2	86.9	try	702 161 87;702 161 85;702 161 90;702 161 83;699 163 87;699 163 89;697 163 87;697 163 85;721 161 88		
+491j0b	cave	Caves	Spider queen's lair	Spider queen's lair	Swamp	1756	52	432	1756.5	52.0	429.4	try	1756 52 432;1758 52 431;1760 52 429;1759 52 427;1760 52 431;1756 52 425;1756 52 434;1762 52 429;1758 52 435		
+hh9cnp	low	Low chests	Low chest	Guard tower	Valley	466	58	219	465.6	58.9	216.8	try	466 58 219;464 58 219;468 58 219;469 59 217;462 58 217;462 59 215;470 59 219;468 58 221;470 62 212		
+j38woj	lootbox	Lootboxes	Lootbox	Ponds	Valley	721	161	88	719.5	160.8	90.3	planned			
+8cth1n	morkanite	Morkanite Ore	Morkanite Ore	Spider queen's lair	Swamp	1758	52	435	1759.1	52.6	433.0	planned			
+hrru3b	stone	Cobblestone	Cobblestone	Guard tower	Valley	470	62	212	468.1	61.0	213.9	planned			
+olcogg	place	Places	Lone coffin		Swamp	1651	10	996	1649.8	9.8	994.7	planned			
+at8iy1	rare	Rare chests	Rare chest	Copper mine	Valley	881	44	572	880.9	43.8	570.4	planned			

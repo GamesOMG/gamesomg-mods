@@ -15,6 +15,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         internal static Plugin Owner;
         Teleporter tp;
         Panel panel;
+        Ticks ticks;
         string toast;
         bool toastBad;
         float toastUntil;
@@ -36,7 +37,10 @@ namespace GamesOMG.LordOfUndeadTeleport
         {
             var o = Owner;
             tp = new Teleporter(o.Log) { BringSquad = o.BringSquad.Value, SquadRadius = o.SquadRadius.Value };
-            panel = new Panel(o.PlaceList)
+            var names = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (var pl in o.PlaceList) names[pl.Id] = pl.Title;
+            ticks = new Ticks(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "GamesOMGTeleport"), names);
+            panel = new Panel(o.PlaceList, ticks)
             {
                 OnGo = (t, label) => Teleport(t, label, fromPanel: true),
                 PlayerPos = () => { var p = Teleporter.FindPlayer(); return p != null ? p.transform.position : (Vector3?)null; },
@@ -58,7 +62,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         void Say(string msg, bool bad = false)
         {
             if (msg == null) return;
-            if (panel.Open) { panel.Status = msg; panel.StatusBad = bad; }
+            if (panel.Open) panel.Say(msg, bad);
             toast = msg; toastBad = bad; toastUntil = Time.unscaledTime + 5f;
         }
 
@@ -112,9 +116,21 @@ namespace GamesOMG.LordOfUndeadTeleport
             catch (Exception) { Say("Couldn't reach the clipboard. You're at " + line + ".", true); }
         }
 
+        // each world has its own found list: which one is loaded is asked every time the box opens
+        void UseWorld()
+        {
+            string key = World.Loaded(out string name, out string how);
+            if (!ticks.Use(key, name)) return;
+            panel.Reset();
+            Owner.Log.LogInfo("found list: " + how + "; " + ticks.Count + " ticked, " + ticks.FilePath);
+            if (ticks.Problem != null) Owner.Log.LogWarning(ticks.Problem);
+        }
+
         void OpenPanel(string text = null)
         {
+            UseWorld();
             panel.Show(text);
+            if (ticks.Problem != null) panel.Say(ticks.Problem, true);
             EscGuard.BoxOpen = true;
             reenableOnUp = KeyCode.None;
             if (Owner.BlockGameInput.Value) SetDevices(false);

@@ -82,7 +82,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         }
 
         /// <summary>The places matching what was typed, best first; empty query = none (the panel shows its hint).</summary>
-        public static List<Place> Search(IEnumerable<Place> all, string query, int max = 200)
+        public static List<Place> Search(IEnumerable<Place> all, string query)
         {
             var q = Words(query);
             if (q.Length == 0) return new List<Place>();
@@ -105,7 +105,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                 else if (name.StartsWith(joined, StringComparison.Ordinal)) score += 10;
                 scored.Add((score, p));
             }
-            return scored.OrderByDescending(t => t.score).ThenBy(t => t.p.Order).Take(max).Select(t => t.p).ToList();
+            return scored.OrderByDescending(t => t.score).ThenBy(t => t.p.Order).Select(t => t.p).ToList();
         }
 
         // a word that IS the typed word scores 2x weight, one it starts scores 1x weight; 0 = no match

@@ -286,7 +286,8 @@ namespace GamesOMG.LordOfUndeadTeleport
                     return;
                 }
                 cur = list[index++];
-                steps = cur.Plan == "cave" ? new[] { "floor", "entrance", "nearest", "planned" }
+                steps = cur.Plan == "try" ? cur.Spots.Select((_, n) => "try" + (n + 1)).ToArray()
+                      : cur.Plan == "cave" ? new[] { "floor", "entrance", "nearest", "planned" }
                       : cur.Plan == "entrance" ? new[] { "entrance", "nearest", "planned" }
                       : cur.Plan == "rim" ? new[] { "rim" } : new[] { "planned", "nearest", "floor" };
                 step = 0; best = null; skipped.Clear(); tried.Clear();
@@ -555,6 +556,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                 if (tp.Resolve(p, s.P.Target, out spot, out why)) return true;
                 return false;
             }
+            if (m.StartsWith("try")) return tp.Resolve(p, s.Spots[int.Parse(m.Substring(3)) - 1], out spot, out why, floorOk: true);
             if (m == "nearest") return Nearest(pin, out spot, out why);
             if (m == "entrance")
             {

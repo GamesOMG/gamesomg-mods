@@ -1,4 +1,5 @@
-<!-- The checks that run without the game: the /tp parser, the place list and its search, and the landing rule over every
+<!-- The checks that run without the game: the F7 box and the found list (the shipped Behaviour.cs and Panel.cs on the fakes
+     of Fakes.cs), the /tp parser, the place list and its search, and the landing rule over every
      place (never on the pin, always near it), the survey list and the survey's verdict on a landing. Run: dotnet run, project tests. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -7,13 +8,23 @@
     <Nullable>disable</Nullable>
     <NuGetAudit>false</NuGetAudit>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- plant.py points this at a copy with one thing broken -->
+    <Src Condition="'$(Src)' == ''">../src</Src>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="../src/TpLine.cs" />
-    <Compile Include="../src/Places.cs" />
+    <Compile Include="$(Src)/TpLine.cs" />
+    <Compile Include="$(Src)/Places.cs" />
+    <Compile Include="$(Src)/PlaceRows.cs" />
+    <Compile Include="$(Src)/Ticks.cs" />
+    <Compile Include="$(Src)/World.cs" />
+    <Compile Include="$(Src)/Panel.cs" />
+    <Compile Include="$(Src)/Behaviour.cs" />
+    <Compile Include="Fakes.cs" />
+    <Compile Include="PanelTests.cs" />
+    <Compile Include="Html.cs" />
     <!-- the survey build's pure parts: its list and the verdict on one landing -->
-    <Compile Include="../src/Survey/SurveyList.cs" />
-    <Compile Include="../src/Survey/Verdict.cs" />
+    <Compile Include="$(Src)/Survey/SurveyList.cs" />
+    <Compile Include="$(Src)/Survey/Verdict.cs" />
   </ItemGroup>
 </Project>

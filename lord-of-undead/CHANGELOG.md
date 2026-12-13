@@ -1,5 +1,20 @@
 # Changelog: GamesOMG Teleport for Lord of Undead
 
+## 0.2.0 (not released yet)
+- **The whole list, without typing.** F7 opens on the map's own headings, each with its found / all count. Open one with a click or
+  Enter. Typing still searches, Enter still goes, and the search no longer stops at 200 places.
+- **Tick off what you've found.** Every place has a tick box: click it, or press Tab. A ticked place moves to the **Found** drawer at
+  the bottom, under the same heading, and back to its old spot when you untick it. The search finds it there too. Nothing is ticked
+  for you.
+- **Each world keeps its own ticks** (the game says which world is loaded: its slot and when it was made), in
+  `BepInEx\config\GamesOMGTeleport`. They outlive a restart and a mod update, and your saves are never written. A damaged file falls
+  back on the copy from before the last tick.
+- Open the box again and it's where you left it, with the place you went to still picked, so a tick is one key away.
+- Everything 0.1.0 did works the same: the `/tp` line, F10, minions coming along, Copy where I stand, Esc without the pause menu.
+- No landing moved.
+- Built for build 27226147 (Update #7). Checked without the game so far: the offline tests play the box and its ticks through
+  the shipped code (each check proven able to fail), and every game member the DLL uses is in that build. **Not played yet.**
+
 ## 0.1.0 (2026-12-02)
 - **Still fits build 27226147 (Update #7), checked 2026-12-08, no new download:** every game member the released DLL uses
   resolves in that build's interop assemblies, the source compiles against them unchanged, and no pin moved. **Played on it

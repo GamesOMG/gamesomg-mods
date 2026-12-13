@@ -45,14 +45,16 @@ Check(places.Count == rows && rows > 0, "every row of places.tsv parses (" + pla
 Check(places.Select(p => p.Id).Distinct().Count() == places.Count, "place ids are unique");
 // a cave pin lands at its mouth (2 m out from where the walk first sees the sky) or, when no mouth is found, beside the
 // nearest walkable ground (up to 15 m off the pin); the Open mine's fall-death pins land on the pit's rim (rings out to
-// 30 m): those two plans may stand farther off; the rest stay beside the pin (11-29)
+// 30 m): those two plans may stand farther off; the rest stay beside the pin (11-29). The three pins of the 12-13 list end on a
+// spot an earlier survey stood on, up to 16 m off (the Ponds' bank)
+var three = SurveyList.Parse(new StringReader(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "data", "survey-list-three.tsv"))));
 var planOf = SurveyList.Parse(new StringReader(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "data", "survey-list.tsv"))))
     .ToDictionary(s => s.P.Id, s => s.Plan);
 foreach (var p in places)
 {
     double d = Math.Sqrt((p.X - p.PX) * (p.X - p.PX) + (p.Z - p.PZ) * (p.Z - p.PZ));
     // the landing rule: beside the pin (rings of 1.5-10 m, /tp rounds to whole metres), never on it
-    double max = planOf.TryGetValue(p.Id, out var plan) && (plan == "entrance" || plan == "rim") ? 31.0 : 11.5;
+    double max = planOf.TryGetValue(p.Id, out var plan) && (plan == "entrance" || plan == "rim") ? 31.0 : three.Any(x => x.P.Id == p.Id && x.Plan == "try") ? 16.0 : 11.5;
     if (d < 1.0 || d > max) Check(false, "landing of " + p.Id + " " + p.Title + " is " + d.ToString("0.0") + " m from its pin");
     if (string.IsNullOrWhiteSpace(p.Name)) Check(false, p.Id + " has no name");
 }
@@ -70,7 +72,7 @@ Top("graveyard", p => p.Name == "Graveyard", "the Graveyard");
 Top("rare chest graveyard", p => p.Layer == "rare" && p.Near == "Graveyard", "a rare chest near the Graveyard");
 Top("morkanite", p => p.Name.Contains("Morkanite"), "Morkanite");
 Check(Places.Search(places, "zzzz").Count == 0, "nonsense finds nothing");
-Check(Places.Search(places, "").Count == 0, "an empty box lists nothing (the hint shows)");
+Check(Places.Search(places, "").Count == 0, "an empty search finds nothing (the box then shows the whole list)");
 Check(Places.Search(places, "chest").Count > 10, "a layer word finds the layer");
 
 // how far and which way
@@ -138,6 +140,17 @@ Check(walkList.Count > 0 && walkList.Select(x => x.P.Id).Distinct().Count() == w
 Check(walkList.All(x => survey.Any(y => y.P.Id == x.P.Id)), "every walk-list pin is a map pin of the survey list");
 Check(survey.Where(x => x.P.Layer == "cave").All(c => walkList.Any(x => x.P.Id == c.P.Id && x.Plan == "cave" && x.Aux != null)), "every cave is on the walk list, floor first, with its surface pin");
 Check(walkList.Where(x => x.Plan == "planned").All(x => x.P.Layer != "cave"), "no cave on a plain plan");
+
+// the three-pin survey (data/survey-list-three.tsv, gamesomg-site tp/three.py): new spots for the pins with no landing, and
+// known ones that must measure where they are
+var trying = three.Where(x => x.Plan == "try").ToList();
+Check(trying.Select(x => x.P.Id).SequenceEqual(new[] { "llfcau", "491j0b", "hh9cnp" }) && trying.All(x => x.Spots.Count >= 4), "three pins with spots to try: " + string.Join(", ", trying.Select(x => x.P.Id + " " + x.Spots.Count)));
+Check(trying.All(x => !places.Any(p => p.Id == x.P.Id) || places.First(p => p.Id == x.P.Id) is var q && x.Spots.Any(s => Math.Abs(s.X - q.X) <= 2 && Math.Abs(s.Z - q.Z) <= 2)), "none of them has a landing that is not one of these spots");
+Check(trying.All(x => x.Spots.All(s => { double d = Math.Sqrt((s.X - x.P.PX) * (s.X - x.P.PX) + (s.Z - x.P.PZ) * (s.Z - x.P.PZ)); return d >= 2 && d <= 16 && Math.Abs(s.Y.Value - x.P.PY) < 5; })), "every spot is beside its pin, on the ground there");
+Check(three.Where(x => x.Plan == "planned").Count() >= 4 && three.Where(x => x.Plan == "planned").All(x => places.Any(p => p.Id == x.P.Id && p.Target.ToString() == x.P.Target.ToString())), "the control pins stand on the landings the list carries today");
+
+// the F7 box and the found list, through the shipped Behaviour.cs and Panel.cs (PanelTests.cs)
+PanelTests.Run(Check, places, args.Length > 1 && args[0] == "--picture" ? args[1] : args.Length > 0 && args[0] == "--points" ? args[0] : null);
 
 Console.WriteLine((fails == 0 ? "PASS" : "FAIL") + ": " + (checks - fails) + " of " + checks + " checks, " + places.Count + " places");
 return fails == 0 ? 0 : 1;

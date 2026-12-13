@@ -1,7 +1,7 @@
 // GamesOMG Teleport for Lord of Undead: copy a pin on gamesomg.com/lord-of-undead-map/, press F7 in game, you're standing
 // beside it. F10 takes you back. A BepInEx 6 IL2CPP plugin (the loader proven on the game 2026-11-27, be.793).
 // The game has no coordinate teleport of its own (its hidden dev console has items, exp and god mode, no teleport), so
-// this is it. Free, no network calls; the clipboard is read only when you press F7.
+// this is it. No network calls; the clipboard is read only when you press F7.
 using System;
 using System.IO;
 using System.Reflection;
