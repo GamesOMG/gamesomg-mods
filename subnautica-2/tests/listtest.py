@@ -47,13 +47,29 @@ def run(mode, files, settings=None, extra=None):
         shutil.rmtree(top, ignore_errors=True)
 
 
+# three things that land at one mouth, made up and far from every real one, so this is tested whether or not the list has real ones yet
+MOUTH = ' hotx = { n = "the hot cave\'s mouth", hot = 100, need = "Heat Tolerance" },\n'
+FAR_ROWS = ''.join(f'  {{ id = "feed000{i}", g = "{g}", n = "{n}"{kind}, m = "hotx", swim = {swim}, to = "{to}", dn = {dn}, a = "Graveyard", k = "x", '
+                   f'x = -250000, y = 400000, z = -15767, yaw = 45, px = {px}, py = {py}, pz = {pz} }},\n' for i, g, n, kind, swim, to, dn, px, py, pz in (
+                       (1, 'story', 'Secret Rowboat Title', ', kind = "Blackbox"', 85, 'southeast', 62, -247962, 402038, -21967),
+                       (2, 'base', 'Made-up Plant', '', 115, '', 98, -250000, 400300, -25567),
+                       (3, 'decor', 'Made-up Stool', '', 40, 'west', 0, -254000, 400000, -15767)))
+
+
+def with_mouths(files):
+    p = files['places.lua']
+    p = p.replace(' mouths = {\n', ' mouths = {\n' + MOUTH, 1) if ' mouths = {\n' in p else p.replace(' places = {\n', ' mouths = {\n' + MOUTH + ' },\n places = {\n', 1)
+    assert MOUTH in p
+    return {**files, 'places.lua': p.replace(' places = {\n', ' places = {\n' + FAR_ROWS, 1)}
+
+
 def everything(files):
     old = {'ticks-savegame_0.txt': ''.join(i + '\n' for i in sorted(RELEASED)[::2]),
            'my-places.txt': 'Home base\t-330000\t430000\t-900\t90\n'}
     out, total = [], 0
-    for mode, kw in (('list', {}), ('ticks', {}), ('old', {'extra': old}),
+    for mode, kw in (('list', {}), ('ticks', {}), ('mouth', {}), ('old', {'extra': old}),
                      ('spoilers', {'settings': lambda s: s.replace('ShowSpoilers = no', 'ShowSpoilers = yes')})):
-        n, fails = run(mode, files, **kw)
+        n, fails = run(mode, with_mouths(files) if mode == 'mouth' else files, **kw)
         total += n
         out += [f'{mode}: {f}' for f in fails]
     return total, out
@@ -100,8 +116,13 @@ if '--plant' in sys.argv:
         'a glyph listed by its words': swap('places.lua', ', kind = "Axum glyph"', '', 500),
         'a place from 0.1.1 gone': lambda files: files.__setitem__('places.lua', re.sub(r'(?m)^\s*\{ id = "' + gone + r'".*\n', '', files['places.lua'])),
         'a place id changed': swap('places.lua', f'id = "{gone}"', 'id = "deadbeef"'),
-        "what's in a crate not shown": swap('main.lua', 'if p.c then put(f, "holds", p.c) end', ''),
+        "what's in a crate not shown": swap('main.lua', '    return p.c\nend', '    return nil\nend'),
         'a row left over from the last text': swap('main.lua', 'for i = #rows + 1, #S.ui.pool do show(S.ui.pool[i], S.ui.pool[i].w, 1) end', ''),
+        'a row that keeps quiet about landing short': swap('main.lua', 'if M then return string.format("Lands at', 'if false then return string.format("Lands at'),
+        "the landing's depth in place of the thing's": swap('main.lua', 'mouthOf(p) and p.pz or p.z', 'p.z'),
+        'a toast that says you are at the thing': swap('main.lua', 'elseif M then', 'elseif false then'),
+        'a pasted line that keeps quiet about the heat': swap('main.lua', ', mouthAt(t.x, t.y, t.z)', ''),
+        'the heat left in a row used again': swap('main.lua', 'if f.holding ~= (under ~= nil) then', 'if under and not f.holding then'),
         'saved spots named after a stool': swap('main.lua', 'local SMALL = { base = true, decor = true, supplies = true, materials = true }', 'local SMALL = {}'),
     }
     red = 0

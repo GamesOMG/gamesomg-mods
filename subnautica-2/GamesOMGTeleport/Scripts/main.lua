@@ -373,6 +373,24 @@ local function nameOf(p)
     return p.n
 end
 
+-- a place whose landing is not beside it (the things in the hot cave: 100 °C water, so nobody lands in there) lands at a mouth,
+-- p.m, one of PLACES.mouths: its name, how hot the water past it is, what you need for that. The row, the toast and a pasted
+-- line all say it, from these fields: p.swim metres to swim, p.to which way ("" = right below), p.dn metres further down
+local function mouthOf(p) return p.m and (PLACES.mouths or {})[p.m] or nil end
+local function wayText(p)
+    local s, dn = string.format("%d m to swim, ", p.swim), p.dn or 0
+    local depth = string.format("%d m %s%s", math.abs(dn), p.to == "" and "straight " or "", dn >= 0 and "down" or "up")
+    if p.to == "" then return s .. depth end
+    return s .. p.to .. (math.abs(dn) >= 3 and (" and " .. depth) or "")
+end
+local function heatText(M) return string.format("The water in there is %d °C: you need %s.", M.hot, M.need) end
+-- the line under a row's name: what's in a crate, or that you land short of the thing
+local function underOf(p)
+    local M = mouthOf(p)
+    if M then return string.format("Lands at %s: %s. %s", M.n, wayText(p), heatText(M)) end
+    return p.c
+end
+
 -- ── the list, as data: the panel draws a page of it at a time, so its length costs nothing ─────────────────────────────
 -- PAGE rows of a heading, then a "Show more" row. Headings that open together (all the ones a search hits, all the ones in the
 -- Found drawer) share SHARED rows, never fewer than SHARE_MIN each. Counts and searches always cover the whole list.
@@ -388,7 +406,8 @@ end
 local function entryOf(p, s)
     local shown = s.mine and p.n or nameOf(p)
     local e = { p = p, sec = s, id = placeKey(p), shown = shown, name = shown:lower(), d = distTo(p) }
-    e.key = (shown .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "")):lower()
+    local M = mouthOf(p)
+    e.key = (shown .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " " .. M.need) or "")):lower()
     if SPOILERS and p.kind then e.key = e.key .. " " .. p.kind:lower() end
     return e
 end
@@ -661,9 +680,10 @@ local function bind(sl, r)
             f.mine = mine
         end
         put(f, "name", r.e.shown)
-        if f.holding ~= (p.c ~= nil) then f.holding = p.c ~= nil; f.holds:SetVisibility(f.holding and 3 or 1) end
-        if p.c then put(f, "holds", p.c) end
-        put(f, "where", ((p.a and p.a ~= "") and (p.a .. " · ") or "") .. depthOf(p.z), -p.z / 100 >= 200 and COL.deep or COL.muted)
+        local under, z = underOf(p), mouthOf(p) and p.pz or p.z      -- the depth is the thing's own where you land short of it
+        if f.holding ~= (under ~= nil) then f.holding = under ~= nil; f.holds:SetVisibility(f.holding and 3 or 1) end
+        if under then put(f, "holds", under, mouthOf(p) and COL.accent or COL.dim) end
+        put(f, "where", ((p.a and p.a ~= "") and (p.a .. " · ") or "") .. depthOf(z), -z / 100 >= 200 and COL.deep or COL.muted)
         put(f, "far", S.here and farText(math.sqrt(r.e.d) / 100) or "")
         -- found places MOVE to the Found drawer; never dimmed or struck through (the GamesOMG panel standard)
         if not mine then put(f, "mark", S.ticks[r.e.id] and "✓" or "") end
@@ -837,12 +857,24 @@ local function nearestName(x, y, z, radius)
             if d < d2 then best, d2 = p, d end
         end
     end
-    return best and nameOf(best) or nil
+    if not best then return nil end
+    local M = mouthOf(best)
+    return M and M.n or nameOf(best)
+end
+
+-- the place that lands exactly there, if it lands at a mouth
+local function mouthAt(x, y, z)
+    for _, p in ipairs(PLACES.places or {}) do
+        if p.m and math.abs(p.x - x) <= 1 and math.abs(p.y - y) <= 1 and math.abs(p.z - z) <= 1 then return mouthOf(p) end
+    end
+    return nil
 end
 
 -- what a pasted line points at: the place that lands exactly there. Several things can share one landing: then the one that
 -- names a spot, and if that still leaves two names, none
 local function nameAt(x, y, z)
+    local M = mouthAt(x, y, z)
+    if M then return M.n end                       -- many things share it, and it is beside none of them
     local big, small = {}, {}
     for _, p in ipairs(PLACES.places or {}) do
         if math.abs(p.x - x) <= 1 and math.abs(p.y - y) <= 1 and math.abs(p.z - z) <= 1 then
@@ -965,7 +997,8 @@ local function teleport(dest, isBack)
     S.back = from
     log(string.format("teleport to %s (%.0f %.0f %.0f), arrived at (%.0f %.0f %.0f), from (%.0f %.0f %.0f)", dest.n or "?",
         dest.x, dest.y, dest.z, at.X, at.Y, at.Z, from.x, from.y, from.z))
-    toast(isBack and "Going back…" or ("Going to " .. (dest.n or "the spot you copied") .. "…"), COL.text, 30)
+    local M = dest.mouth
+    toast(isBack and "Going back…" or ("Going to " .. (M and M.n or dest.n or "the spot you copied") .. "…"), COL.text, 30)
     return true
 end
 
@@ -1010,9 +1043,14 @@ local function watch()
     if P.t == 2 then refocus(pc) end
     if P.t >= GUARD_TICKS then
         S.pending = nil
-        S.lastDest = { x = l.X, y = l.Y, z = l.Z, n = P.dest.n }
+        local M = P.dest.mouth
+        S.lastDest = { x = l.X, y = l.Y, z = l.Z, n = M and M.n or P.dest.n }
         if P.isBack then
             toast((P.dest.n and ("Back at " .. P.dest.n) or "Back where you were") .. ".  " .. SET.BackKey .. " swaps again.", COL.good, 4)
+        elseif M then
+            -- not beside the thing: where it is from here, and what the water does, before the first stroke
+            toast("You're at " .. M.n .. "." .. (P.dest.far and (" " .. P.dest.n .. ": " .. wayText(P.dest.far) .. ".") or "") .. "\n"
+                .. heatText(M) .. "  " .. SET.BackKey .. " takes you back.", COL.accent, 12)
         else
             local d = -l.Z / 100
             local where = "You're at " .. (P.dest.n or "the spot you copied")
@@ -1095,7 +1133,8 @@ local function act(it)
     if it.head then setOpen(it.sec, not it.open); return end
     if it.more then showMore(it); return end
     closePanel()
-    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = it.e.shown })
+    local M = mouthOf(it.p)
+    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = it.e.shown, mouth = M, far = M and it.p or nil })
 end
 
 local function go()
@@ -1106,7 +1145,7 @@ local function go()
     if s:match("^%s*/?[Tt][Pp][%s]") then
         local t, err = parseTp(s)
         if not t then status(err, COL.bad); return end
-        t.n = nameAt(t.x, t.y, t.z) or "the spot you copied"
+        t.n, t.mouth = nameAt(t.x, t.y, t.z) or "the spot you copied", mouthAt(t.x, t.y, t.z)
         closePanel()
         teleport(t)
         return
@@ -1271,7 +1310,7 @@ GOMG_TP = { uiTest = uiTest, S = S, teleport = teleport, back = goBack, open = o
             toast = toast, parseTp = parseTp, pawnOf = pawnOf, move = move, movementMode = movementMode, saveHere = saveHere,
             toggleTick = toggleTick, setOpen = setOpen, showMore = showMore, sections = sections, measure = measure, plan = plan,
             cleanQuery = cleanQuery, hoverScan = hoverScan, nameAt = nameAt, PAGE = PAGE, vehicleOf = vehicleOf, worldKey = worldKey, slotFrom = slotFrom,
-            depthOf = depthOf, farText = farText, nameOf = nameOf, nearestName = nearestName, isA = isA, PLAYER = PLAYER,
+            depthOf = depthOf, farText = farText, underOf = underOf, mouthOf = mouthOf, nameOf = nameOf, nearestName = nearestName, isA = isA, PLAYER = PLAYER,
             VEHICLE = VEHICLE, clsAny = clsAny, className = className,
             filter = refresh, log = log, version = VERSION, places = PLACES, findFont = findFont, SET = SET }
 pcall(require, "dev")

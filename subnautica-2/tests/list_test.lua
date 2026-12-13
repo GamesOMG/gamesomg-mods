@@ -32,6 +32,12 @@ local function clickRow(i) click(S.ui.pool[i].w) end
 local function dist(p, h) return math.sqrt((p.x - h.X) ^ 2 + (p.y - h.Y) ^ 2 + (p.z - h.Z) ^ 2) end
 local function title(p) return (p.kind and not SPOILED) and p.kind or p.n end
 local function landed() ticks(35) end             -- let the landing guard finish
+-- everything a search looks at in a row: for one that lands at a mouth (p.m), the mouth's words too
+local function mouth(p) return p.m and PL.mouths and PL.mouths[p.m] end
+local function keyText(p)
+    local M = mouth(p)
+    return (title(p) .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " " .. M.need) or "")):lower()
+end
 local groupOf, byId = {}, {}
 for _, g in ipairs(PL.groups) do groupOf[g.id] = { label = g.label, list = {} } end
 for _, p in ipairs(PL.places) do byId[p.id] = p; table.insert(groupOf[p.g].list, p) end
@@ -170,7 +176,7 @@ if MODE == "list" then
             if r.head and r.sec.id ~= "mine" then
                 local m = 0
                 for _, p in ipairs(groupOf[r.sec.id].list) do
-                    if (title(p) .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "")):lower():find(q, 1, true) then m = m + 1 end
+                    if keyText(p):find(q, 1, true) then m = m + 1 end
                 end
                 ok(texts(i)[3] == m .. " matching", "'" .. q .. "' " .. r.sec.label .. ": the count covers the whole list, not the rows drawn")
             end
@@ -262,6 +268,7 @@ if MODE == "list" then
     ok(G.nameAt(stool.x, stool.y, stool.z) == stool.n, "a pasted line is named after what lands there (" .. stool.n .. ")")
     local spot = {}
     for _, g in ipairs(PL.groups) do if not SMALL[g.id] then for _, p in ipairs(groupOf[g.id].list) do spot[title(p)] = true end end end
+    for _, M in pairs(PL.mouths or {}) do spot[M.n] = true end
     local bad = 0
     for _, p in ipairs(PL.places) do
         if SMALL[p.g] then local near = G.nearestName(p.x, p.y, p.z, 5000); if near and not spot[near] then bad = bad + 1 end end
@@ -350,6 +357,47 @@ elseif MODE == "old" then                          -- a ticks file and a my-plac
     local lost = 0
     for id in pairs(was) do if not back[id] then lost = lost + 1 end end
     ok(back[first.p.id] and lost == 0, "a new tick keeps every old one in the file (" .. lost .. " lost)")
+
+elseif MODE == "mouth" then                        -- things you land short of: three made-up ones at one mouth (listtest.py adds them)
+    local HEAT = "The water in there is 100 °C: you need Heat Tolerance."
+    local A, B, C = byId.feed0001, byId.feed0002, byId.feed0003
+    local function row(p) for i, r in ipairs(S.vis) do if r.p and r.p.id == p.id then return i, table.concat(texts(i), " | ") end end return nil, "no row" end
+    T.at = { X = A.x + 4000.0, Y = A.y + 0.0, Z = A.z + 0.0 }
+    local from = T.at.X
+    key("F7"); slide()
+    typed("hot cave's mouth")
+    local i, t = row(A)
+    ok(i and t:find("Lands at the hot cave's mouth: 85 m to swim, southeast and 62 m down. " .. HEAT, 1, true), "the row says how far, which way, how deep, how hot, what you need: " .. t)
+    ok(t:find("220 m down", 1, true) and not t:find("158 m down", 1, true), "its depth is the thing's, not the landing's: " .. t)
+    ok(not t:find("Secret", 1, true) and t:find("Blackbox", 1, true), "and its title stays hidden: " .. t)
+    i, t = row(B)
+    ok(i and t:find("115 m to swim, 98 m straight down. " .. HEAT, 1, true), "one right below: " .. t)
+    i, t = row(C)
+    ok(i and t:find("40 m to swim, west. " .. HEAT, 1, true), "one on the level says no depth: " .. t)
+    typed("heat tolerance"); ok(row(A) and row(B) and row(C), "a search for Heat Tolerance finds them")
+    -- a place beside its thing says none of it, in a row that was a mouth's before
+    typed("coral jar"); t = table.concat(texts(S.sel), " | "); ok(S.vis[S.sel].p and not t:find("Lands at", 1, true) and not t:find("°C", 1, true), "an ordinary row says none of it: " .. t)
+    -- Enter: where you are going, and what it says when you are there
+    typed("hot cave's mouth"); i = row(A); S.sel = i; key("RETURN")
+    local function toast() return S.toast.t.str end
+    ok(toast() == "Going to the hot cave's mouth…", "going: " .. toast())
+    landed()
+    ok(T.at.X == A.x, "Enter goes to the mouth")
+    ok(toast() == "You're at the hot cave's mouth. Blackbox: 85 m to swim, southeast and 62 m down.\n" .. HEAT .. "  F9 takes you back.", "there: " .. toast())
+    ok(S.toastLeft > 60, "and it stays up long enough to read (" .. S.toastLeft / 10 .. " s left)")
+    key("F9"); landed(); ok(T.at.X == from, "F9 goes back")
+    key("F9"); landed(); ok(toast():find("Back at the hot cave's mouth", 1, true) == 1, "and back again, by name: " .. toast())
+    -- the map's line for any of them: the same spot, so no one thing is named, and the heat still is
+    T.at = { X = from, Y = A.y + 0.0, Z = A.z + 0.0 }
+    key("F7"); slide(); typed(string.format("/tp %d %d %d %d", A.x, A.y, A.z, A.yaw))
+    ok(S.ui.status.str == "Enter to go to the hot cave's mouth, 158 m down.", "a pasted line: " .. S.ui.status.str)
+    key("RETURN"); landed()
+    ok(toast() == "You're at the hot cave's mouth.\n" .. HEAT .. "  F9 takes you back.", "and there: " .. toast())
+    ok(G.nearestName(A.x, A.y, A.z, 5000) == "the hot cave's mouth", "a spot saved there is near the mouth, not near a thing 85 m off")
+    -- an ordinary trip still says what it said
+    local w = byId["a1847838"]
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed()
+    ok(not toast():find("°C", 1, true) and toast():find("^You're at "), "an ordinary place: " .. toast())
 
 elseif MODE == "spoilers" then                     -- ShowSpoilers = yes
     key("F7"); slide()

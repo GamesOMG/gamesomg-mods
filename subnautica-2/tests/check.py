@@ -20,6 +20,8 @@ GAME_KEYS = {'F1', 'F5', 'F6', 'F8', 'F10'}
 # the panel's headings, in their order: a heading that goes missing takes its places with it
 HEADINGS = ['places', 'signals', 'spires', 'caves', 'air', 'story', 'glyphs', 'bloom', 'supplies', 'materials', 'blueprints', 'base', 'decor']
 SECRET = {'signals', 'story', 'glyphs'}                     # listed by kind while spoilers are off, so every row needs one
+FAR = 2500                                                  # cm: a landing further off than this is not "beside" it, so its row must say so
+WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
 SEA = (-390000, -90000, 280000, 500000, -120000, 20000)     # main.lua's SEA: x0 x1 y0 y1 zlo zhi
 
 
@@ -52,6 +54,8 @@ def checks(files):
     if not rows:
         bad.append('places.lua has no rows')
     seen, used = set(), {}
+    mouths = {m[0]: m[1] for m in re.findall(r'(?m)^  ([a-z]+) = \{ (n = "[^"]+", hot = \d+, need = "[^"]+") \},$', places)}
+    at_mouth = set()
     for pid, g, rest in rows:
         if pid in seen:
             bad.append(f'place {pid} twice')
@@ -68,12 +72,27 @@ def checks(files):
         if not re.search(r'\bn = "[^"]+"', rest):
             bad.append(f'place {pid} has no name')
         off = math.dist((num['x'], num['y'], num['z']), (num['px'], num['py'], num['pz']))
+        M = re.search(r'\bm = "([a-z]+)", swim = (\d+), to = "([a-z]*)", dn = (-?\d+)\b', rest)
+        if off > FAR and not M:
+            bad.append(f'place {pid} lands {off / 100:.0f} m from the thing and its row does not say so')
+        if ' m = "' in rest and (not M or M.group(1) not in mouths):
+            bad.append(f'place {pid} lands at a mouth the list does not describe, or says only half of it')
+        elif M:
+            at_mouth.add(M.group(1))
+            e, n, dn = num['px'] - num['x'], num['y'] - num['py'], round((num['z'] - num['pz']) / 100)
+            to = '' if math.hypot(e, n) < 1000 else WAYS[round(math.degrees(math.atan2(e, n)) / 45) % 8]
+            if M.group(3) != to or abs(int(M.group(4)) - dn) > 1:
+                bad.append(f'place {pid} says {M.group(3) or "below"}, {M.group(4)} m down: it is {to or "below"}, {dn} m down')
+            if int(M.group(2)) < off / 100 - 3:
+                bad.append(f'place {pid} says {M.group(2)} m to swim, shorter than the {off / 100:.0f} m straight line')
         if off < 150:
             bad.append(f'place {pid} lands {off:.0f} cm from the thing: a landing is beside it, never on it')
         if num['z'] > 0:
             bad.append(f'place {pid} lands above the sea')
         if not (SEA[0] <= num['x'] <= SEA[1] and SEA[2] <= num['y'] <= SEA[3] and SEA[4] <= num['z'] <= SEA[5]):
             bad.append(f'place {pid} lands outside the sea the /tp parser accepts')
+    for m in sorted(set(mouths) - at_mouth):
+        bad.append(f'mouth {m} has no places')
     for g in sorted(groups - set(used)):
         bad.append(f'heading {g} has no places')
     # a released place keeps its id for good: players' tick files are lists of ids
@@ -106,9 +125,19 @@ def load():
             'readme': read(os.path.join(TOP, 'README.md')), 'released': read(os.path.join(HERE, 'released-ids.txt'))}
 
 
+def with_mouth(f):
+    """the list with one made-up thing landing at a made-up mouth, so these checks are tested before the list has real ones"""
+    row = ('  { id = "feed0001", g = "story", n = "T", kind = "Blackbox", m = "hotx", swim = 85, to = "southeast", dn = 62, a = "A", k = "k", '
+           'x = -300038, y = 453262, z = -15767, yaw = 45, px = -298000, py = 455300, pz = -21967 },\n')
+    f['places'] = f['places'].replace(' places = {\n', ' mouths = {\n  hotx = { n = "a mouth", hot = 100, need = "X" },\n },\n places = {\n' + row, 1)
+    return f
+
+
 if '--plant' in sys.argv:
-    base = load()
-    first = re.search(r'(?m)^\s*\{ id = "[0-9a-f]{8}".*$', base['places']).group(0)
+    base = with_mouth(load())
+    if [b for b in checks(base)[0] if 'feed0001' in b or 'hotx' in b]:
+        sys.exit('the made-up mouth row does not pass: fix that first')
+    first = next(r for r in re.findall(r'(?m)^\s*\{ id = "[0-9a-f]{8}".*$', base['places']) if ' m = "' not in r)
     pid = re.search(r'id = "([0-9a-f]{8})"', first).group(1)
     px = re.search(r'px = (-?[\d.]+), py = (-?[\d.]+), pz = (-?[\d.]+)', first)
 
@@ -130,6 +159,11 @@ if '--plant' in sys.argv:
         'every row on one page': lambda f: f.__setitem__('main', f['main'].replace('SHARE_MIN = 40,', 'SHARE_MIN = 4000,')),
         'a count of the places in the README': lambda f: f.__setitem__('readme', f['readme'] + f'\nAll {checks(base)[1]:,} places.\n'),
         '"free, no account" in the README': lambda f: f.__setitem__('readme', f['readme'] + '\nFree, no account.\n'),
+        'a landing far off that does not say so': lambda f: f.__setitem__('places', f['places'].replace(' m = "hotx", swim = 85, to = "southeast", dn = 62,', '')),
+        'the wrong way to it': lambda f: f.__setitem__('places', f['places'].replace('to = "southeast"', 'to = "northwest"')),
+        'the wrong depth': lambda f: f.__setitem__('places', f['places'].replace('dn = 62', 'dn = 6')),
+        'a swim shorter than the straight line': lambda f: f.__setitem__('places', f['places'].replace('swim = 85', 'swim = 8')),
+        'a mouth that is not described': lambda f: f.__setitem__('places', f['places'].replace('  hotx = {', '  other = {')),
         'a landing on the thing': on_thing,
         'F8 as the back key': lambda f: f.__setitem__('settings', f['settings'].replace('BackKey = F9', 'BackKey = F8')),
         'a network call': lambda f: f.__setitem__('main', f['main'] + '\nlocal u = "http://example.invalid"\n'),
