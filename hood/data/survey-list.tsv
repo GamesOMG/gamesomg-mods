@@ -1,4 +1,4 @@
-# GamesOMG Teleport for HOOD: the survey's list, every pin of gamesomg.com/hood-map/ (HOOD 26998953). Landing = the pin;
+# GamesOMG Teleport for HOOD: the survey's list, every pin of gamesomg.com/hood-map/ (HOOD 27245245). Landing = the pin;
 # the survey looks for the pavement beside it. Written by tools/build-places.mjs. Do not hand-edit.
 # id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
 taxi-carpimp	taxi	Taxi stops	Car Pimp		Chrome Row	103.80	0.15	55.60	103.80	0.15	55.60
@@ -18,7 +18,7 @@ prop-bldg_dockside	property	Properties	Depot Lane Tower		Depot Lane	105.00	-2.85
 prop-garage_quay	property	Properties	Industrial Park Garage		Industrial Park	89.87	0.15	164.30	89.87	0.15	164.30
 prop-garage_quay_large	property	Properties	Industrial Park Workshop		Industrial Park	89.92	0.03	122.54	89.92	0.03	122.54
 prop-kastel_hq	property	Properties	Kastel Family Apartment		Kastel Row	-58.98	0.15	-21.84	-58.98	0.15	-21.84
-prop-garage_compact_mini	property	Properties	Lockup Row Lock-up		Lockup Row	-57.12	3.04	8.72	-57.12	3.04	8.72
+prop-garage_compact_mini	property	Properties	Lockup Row Lock-up		Lockup Row	-59.07	3.04	8.79	-59.07	3.04	8.79
 prop-bldg_terrace_house	property	Properties	Market Street House		Market Street	50.28	-2.85	-36.25	50.28	-2.85	-36.25
 prop-garage_compact	property	Properties	Market Street Lock-up		Market Street	58.52	-2.95	-9.87	58.52	-2.95	-9.87
 prop-flat_terrace_corner	property	Properties	Old Brook Corner Flat		Old Brook	-5.01	0.10	36.83	-5.01	0.10	36.83
@@ -41,8 +41,10 @@ biz-furniture_downtown	business	Businesses	Square Furniture		The Square	20.63	0.
 biz-hardware_downtown	business	Businesses	Square Hardware	The Square	The Square	10.62	0.20	15.93	10.62	0.20	15.93
 biz-pizzeria_midtown	business	Businesses	Tenements Pizza	The Tenements	The Tenements	-110.56	0.25	72.41	-110.56	0.25	72.41
 shop-black-market	shop	Shops	Black Market		Tower Row	53.49	0.00	188.47	53.49	0.00	188.47
+shop-chop	shop	Shops	Chop shop		Rust Lane	155.65	0.05	64.58	155.65	0.05	64.58
 shop-curb-kings	shop	Shops	Curb Kings		Pizza Row	-38.40	0.02	63.96	-38.40	0.02	63.96
 shop-no-questions	shop	Shops	No Questions Customs		Chrome Row	117.82	0.05	57.93	117.82	0.05	57.93
+shop-pawn	shop	Shops	Pawn Shop		Tower Row	20.00	0.07	171.27	20.00	0.07	171.27
 shop-salvage	shop	Shops	Salvage Yard		Scrap Hill	-10.04	0.01	-49.50	-10.04	0.01	-49.50
 shop-second-gear	shop	Shops	Second Gear Motors		Rust Lane	149.41	0.00	80.02	149.41	0.00	80.02
 shop-velvet-brick	shop	Shops	Velvet & Brick		Pizza Row	-24.43	0.02	67.08	-24.43	0.02	67.08
@@ -99,7 +101,7 @@ heist-midtown_bank	heist	Heists	First Midtown Bank		Bank Plaza	-29.61	5.05	126.2
 heist-harbour_den	heist	Heists	Harbour Den		The Tenements	-111.02	0.02	92.19	-111.02	0.02	92.19
 heist-harbour_depot	heist	Heists	Harbour Depot		Depot Lane	94.41	-2.95	-9.74	94.41	-2.95	-9.74
 heist-industrial_warehouse	heist	Heists	Harbour Shipping Warehouse		The Quay	163.81	0.00	157.00	163.81	0.00	157.00
-heist-harbour_yard	heist	Heists	Harbour Yard Warehouse		Industrial Park	84.44	-4.04	151.08	84.44	-4.04	151.08
+heist-harbour_yard	heist	Heists	Harbour Yard Warehouse		Industrial Park	84.06	-4.04	151.08	84.06	-4.04	151.08
 heist-sewer_stash	heist	Heists	Sewer Stash Room		Eastgate	97.48	-3.95	18.34	97.48	-3.95	18.34
 heist-harbour_tenement	heist	Heists	Tenements Stash House		The Tenements	-90.00	0.02	92.63	-90.00	0.02	92.63
 mission-narrows_vans	mission	Missions	Deck Street Vans		Deck Street	-81.60	0.04	148.11	-81.60	0.04	148.11
@@ -137,6 +139,5 @@ gang-HarbourQuayGrocery	gang	Gang crews	Harbour Boys crew	Chrome Row	Chrome Row	
 gang-HarbourWestLot	gang	Gang crews	Harbour Boys crew	The Tenements	The Tenements	-122.00	0.05	79.50	-122.00	0.05	79.50
 gang-harbour-flat	gang	Gang crews	Harbour flat (breach jobs)		Depot Lane	101.14	1.09	-9.59	101.14	1.09	-9.59
 gang-KastelGarageYard	gang	Gang crews	Kastel crew	Lockup Row	Lockup Row	-50.00	3.05	13.00	-50.00	3.05	13.00
-gang-KastelHqFront	gang	Gang crews	Kastel crew	Kastel Row	Kastel Row	-51.30	0.20	-19.00	-51.30	0.20	-19.00
 gang-KastelLockups	gang	Gang crews	Kastel crew	Lockup Row	Lockup Row	-46.60	0.05	32.00	-46.60	0.05	32.00
 gang-BankStepsCops	gang	Gang crews	Police		Bank Plaza	-12.00	5.05	122.50	-12.00	5.05	122.50

@@ -1,5 +1,21 @@
 # Changelog: GamesOMG Teleport for HOOD
 
+## 0.2.0 (not released yet)
+
+One number for both versions again: the zip (it was 0.1.0) and the Steam Workshop / mods-folder one (it was 0.1.1) are the same scripts and
+the same places.
+
+- **Two shops join the list:** the Pawn Shop (Tower Row) and the Chop shop (Rust Lane). HOOD added both after 0.1.0 was built. There's
+  nothing to buy or sell at the Chop shop yet.
+- **Korean and Polish.** Play HOOD in either and the places show under the game's own names, like the other languages. The English names
+  still find them.
+- **One place is gone:** the Kastel crew in front of Kastel HQ. HOOD took that crew out of the city.
+- Every other landing is the same spot as before.
+- The examples in the empty box all find something now ("gang HQ" never did).
+- Updating: the zip goes over the old files, same steps as the first time. Changed `GamesOMG\teleport.cfg`? Change it again, or keep your
+  copy. The Workshop version updates itself and keeps your keys, but HOOD switches a mod off when its files change: open MODS and turn it
+  on again. In co-op everyone needs the same version.
+
 ## 0.1.1 (2026-12-08, Steam Workshop version)
 
 Built 2026-12-08 for HOOD's own mod loader (0.14.36, Steam build 27238748). Same places, same landings, same keys as 0.1.0.

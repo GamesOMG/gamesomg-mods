@@ -11,7 +11,7 @@
 # there = the box: paste a line or type a place, Enter goes. F10: back to where you stood before; again swaps back.
 extends Node
 
-const VERSION := "0.1.1"
+const VERSION := "0.2.0"
 const Places = preload("places.gd")
 const TpLine = preload("tp_line.gd")
 const Mover = preload("mover.gd")

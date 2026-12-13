@@ -1,0 +1,2 @@
+0.2.0: the Pawn Shop and the Chop shop are in the list. Places show in Korean and Polish when your game is set to them. The Kastel crew outside Kastel HQ is gone from the game, so it's gone from the list too.
+HOOD turns a mod off when its files change, so open MODS and turn it on again. In co-op, everyone needs the same version.

@@ -4,7 +4,7 @@
 one and you're there.**
 
 Use our map too? Copy a pin on the [GamesOMG HOOD map](https://gamesomg.com/hood-map/), press **F7** in game. You're standing on the pavement
-beside it. **F10** takes you back. Free, no app running beside the game, no account.
+beside it. **F10** takes you back.
 
 Or skip the browser: **F7**, start typing a place (*pizzeria*, *taxi*, *hardware*, *gang*) and press **Enter**. Every pin
 on the map is in the list.
@@ -28,7 +28,7 @@ no click: leave the file. The mods-folder / Workshop version doesn't get it.
 
 **Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the place names come in the game's own words
 for whichever of its languages you play in (German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian,
-Turkish, Simplified or Traditional Chinese; English in Korean and Polish), and typing the English name finds them too. The box's own words are English.
+Turkish, Simplified or Traditional Chinese, and since 0.2.0 Korean and Polish), and typing the English name finds them too. The box's own words are English.
 A `/tp` line is only numbers, so it works whatever language your game is set to.
 
 ## Install
@@ -91,11 +91,12 @@ main menu shows it) and what you did. Not made or endorsed by HOOD's developer. 
 - `tests\run.ps1`: the offline checks. A stand-in for HOOD (same class names and window logic, the world in a SubViewport
   like HOOD's, Jolt physics) is packed and run headless on Godot's official 4.7.2 release template, whose code is
   byte-identical to HOOD.exe's. The mod is installed beside it the way a player installs it. `-Survey` dry-runs the
-  overnight survey build the same way.
-- `tools\build-places.mjs`: writes `mod\GamesOMG\places.tsv` from the map's data.
+  overnight survey build the same way. `-Workshop` checks the mods-folder version. `-Plant <name>` breaks one thing on purpose and has to fail.
+- `tests\map-check.mjs`: the list against the live map (gone, moved, renamed or missing places, every language). `run.ps1` and `release.ps1` run it.
+- `tools\build-places.mjs`: writes `mod\GamesOMG\places.tsv` and `names.tsv` from the map's data and every in-game survey in `data\`. The first
+  survey that stood on a place keeps it, so a later one only adds what had no landing.
 - `survey\`: the overnight test build (the mod plus `survey.gd`, which starts a solo game with saving off by itself, runs
   the player flow and stands on every landing). Never in a release zip.
-- `release.ps1 [-Test]`: the zip and its SHA-256.
-- `workshopuild.py`: the Steam Workshop / mods-folder version (the same scripts plus `workshop\mod.json`). `tests
-un.ps1 -Workshop` checks it offline;
+- `release.ps1 [-Test]`: both zips and their SHA-256.
+- `workshop\build.py`: the Steam Workshop / mods-folder version (the same scripts plus `workshop\mod.json`).
   `survey\override-workshop.cfg` with `workshop=true` in `survey.cfg` checks it in the real game.

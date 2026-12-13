@@ -1,10 +1,11 @@
-# GamesOMG Teleport for HOOD: the places' names in the game's own words for each language its files translate (HOOD 26998953),
+# GamesOMG Teleport for HOOD: the places' names in the game's own words for each language its files translate (HOOD 27245245),
 # from the map's i18n block (the game's .po files). Written by tools/build-places.mjs. Do not hand-edit.
 # id	locale	name	near	region
 taxi-pizzeria	es	Pizzería Downtown		Lockup Row
 taxi-pizzeria	fr	Pizzeria Downtown		Lockup Row
 taxi-pizzeria	it	Pizzeria Downtown		Lockup Row
 taxi-pizzeria	ja	Downtownのピッツェリア		Lockup Row
+taxi-pizzeria	pl	Pizzeria w Downtown		Lockup Row
 taxi-pizzeria	ru	Пиццерия в Downtown		Lockup Row
 taxi-pizzeria	tr	Downtown Pizzacısı		Lockup Row
 taxi-pizzeria	zh_CN	Downtown 披萨店		Lockup Row
@@ -13,11 +14,14 @@ taxi-eastside_gas	it	Benzina Eastside	Industrial Park	Industrial Park
 taxi-eastside_gas	tr	Eastside Benzinlik	Industrial Park	Industrial Park
 taxi-eastside_gas	zh_CN	Eastside 加油站	Industrial Park	Industrial Park
 taxi-trash	it	Bacino del porto		Market Street
+taxi-trash	ko	Harbour 정박지		Market Street
 taxi-quay	de	Harbour-Lagerhalle		Industrial Park
 taxi-quay	es	Almacén del Harbour		Industrial Park
 taxi-quay	fr	Entrepôt Harbour		Industrial Park
 taxi-quay	it	Magazzino Harbour		Industrial Park
 taxi-quay	ja	Harbourの倉庫		Industrial Park
+taxi-quay	ko	Harbour 창고		Industrial Park
+taxi-quay	pl	Magazyn portowy		Industrial Park
 taxi-quay	pt_BR	Armazém do Harbour		Industrial Park
 taxi-quay	ru	Склад в Harbour		Industrial Park
 taxi-quay	tr	Harbour Deposu		Industrial Park
@@ -28,6 +32,8 @@ taxi-kastel	es	Cuartel Kastel		Kastel Row
 taxi-kastel	fr	QG Kastel		Kastel Row
 taxi-kastel	it	QG Kastel		Kastel Row
 taxi-kastel	ja	Kastelのアジト		Kastel Row
+taxi-kastel	ko	Kastel 본부		Kastel Row
+taxi-kastel	pl	Siedziba Kastelów		Kastel Row
 taxi-kastel	pt_BR	QG Kastel		Kastel Row
 taxi-kastel	ru	Штаб Kastel		Kastel Row
 taxi-kastel	tr	Kastel Karargâhı		Kastel Row
@@ -38,6 +44,8 @@ taxi-bank	es	Banco de Midtown		Pizza Row
 taxi-bank	fr	Banque de Midtown		Pizza Row
 taxi-bank	it	Banca di Midtown		Pizza Row
 taxi-bank	ja	Midtown銀行		Pizza Row
+taxi-bank	ko	Midtown 은행		Pizza Row
+taxi-bank	pl	Bank w Midtown		Pizza Row
 taxi-bank	pt_BR	Banco de Midtown		Pizza Row
 taxi-bank	ru	Банк Midtown		Pizza Row
 taxi-bank	tr	Midtown Bankası		Pizza Row
@@ -48,6 +56,8 @@ taxi-parking	es	Aparcamiento		The Tenements
 taxi-parking	fr	Parking couvert		The Tenements
 taxi-parking	it	Parcheggio multipiano		The Tenements
 taxi-parking	ja	立体駐車場		The Tenements
+taxi-parking	ko	주차 빌딩		The Tenements
+taxi-parking	pl	Parking piętrowy		The Tenements
 taxi-parking	pt_BR	Estacionamento		The Tenements
 taxi-parking	ru	Парковка		The Tenements
 taxi-parking	tr	Otopark		The Tenements
@@ -58,6 +68,7 @@ taxi-grocery	es	Save-Rite y desguace		Market Street
 taxi-grocery	fr	Save-Rite et la casse		Market Street
 taxi-grocery	it	Save-Rite e sfasciacarrozze		Market Street
 taxi-grocery	ja	Save-Riteとスクラップ置き場		Market Street
+taxi-grocery	pl	Save-Rite i złomowisko		Market Street
 taxi-grocery	pt_BR	Save-Rite e ferro-velho		Market Street
 taxi-grocery	ru	Save-Rite и свалка		Market Street
 taxi-grocery	tr	Save-Rite ve Hurdalık		Market Street
@@ -68,6 +79,8 @@ taxi-kiosk	es	Quiosco de las cloacas		Chrome Row
 taxi-kiosk	fr	Kiosque des égouts		Chrome Row
 taxi-kiosk	it	Chiosco delle fogne		Chrome Row
 taxi-kiosk	ja	下水道の売店		Chrome Row
+taxi-kiosk	ko	하수도 매점		Chrome Row
+taxi-kiosk	pl	Kiosk w kanałach		Chrome Row
 taxi-kiosk	pt_BR	Quiosque do esgoto		Chrome Row
 taxi-kiosk	ru	Ларёк в канализации		Chrome Row
 taxi-kiosk	tr	Kanalizasyon Büfesi		Chrome Row
@@ -77,6 +90,7 @@ taxi-hardware	es	Ferretería de The Square	The Square	The Square
 taxi-hardware	fr	Quincaillerie du Square	The Square	The Square
 taxi-hardware	it	Ferramenta The Square	The Square	The Square
 taxi-hardware	ja	Squareのホームセンター	The Square	The Square
+taxi-hardware	pl	Sklep żelazny na The Square	The Square	The Square
 taxi-hardware	ru	Хозтовары на The Square	The Square	The Square
 taxi-hardware	tr	Square Hırdavat	The Square	The Square
 taxi-hardware	zh_CN	Square 五金店	The Square	The Square
@@ -84,6 +98,7 @@ taxi-tenements	es	Pizzas de The Tenements	The Tenements	The Tenements
 taxi-tenements	fr	Pizza des Tenements	The Tenements	The Tenements
 taxi-tenements	it	Pizzeria Tenements	The Tenements	The Tenements
 taxi-tenements	ja	Tenementsのピザ屋	The Tenements	The Tenements
+taxi-tenements	pl	Pizzeria w The Tenements	The Tenements	The Tenements
 taxi-tenements	ru	Пицца в Tenements	The Tenements	The Tenements
 taxi-tenements	zh_CN	Tenements 披萨	The Tenements	The Tenements
 taxi-underpass	de	Unterführungstreppe		The Square
@@ -91,6 +106,8 @@ taxi-underpass	es	Escaleras del paso subterráneo		The Square
 taxi-underpass	fr	Escaliers de l'Underpass		The Square
 taxi-underpass	it	Scale del sottopassaggio		The Square
 taxi-underpass	ja	地下道の階段		The Square
+taxi-underpass	ko	지하도 계단		The Square
+taxi-underpass	pl	Schody do przejścia podziemnego		The Square
 taxi-underpass	pt_BR	Escada da passagem subterrânea		The Square
 taxi-underpass	ru	Лестница у подземного перехода		The Square
 taxi-underpass	tr	Alt Geçit Merdivenleri		The Square
@@ -101,6 +118,7 @@ prop-bldg_dockside	es	Torre de Depot Lane		Depot Lane
 prop-bldg_dockside	fr	Tour de Depot Lane		Depot Lane
 prop-bldg_dockside	it	Torre di Depot Lane		Depot Lane
 prop-bldg_dockside	ja	Depot Laneのタワー		Depot Lane
+prop-bldg_dockside	pl	Wieżowiec przy Depot Lane		Depot Lane
 prop-bldg_dockside	pt_BR	Torre da Depot Lane		Depot Lane
 prop-bldg_dockside	ru	Башня на Depot Lane		Depot Lane
 prop-bldg_dockside	tr	Depot Lane Kulesi		Depot Lane
@@ -111,6 +129,8 @@ prop-garage_quay	es	Garaje de Industrial Park		Industrial Park
 prop-garage_quay	fr	Garage de l'Industrial Park		Industrial Park
 prop-garage_quay	it	Garage dell'Industrial Park		Industrial Park
 prop-garage_quay	ja	Industrial Parkのガレージ		Industrial Park
+prop-garage_quay	ko	Industrial Park 차고		Industrial Park
+prop-garage_quay	pl	Garaż w Industrial Park		Industrial Park
 prop-garage_quay	pt_BR	Garagem do Industrial Park		Industrial Park
 prop-garage_quay	ru	Гараж в Industrial Park		Industrial Park
 prop-garage_quay	tr	Industrial Park Garajı		Industrial Park
@@ -121,6 +141,8 @@ prop-garage_quay_large	es	Taller de Industrial Park		Industrial Park
 prop-garage_quay_large	fr	Atelier de l'Industrial Park		Industrial Park
 prop-garage_quay_large	it	Officina dell'Industrial Park		Industrial Park
 prop-garage_quay_large	ja	Industrial Parkの工房		Industrial Park
+prop-garage_quay_large	ko	Industrial Park 작업장		Industrial Park
+prop-garage_quay_large	pl	Warsztat w Industrial Park		Industrial Park
 prop-garage_quay_large	pt_BR	Oficina do Industrial Park		Industrial Park
 prop-garage_quay_large	ru	Мастерская в Industrial Park		Industrial Park
 prop-garage_quay_large	tr	Industrial Park Atölyesi		Industrial Park
@@ -131,6 +153,8 @@ prop-kastel_hq	es	Piso de la familia Kastel		Kastel Row
 prop-kastel_hq	fr	Appartement de la famille Kastel		Kastel Row
 prop-kastel_hq	it	Appartamento della famiglia Kastel		Kastel Row
 prop-kastel_hq	ja	Kastelファミリーのアパート		Kastel Row
+prop-kastel_hq	ko	Kastel 패밀리 아파트		Kastel Row
+prop-kastel_hq	pl	Mieszkanie rodziny Kastel		Kastel Row
 prop-kastel_hq	pt_BR	Apartamento da Família Kastel		Kastel Row
 prop-kastel_hq	ru	Квартира семьи Kastel		Kastel Row
 prop-kastel_hq	tr	Kastel Ailesi Dairesi		Kastel Row
@@ -141,6 +165,8 @@ prop-garage_compact_mini	es	Cochera de Lockup Row		Lockup Row
 prop-garage_compact_mini	fr	Box de Lockup Row		Lockup Row
 prop-garage_compact_mini	it	Box di Lockup Row		Lockup Row
 prop-garage_compact_mini	ja	Lockup Rowの貸しガレージ		Lockup Row
+prop-garage_compact_mini	ko	Lockup Row 창고		Lockup Row
+prop-garage_compact_mini	pl	Boks na Lockup Row		Lockup Row
 prop-garage_compact_mini	pt_BR	Box da Lockup Row		Lockup Row
 prop-garage_compact_mini	ru	Бокс на Lockup Row		Lockup Row
 prop-garage_compact_mini	tr	Lockup Row Depo Garajı		Lockup Row
@@ -151,6 +177,8 @@ prop-bldg_terrace_house	es	Edificio de Market Street		Market Street
 prop-bldg_terrace_house	fr	Immeuble de Market Street		Market Street
 prop-bldg_terrace_house	it	Palazzina di Market Street		Market Street
 prop-bldg_terrace_house	ja	Market Streetの一棟		Market Street
+prop-bldg_terrace_house	ko	Market Street 주택		Market Street
+prop-bldg_terrace_house	pl	Kamienica przy Market Street		Market Street
 prop-bldg_terrace_house	pt_BR	Prédio da Market Street		Market Street
 prop-bldg_terrace_house	ru	Дом на Market Street		Market Street
 prop-bldg_terrace_house	tr	Market Street Apartmanı		Market Street
@@ -161,6 +189,8 @@ prop-garage_compact	es	Cochera de Market Street		Market Street
 prop-garage_compact	fr	Box de Market Street		Market Street
 prop-garage_compact	it	Box di Market Street		Market Street
 prop-garage_compact	ja	Market Streetの貸しガレージ		Market Street
+prop-garage_compact	ko	Market Street 창고		Market Street
+prop-garage_compact	pl	Boks przy Market Street		Market Street
 prop-garage_compact	pt_BR	Box da Market Street		Market Street
 prop-garage_compact	ru	Бокс на Market Street		Market Street
 prop-garage_compact	tr	Market Street Depo Garajı		Market Street
@@ -171,6 +201,8 @@ prop-flat_terrace_corner	es	Piso de esquina en Old Brook		Old Brook
 prop-flat_terrace_corner	fr	Appart d'angle d'Old Brook		Old Brook
 prop-flat_terrace_corner	it	Appartamento d'angolo a Old Brook		Old Brook
 prop-flat_terrace_corner	ja	Old Brookの角部屋		Old Brook
+prop-flat_terrace_corner	ko	Old Brook 모퉁이 집		Old Brook
+prop-flat_terrace_corner	pl	Narożne mieszkanie w Old Brook		Old Brook
 prop-flat_terrace_corner	pt_BR	Apartamento de Esquina em Old Brook		Old Brook
 prop-flat_terrace_corner	ru	Угловая квартира в Old Brook		Old Brook
 prop-flat_terrace_corner	tr	Old Brook Köşe Dairesi		Old Brook
@@ -181,6 +213,8 @@ prop-flat_plaza_walkup	es	Piso de Pizza Row		Pizza Row
 prop-flat_plaza_walkup	fr	Appart de Pizza Row		Pizza Row
 prop-flat_plaza_walkup	it	Appartamento di Pizza Row		Pizza Row
 prop-flat_plaza_walkup	ja	Pizza Rowの部屋		Pizza Row
+prop-flat_plaza_walkup	ko	Pizza Row 집		Pizza Row
+prop-flat_plaza_walkup	pl	Mieszkanie na Pizza Row		Pizza Row
 prop-flat_plaza_walkup	pt_BR	Apartamento da Pizza Row		Pizza Row
 prop-flat_plaza_walkup	ru	Квартира на Pizza Row		Pizza Row
 prop-flat_plaza_walkup	tr	Pizza Row Dairesi		Pizza Row
@@ -191,6 +225,8 @@ prop-bldg_west_terrace	es	Bloque de esquina en The Square		The Square
 prop-bldg_west_terrace	fr	Immeuble d'angle du Square		The Square
 prop-bldg_west_terrace	it	Palazzo d'angolo The Square		The Square
 prop-bldg_west_terrace	ja	Squareの角の棟		The Square
+prop-bldg_west_terrace	ko	Square 코너 블록		The Square
+prop-bldg_west_terrace	pl	Narożny blok na The Square		The Square
 prop-bldg_west_terrace	pt_BR	Bloco de Esquina da Square		The Square
 prop-bldg_west_terrace	ru	Угловой дом на The Square		The Square
 prop-bldg_west_terrace	tr	Square Köşe Blok		The Square
@@ -201,6 +237,8 @@ prop-flat_market_row	es	Bajo en The Square		The Square
 prop-flat_market_row	fr	Rez-de-chaussée du Square		The Square
 prop-flat_market_row	it	Piano terra The Square		The Square
 prop-flat_market_row	ja	Squareの1階		The Square
+prop-flat_market_row	ko	Square 1층		The Square
+prop-flat_market_row	pl	Parter na The Square		The Square
 prop-flat_market_row	pt_BR	Térreo da Square		The Square
 prop-flat_market_row	ru	Первый этаж на The Square		The Square
 prop-flat_market_row	tr	Square Giriş Katı		The Square
@@ -211,6 +249,8 @@ prop-bldg_heights_row	es	Casa adosada en The Square		The Square
 prop-bldg_heights_row	fr	Maison de ville du Square		The Square
 prop-bldg_heights_row	it	Casa a schiera The Square		The Square
 prop-bldg_heights_row	ja	Squareの長屋		The Square
+prop-bldg_heights_row	ko	Square 연립주택		The Square
+prop-bldg_heights_row	pl	Szeregówka na The Square		The Square
 prop-bldg_heights_row	pt_BR	Sobrado da Square		The Square
 prop-bldg_heights_row	ru	Таунхаус на The Square		The Square
 prop-bldg_heights_row	tr	Square Sıra Evi		The Square
@@ -221,6 +261,8 @@ prop-flat_downtown_studio	es	Estudio en The Square		The Square
 prop-flat_downtown_studio	fr	Studio du Square		The Square
 prop-flat_downtown_studio	it	Monolocale The Square		The Square
 prop-flat_downtown_studio	ja	Squareのワンルーム		The Square
+prop-flat_downtown_studio	ko	Square 원룸		The Square
+prop-flat_downtown_studio	pl	Kawalerka na The Square		The Square
 prop-flat_downtown_studio	pt_BR	Quitinete da Square		The Square
 prop-flat_downtown_studio	ru	Студия на The Square		The Square
 prop-flat_downtown_studio	tr	Square Stüdyosu		The Square
@@ -231,6 +273,8 @@ prop-flat_canal_duplex	es	Piso de The Tenements		The Tenements
 prop-flat_canal_duplex	fr	Appart des Tenements		The Tenements
 prop-flat_canal_duplex	it	Appartamento ai Tenements		The Tenements
 prop-flat_canal_duplex	ja	Tenementsの部屋		The Tenements
+prop-flat_canal_duplex	ko	Tenements 집		The Tenements
+prop-flat_canal_duplex	pl	Mieszkanie w The Tenements		The Tenements
 prop-flat_canal_duplex	pt_BR	Apartamento nos Tenements		The Tenements
 prop-flat_canal_duplex	ru	Квартира в Tenements		The Tenements
 prop-flat_canal_duplex	tr	Tenements Dairesi		The Tenements
@@ -241,6 +285,8 @@ prop-flat_heights_loft	es	Ático de The Tenements		The Tenements
 prop-flat_heights_loft	fr	Dernier étage des Tenements		The Tenements
 prop-flat_heights_loft	it	Ultimo piano ai Tenements		The Tenements
 prop-flat_heights_loft	ja	Tenementsの最上階		The Tenements
+prop-flat_heights_loft	ko	Tenements 꼭대기 층		The Tenements
+prop-flat_heights_loft	pl	Ostatnie piętro w The Tenements		The Tenements
 prop-flat_heights_loft	pt_BR	Último Andar nos Tenements		The Tenements
 prop-flat_heights_loft	ru	Верхний этаж в Tenements		The Tenements
 prop-flat_heights_loft	tr	Tenements Üst Kat		The Tenements
@@ -251,6 +297,8 @@ prop-players_garage	es	El Keli		Lockup Row
 prop-players_garage	fr	La Piaule		Lockup Row
 prop-players_garage	it	La Tana		Lockup Row
 prop-players_garage	ja	ねぐら		Lockup Row
+prop-players_garage	ko	아지트		Lockup Row
+prop-players_garage	pl	Chata		Lockup Row
 prop-players_garage	pt_BR	O Cafofo		Lockup Row
 prop-players_garage	ru	Хата		Lockup Row
 prop-players_garage	tr	Mekân		Lockup Row
@@ -263,6 +311,7 @@ biz-gunshop	es	Minisúper de Pizza Row		Pizza Row
 biz-gunshop	fr	Supérette de Pizza Row		Pizza Row
 biz-gunshop	it	Minimarket di Pizza Row		Pizza Row
 biz-gunshop	ja	Pizza Rowのミニマート		Pizza Row
+biz-gunshop	pl	Minimarket na Pizza Row		Pizza Row
 biz-gunshop	ru	Минимаркет на Pizza Row		Pizza Row
 biz-gunshop	tr	Pizza Row Mini Market		Pizza Row
 biz-gunshop	zh_CN	Pizza Row 便利店		Pizza Row
@@ -270,18 +319,22 @@ biz-pizzeria	es	Pizzería de Pizza Row		Lockup Row
 biz-pizzeria	fr	Pizzeria de Pizza Row		Lockup Row
 biz-pizzeria	it	Pizzeria di Pizza Row		Lockup Row
 biz-pizzeria	ja	Pizza Rowのピザ屋		Lockup Row
+biz-pizzeria	pl	Pizzeria na Pizza Row		Lockup Row
 biz-pizzeria	ru	Пиццерия на Pizza Row		Lockup Row
 biz-pizzeria	tr	Pizza Row Pizzacısı		Lockup Row
 biz-pizzeria	zh_CN	Pizza Row 披萨店		Lockup Row
 biz-grocery_quay	es	Alimentación del muelle		Chrome Row
 biz-grocery_quay	fr	Épicerie du Quay		Chrome Row
 biz-grocery_quay	it	Alimentari del molo		Chrome Row
+biz-grocery_quay	ko	Quay 식료품점		Chrome Row
 biz-grocery_quay	tr	Quay Market		Chrome Row
 biz-grocery_quay	zh_CN	Quay 杂货店		Chrome Row
+biz-laundromat	ko	Spin Cycle 빨래방		Old Brook
 biz-furniture_downtown	es	Muebles de The Square		The Square
 biz-furniture_downtown	fr	Meubles du Square		The Square
 biz-furniture_downtown	it	Mobili The Square		The Square
 biz-furniture_downtown	ja	Squareの家具店		The Square
+biz-furniture_downtown	pl	Meble na The Square		The Square
 biz-furniture_downtown	ru	Мебель на The Square		The Square
 biz-furniture_downtown	tr	Square Mobilya		The Square
 biz-furniture_downtown	zh_CN	Square 家具店		The Square
@@ -289,6 +342,7 @@ biz-hardware_downtown	es	Ferretería de The Square	The Square	The Square
 biz-hardware_downtown	fr	Quincaillerie du Square	The Square	The Square
 biz-hardware_downtown	it	Ferramenta The Square	The Square	The Square
 biz-hardware_downtown	ja	Squareのホームセンター	The Square	The Square
+biz-hardware_downtown	pl	Sklep żelazny na The Square	The Square	The Square
 biz-hardware_downtown	ru	Хозтовары на The Square	The Square	The Square
 biz-hardware_downtown	tr	Square Hırdavat	The Square	The Square
 biz-hardware_downtown	zh_CN	Square 五金店	The Square	The Square
@@ -296,23 +350,53 @@ biz-pizzeria_midtown	es	Pizzas de The Tenements	The Tenements	The Tenements
 biz-pizzeria_midtown	fr	Pizza des Tenements	The Tenements	The Tenements
 biz-pizzeria_midtown	it	Pizzeria Tenements	The Tenements	The Tenements
 biz-pizzeria_midtown	ja	Tenementsのピザ屋	The Tenements	The Tenements
+biz-pizzeria_midtown	pl	Pizzeria w The Tenements	The Tenements	The Tenements
 biz-pizzeria_midtown	ru	Пицца в Tenements	The Tenements	The Tenements
 biz-pizzeria_midtown	zh_CN	Tenements 披萨	The Tenements	The Tenements
+shop-chop	de	Ausschlachterei		Rust Lane
+shop-chop	es	Desguace clandestino		Rust Lane
+shop-chop	fr	Casse clandestine		Rust Lane
+shop-chop	it	Officina clandestina		Rust Lane
+shop-chop	ja	解体屋		Rust Lane
+shop-chop	ko	차량 해체소		Rust Lane
+shop-chop	pl	Dziupla		Rust Lane
+shop-chop	pt_BR	Desmanche		Rust Lane
+shop-chop	ru	Авторазборка		Rust Lane
+shop-chop	tr	Parçacı		Rust Lane
+shop-chop	zh_CN	拆车铺		Rust Lane
+shop-chop	zh_TW	拆車廠		Rust Lane
+shop-pawn	de	Pfandhaus		Tower Row
+shop-pawn	es	Casa de Empeños		Tower Row
+shop-pawn	fr	Prêt sur gage		Tower Row
+shop-pawn	it	Banco dei Pegni		Tower Row
+shop-pawn	ja	質屋		Tower Row
+shop-pawn	ko	전당포		Tower Row
+shop-pawn	pl	Lombard		Tower Row
+shop-pawn	pt_BR	Casa de Penhores		Tower Row
+shop-pawn	ru	Ломбард		Tower Row
+shop-pawn	tr	Rehinci		Tower Row
+shop-pawn	zh_CN	当铺		Tower Row
+shop-pawn	zh_TW	當鋪		Tower Row
 shop-salvage	de	Schrottplatz		Scrap Hill
 shop-salvage	es	Desguace		Scrap Hill
 shop-salvage	fr	Casse		Scrap Hill
 shop-salvage	it	Sfasciacarrozze		Scrap Hill
 shop-salvage	ja	廃品置き場		Scrap Hill
+shop-salvage	ko	고물상		Scrap Hill
+shop-salvage	pl	Złomowisko		Scrap Hill
 shop-salvage	pt_BR	Ferro-Velho		Scrap Hill
 shop-salvage	ru	Автосвалка		Scrap Hill
 shop-salvage	tr	Hurdalık		Scrap Hill
 shop-salvage	zh_CN	废品回收站		Scrap Hill
 shop-salvage	zh_TW	廢料場		Scrap Hill
+heist-midtown_bank	ko	First Midtown 은행		Bank Plaza
 heist-harbour_den	de	Harbour-Spelunke		The Tenements
 heist-harbour_den	es	Guarida Harbour		The Tenements
 heist-harbour_den	fr	Repaire des Harbour		The Tenements
 heist-harbour_den	it	Covo Harbour		The Tenements
 heist-harbour_den	ja	Harbourの巣窟		The Tenements
+heist-harbour_den	ko	Harbour 소굴		The Tenements
+heist-harbour_den	pl	Spelunka Harbour		The Tenements
 heist-harbour_den	pt_BR	Covil do Harbour		The Tenements
 heist-harbour_den	ru	Логово Harbour		The Tenements
 heist-harbour_den	tr	Harbour İni		The Tenements
@@ -323,6 +407,8 @@ heist-harbour_depot	es	Almacén Harbour		Depot Lane
 heist-harbour_depot	fr	Hangar des Harbour		Depot Lane
 heist-harbour_depot	it	Deposito Harbour		Depot Lane
 heist-harbour_depot	ja	Harbourの集積所		Depot Lane
+heist-harbour_depot	ko	Harbour 화물창고		Depot Lane
+heist-harbour_depot	pl	Skład Harbour		Depot Lane
 heist-harbour_depot	pt_BR	Depósito do Harbour		Depot Lane
 heist-harbour_depot	ru	Склад Harbour		Depot Lane
 heist-harbour_depot	tr	Harbour Deposu		Depot Lane
@@ -333,6 +419,8 @@ heist-industrial_warehouse	es	Nave de envíos Harbour		The Quay
 heist-industrial_warehouse	fr	Entrepôt maritime des Harbour		The Quay
 heist-industrial_warehouse	it	Magazzino spedizioni Harbour		The Quay
 heist-industrial_warehouse	ja	Harbourの出荷倉庫		The Quay
+heist-industrial_warehouse	ko	Harbour 해운 창고		The Quay
+heist-industrial_warehouse	pl	Magazyn przeładunkowy Harbour		The Quay
 heist-industrial_warehouse	pt_BR	Armazém de Cargas do Harbour		The Quay
 heist-industrial_warehouse	ru	Транспортный склад Harbour		The Quay
 heist-industrial_warehouse	tr	Harbour Nakliye Deposu		The Quay
@@ -343,6 +431,8 @@ heist-harbour_yard	es	Nave del patio Harbour		Industrial Park
 heist-harbour_yard	fr	Entrepôt de la cour des Harbour		Industrial Park
 heist-harbour_yard	it	Magazzino del piazzale Harbour		Industrial Park
 heist-harbour_yard	ja	Harbourのヤード倉庫		Industrial Park
+heist-harbour_yard	ko	Harbour Yard 창고		Industrial Park
+heist-harbour_yard	pl	Magazyn na placu Harbour		Industrial Park
 heist-harbour_yard	pt_BR	Armazém do Pátio do Harbour		Industrial Park
 heist-harbour_yard	ru	Дворовый склад Harbour		Industrial Park
 heist-harbour_yard	tr	Harbour Sahası Deposu		Industrial Park
@@ -353,6 +443,8 @@ heist-sewer_stash	es	Zulo de las alcantarillas		Eastgate
 heist-sewer_stash	fr	Planque des égouts		Eastgate
 heist-sewer_stash	it	Nascondiglio nelle fogne		Eastgate
 heist-sewer_stash	ja	下水道の隠し部屋		Eastgate
+heist-sewer_stash	ko	하수도 은닉처		Eastgate
+heist-sewer_stash	pl	Skrytka w kanałach		Eastgate
 heist-sewer_stash	pt_BR	Quarto de Muamba do Esgoto		Eastgate
 heist-sewer_stash	ru	Тайник в канализации		Eastgate
 heist-sewer_stash	tr	Lağım Zulası		Eastgate
@@ -363,6 +455,8 @@ heist-harbour_tenement	es	Piso franco de The Tenements		The Tenements
 heist-harbour_tenement	fr	Planque des Tenements		The Tenements
 heist-harbour_tenement	it	Nascondiglio dei Tenements		The Tenements
 heist-harbour_tenement	ja	Tenementsの隠れ家		The Tenements
+heist-harbour_tenement	ko	Tenements 은닉처		The Tenements
+heist-harbour_tenement	pl	Melina w The Tenements		The Tenements
 heist-harbour_tenement	pt_BR	Esconderijo dos Tenements		The Tenements
 heist-harbour_tenement	ru	Притон в Tenements		The Tenements
 heist-harbour_tenement	tr	Tenements Zula Evi		The Tenements
@@ -373,6 +467,8 @@ mission-narrows_vans	es	Furgonetas de Deck Street		Deck Street
 mission-narrows_vans	fr	Camionnettes de Deck Street		Deck Street
 mission-narrows_vans	it	Furgoni di Deck Street		Deck Street
 mission-narrows_vans	ja	Deck Streetのバン		Deck Street
+mission-narrows_vans	ko	Deck Street 밴		Deck Street
+mission-narrows_vans	pl	Furgonetki z Deck Street		Deck Street
 mission-narrows_vans	pt_BR	Vans da Deck Street		Deck Street
 mission-narrows_vans	ru	Фургоны на Deck Street		Deck Street
 mission-narrows_vans	tr	Deck Street Minibüsleri		Deck Street
@@ -383,6 +479,8 @@ mission-harbour_vans	es	Furgonetas de Depot Lane		Depot Lane
 mission-harbour_vans	fr	Camionnettes de Depot Lane		Depot Lane
 mission-harbour_vans	it	Furgoni di Depot Lane		Depot Lane
 mission-harbour_vans	ja	Depot Laneのバン		Depot Lane
+mission-harbour_vans	ko	Depot Lane 밴		Depot Lane
+mission-harbour_vans	pl	Furgonetki z Depot Lane		Depot Lane
 mission-harbour_vans	pt_BR	Vans da Depot Lane		Depot Lane
 mission-harbour_vans	ru	Фургоны на Depot Lane		Depot Lane
 mission-harbour_vans	tr	Depot Lane Minibüsleri		Depot Lane
@@ -393,6 +491,8 @@ mission-downtown_bombs	es	Azotea del parking		Deck Street
 mission-downtown_bombs	fr	Toit du parking		Deck Street
 mission-downtown_bombs	it	Tetto del garage		Deck Street
 mission-downtown_bombs	ja	立体駐車場の屋上		Deck Street
+mission-downtown_bombs	ko	주차 빌딩 옥상		Deck Street
+mission-downtown_bombs	pl	Dach garażu		Deck Street
 mission-downtown_bombs	pt_BR	Terraço da Garagem		Deck Street
 mission-downtown_bombs	ru	Крыша паркинга		Deck Street
 mission-downtown_bombs	tr	Garaj Çatısı		Deck Street
@@ -403,6 +503,8 @@ mission-canal_wipeout	es	Aparcamiento de Industrial Park		Industrial Park
 mission-canal_wipeout	fr	Terrain de l'Industrial Park		Industrial Park
 mission-canal_wipeout	it	Parcheggio dell'Industrial Park		Industrial Park
 mission-canal_wipeout	ja	Industrial Parkの駐車場		Industrial Park
+mission-canal_wipeout	ko	Industrial Park 공터		Industrial Park
+mission-canal_wipeout	pl	Plac w Industrial Park		Industrial Park
 mission-canal_wipeout	pt_BR	Pátio do Industrial Park		Industrial Park
 mission-canal_wipeout	ru	Стоянка в Industrial Park		Industrial Park
 mission-canal_wipeout	tr	Industrial Park Arsası		Industrial Park
@@ -413,6 +515,8 @@ mission-harbour_wipeout	es	Limpieza en Market Street		Market Street
 mission-harbour_wipeout	fr	Nettoyage de Market Street		Market Street
 mission-harbour_wipeout	it	Rastrellamento di Market Street		Market Street
 mission-harbour_wipeout	ja	Market Street掃討		Market Street
+mission-harbour_wipeout	ko	Market Street 소탕		Market Street
+mission-harbour_wipeout	pl	Porządki na Market Street		Market Street
 mission-harbour_wipeout	pt_BR	Limpeza na Market Street		Market Street
 mission-harbour_wipeout	ru	Зачистка Market Street		Market Street
 mission-harbour_wipeout	tr	Market Street Temizliği		Market Street
@@ -423,6 +527,8 @@ mission-harbour_bombs	es	Coches bomba		Deck Street
 mission-harbour_bombs	fr	Voitures piégées		Deck Street
 mission-harbour_bombs	it	Auto truccate		Deck Street
 mission-harbour_bombs	ja	仕掛けられた車		Deck Street
+mission-harbour_bombs	ko	폭탄 심은 차		Deck Street
+mission-harbour_bombs	pl	Zaminowane fury		Deck Street
 mission-harbour_bombs	pt_BR	Carros-Bomba		Deck Street
 mission-harbour_bombs	ru	Заминированные машины		Deck Street
 mission-harbour_bombs	tr	Bombalı Arabalar		Deck Street
@@ -433,6 +539,8 @@ mission-harbour_convoy	es	Parar la entrega		Industrial Park
 mission-harbour_convoy	fr	Stoppe la livraison		Industrial Park
 mission-harbour_convoy	it	Ferma la consegna		Industrial Park
 mission-harbour_convoy	ja	配達を止めろ		Industrial Park
+mission-harbour_convoy	ko	배송 저지		Industrial Park
+mission-harbour_convoy	pl	Zatrzymaj dostawę		Industrial Park
 mission-harbour_convoy	pt_BR	Pare a Entrega		Industrial Park
 mission-harbour_convoy	ru	Сорвать доставку		Industrial Park
 mission-harbour_convoy	tr	Teslimatı Durdur		Industrial Park
@@ -443,6 +551,8 @@ mission-narrows_wipeout	es	Purga en The Tenements		The Tenements
 mission-narrows_wipeout	fr	Purge des Tenements		The Tenements
 mission-narrows_wipeout	it	Repulisti nei Tenements		The Tenements
 mission-narrows_wipeout	ja	Tenements一掃		The Tenements
+mission-narrows_wipeout	ko	Tenements 숙청		The Tenements
+mission-narrows_wipeout	pl	Czystka w The Tenements		The Tenements
 mission-narrows_wipeout	pt_BR	Expurgo nos Tenements		The Tenements
 mission-narrows_wipeout	ru	Чистка Tenements		The Tenements
 mission-narrows_wipeout	tr	Tenements Tasfiyesi		The Tenements
@@ -453,6 +563,8 @@ mission-midtown_convoy	es	Doble furgoneta		Pizza Row
 mission-midtown_convoy	fr	Deux camionnettes		Pizza Row
 mission-midtown_convoy	it	Doppio furgone		Pizza Row
 mission-midtown_convoy	ja	2台のバンを追え		Pizza Row
+mission-midtown_convoy	ko	밴 두 대		Pizza Row
+mission-midtown_convoy	pl	Dwie furgonetki		Pizza Row
 mission-midtown_convoy	pt_BR	Corrida das Duas Vans		Pizza Row
 mission-midtown_convoy	ru	Два фургона		Pizza Row
 mission-midtown_convoy	tr	Çifte Minibüs		Pizza Row
@@ -463,6 +575,8 @@ sewer-gardener	es	El Jardinero		Chrome Row
 sewer-gardener	fr	Le Jardinier		Chrome Row
 sewer-gardener	it	Il Giardiniere		Chrome Row
 sewer-gardener	ja	庭師		Chrome Row
+sewer-gardener	ko	정원사		Chrome Row
+sewer-gardener	pl	Ogrodnik		Chrome Row
 sewer-gardener	pt_BR	O Jardineiro		Chrome Row
 sewer-gardener	ru	Садовник		Chrome Row
 sewer-gardener	tr	Bahçıvan		Chrome Row

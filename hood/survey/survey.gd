@@ -3,8 +3,9 @@
 #   1. gets into the city with no clicks: skips the boot intro, starts the game's own solo mode from the main menu with
 #      saving OFF (SaveGame.enabled = false, what HOOD's --no-save does), skips the opening cutscene;
 #   2. runs the player flow with key events through Godot's input path (F7 box, typing, Enter, F10 swap, a /tp line, a
-#      refused line, Esc not opening the pause menu, W in the box not walking, Copy where I stand), then waits for the
-#      shell to press F7 and Esc on the REAL keyboard (want-keys.txt);
+#      refused line, Esc not opening the pause menu, W in the box not walking, Copy where I stand), then each place
+#      survey.cfg names (go="shop-pawn,shop-chop") typed by name and gone to with Enter, then the list in each language it
+#      names (langs="ko,pl"), then waits for the shell to do one trip on the REAL keyboard (want-keys.txt);
 #   3. stands on every landing in survey-list.tsv: before each move and at each measurement it logs the time, HP and the
 #      dead / downed / ragdoll flags. A row measured on a character that isn't alive and standing is never a pass;
 #   4. writes sockets.tsv (every QuestSocket the city holds: taxi stops, job and story spots) for the map to check against;
@@ -23,6 +24,10 @@ var list_file := ""
 var real_keys := true
 var ws := false                     # survey.cfg workshop=true: the mods-folder version, started by the game's own loader
 var ws_was_running := false
+var langs: PackedStringArray = []     # survey.cfg langs="ko,pl": the list in these game languages
+var real_go := ""                      # survey.cfg real_go="shop-pawn": the place typed on the real keyboard
+var fake_keys := false                 # survey.cfg fake_keys=true (the dry run): nobody is there to press them
+var go_ids: PackedStringArray = []     # survey.cfg go="shop-pawn,shop-chop": these places typed by name, then Enter
 var mod
 var ui
 var log_f: FileAccess
@@ -43,6 +48,10 @@ func _ready() -> void:
 	list_file = dir.path_join(String(cf.get_value("survey", "list", "survey-list.tsv")))
 	real_keys = bool(cf.get_value("survey", "real_keys", true))
 	ws = bool(cf.get_value("survey", "workshop", false))
+	real_go = String(cf.get_value("survey", "real_go", ""))
+	fake_keys = bool(cf.get_value("survey", "fake_keys", false))
+	langs = String(cf.get_value("survey", "langs", "")).split(",", false)
+	go_ids = String(cf.get_value("survey", "go", "")).split(",", false)
 	if out.is_empty():
 		push_error("[GamesOMG Survey] no out folder in survey.cfg")
 		return
@@ -150,6 +159,10 @@ func _run() -> void:
 		await finish()
 		return
 	await flow()
+	for id in go_ids:
+		await go_by_name(id)
+	for loc in langs:
+		await in_language(loc)
 	if ws:
 		await ws_switch()
 	if real_keys:
@@ -413,31 +426,142 @@ func flow() -> void:
 	await shot("05-flow-done")
 
 
-## The shell presses F7, then Esc, on the real keyboard (SendInput into the HOOD window).
-func real_key_check() -> void:
+## F7, the place's English name typed, Enter: standing at its landing, alive; F10 takes you back.
+func go_by_name(id: String) -> void:
+	var rows: Array = mod.places.filter(func(p: Dictionary) -> bool: return p["id"] == id)
+	check("%s is in the list" % id, rows.size() == 1)
+	if rows.is_empty():
+		return
+	await calm()
+	var was: Vector3 = player().global_position
 	mod.clip_set("")
+	await tap(mod.key_tp)
+	await type_text(rows[0]["name"])
+	await frames(4)
+	check("typing '%s' puts it first" % rows[0]["name"], not mod.panel.shown.is_empty() and mod.panel.shown[0]["id"] == id)
+	await shot("go-%s-box" % id)
+	await tap(KEY_ENTER)
+	await wait(SETTLE)
+	var p = player()
+	check("Enter: standing at %s" % rows[0]["name"], p.global_position.distance_to(rows[0]["land"]) < 3.0 and p.is_on_floor() and alive(p),
+		"%.1f m off, %s" % [p.global_position.distance_to(rows[0]["land"]), vitals(p)])
+	await shot("go-%s" % id)
+	await tap(mod.key_back)
+	await wait(1.5)
+	check("F10: back where you stood", player().global_position.distance_to(was) < 2.0)
+
+
+## The list in another of the game's languages, switched the way its settings do (Loc.apply: the running language and its
+## fonts; GameConfig keeps the setting, so nothing is saved). The name is typed as that language writes it.
+func in_language(loc: String) -> void:
+	var loc_cls = mod.mover.cls("Loc")
+	var was := TranslationServer.get_locale()
+	if loc_cls != null:
+		loc_cls.apply(loc)
+	else:
+		TranslationServer.set_locale(loc)
+	await frames(6)
+	check("%s: the game runs in it" % loc, TranslationServer.get_locale() == loc, TranslationServer.get_locale())
+	await calm()
+	mod.clip_set("")
+	await tap(mod.key_tp)
+	var named: Array = mod.places.filter(func(p: Dictionary) -> bool: return not String(p.get("local", "")).is_empty() and p["local"] != p["name"])
+	check("%s: the list has the game's own names" % loc, named.size() > 0, "%d places" % named.size())
+	if not named.is_empty():
+		var pick: Dictionary = named[0]
+		for p in named:
+			if p["id"] == "shop-pawn":
+				pick = p
+		mod.panel.line.text = ""
+		await type_text(pick["local"])
+		await frames(4)
+		var first = mod.panel.shown[0] if not mod.panel.shown.is_empty() else null
+		check("%s: typing '%s' finds %s" % [loc, pick["local"], pick["name"]], first != null and first["id"] == pick["id"], mod.panel.line.text)
+		check("%s: the row reads in that language" % loc, first != null and Places.title(first).begins_with(pick["local"]), "" if first == null else Places.title(first))
+		await shot("lang-%s-name" % loc)
+		mod.panel.line.text = "taxi"
+		mod.panel.refresh()
+		await frames(4)
+		check("%s: the English word still finds places" % loc, mod.panel.shown.size() > 0)
+		await shot("lang-%s-taxi" % loc)            # read this one by eye: no empty boxes where letters should be
+		mod.panel.line.text = pick["name"]
+		mod.panel.refresh()
+		await tap(KEY_ENTER)
+		await wait(SETTLE)
+		var p = player()
+		check("%s: Enter goes there" % loc, p.global_position.distance_to(pick["land"]) < 3.0 and p.is_on_floor() and alive(p), vitals(p))
+		await shot("lang-%s-there" % loc)
+		await tap(mod.key_back)
+		await wait(1.5)
+	if mod.panel.is_open():
+		await tap(KEY_ESCAPE)
+	if loc_cls != null:
+		loc_cls.apply(was)
+	else:
+		TranslationServer.set_locale(was)
+	await frames(4)
+	check("%s: back in %s" % [loc, was], TranslationServer.get_locale().get_slice("_", 0) == was.get_slice("_", 0), TranslationServer.get_locale())
+
+
+## The whole trip on the REAL keyboard (the shell's SendInput into the HOOD window): F7, the place's name typed, Enter, F10,
+## F7, Esc. want-keys.txt asks for it; survey.cfg real_go names the place (empty = F7 and Esc only).
+func real_key_check() -> void:
+	await calm()
+	mod.clip_set("")
+	var row = null
+	for p in mod.places:
+		if p["id"] == real_go:
+			row = p
+	var from: Vector3 = player().global_position
 	var flag := out.path_join("want-keys.txt")
 	var f := FileAccess.open(flag, FileAccess.WRITE)
-	f.store_line(stamp() + " press F7, wait 2 s, press Escape")
+	f.store_line("F7" + (" | %s | Return | F10 | F7" % row["name"] if row != null else "") + " | Escape")
 	f.close()
-	note("real keys: asked the shell for F7 then Esc")
-	var opened := false
-	var until := Time.get_ticks_msec() + 90000
-	while Time.get_ticks_msec() < until and not opened:
-		opened = mod.panel.is_open()
-		await wait(0.1)
-	check("a real F7 from the keyboard opens the box", opened)
-	if opened:
+	note("real keys: asked the shell for " + FileAccess.get_file_as_string(flag).strip_edges())
+	if fake_keys:
+		_press_for_the_shell.call_deferred(row)
+	check("a real F7 from the keyboard opens the box", await _until(90.0, func() -> bool: return mod.panel.is_open()))
+	if row != null:
+		check("typed on the keyboard: '%s' comes first" % row["name"], await _until(30.0, func() -> bool: return not mod.panel.shown.is_empty() and mod.panel.shown[0]["id"] == real_go and mod.panel.line.text == row["name"]), mod.panel.line.text)
+		await shot("06-real-typed")
+		check("a real Enter goes there", await _until(30.0, func() -> bool: return player().global_position.distance_to(row["land"]) < 3.0 and not mod.panel.is_open()), TpLine.format_v(player().global_position))
+		await shot("06-real-there")
+		check("a real F10 takes you back", await _until(30.0, func() -> bool: return player().global_position.distance_to(from) < 2.0), TpLine.format_v(player().global_position))
+		check("a real F7 opens the box again", await _until(30.0, func() -> bool: return mod.panel.is_open()))
+	if mod.panel.is_open():
 		await shot("06-real-f7")
 		var pause = ui.find_window(&"pause")
-		until = Time.get_ticks_msec() + 30000
-		while Time.get_ticks_msec() < until and mod.panel.is_open():
-			await wait(0.1)
+		check("a real Esc closes it", await _until(30.0, func() -> bool: return not mod.panel.is_open()))
 		await wait(1.0)
-		check("a real Esc closes it", not mod.panel.is_open())
 		check("and the real Esc did NOT open the pause menu", pause == null or not bool(pause.is_open))
 		await shot("07-real-esc")
 	DirAccess.remove_absolute(flag)
+
+
+func _until(limit: float, done: Callable) -> bool:
+	var until := Time.get_ticks_msec() + int(limit * 1000.0)
+	while Time.get_ticks_msec() < until:
+		if done.call():
+			return true
+		await wait(0.1)
+	return false
+
+
+## The dry run has no shell: the same keys, through Godot.
+func _press_for_the_shell(row) -> void:
+	await wait(0.5)
+	await tap(mod.key_tp)
+	if row != null:
+		await wait(0.5)
+		await type_text(row["name"])
+		await wait(0.5)
+		await tap(KEY_ENTER)
+		await wait(2.0)
+		await tap(mod.key_back)
+		await wait(1.0)
+		await tap(mod.key_tp)
+	await wait(0.5)
+	await tap(KEY_ESCAPE)
 
 
 func survey() -> void:

@@ -1,14 +1,17 @@
-# release.ps1 - build GamesOMG Teleport for HOOD's release zip (Windows PowerShell 5.1).
+# release.ps1 - build GamesOMG Teleport for HOOD's two release zips (Windows PowerShell 5.1; needs node and python).
 #   powershell -ExecutionPolicy Bypass -File release.ps1 [-Test]
 # Writes release-out\<version>\:
 #   HOOD-GamesOMG-Teleport-<v>.zip   override.cfg + GamesOMG\ (the mod's scripts, its places, its keys file, README,
 #                                     LICENSE). Unzip into the game folder (next to HOOD.exe). Nothing of the game's is in it:
 #                                     no game file, no Godot binary, no third-party code (the mod is GDScript run by the
 #                                     game's own engine), so the MIT licence is the only notice.
-#   SHA256SUMS.txt
+#   workshop\                         the Steam Workshop / mods-folder version, from workshop\build.py: the same scripts and
+#                                     places, a folder to upload and HOOD-GamesOMG-Teleport-<v>-mods-folder.zip
+#   SHA256SUMS.txt                    both zips
 # Refuses: a version that isn't the one in teleport.gd, a CHANGELOG with no section for it or one still marked
 # "not released" (unless -Test: a sitting's zip, never published), the survey build (survey.gd / survey override.cfg),
-# the tests' stand-in places, a places.tsv the overnight survey hasn't folded (unless -Test), a file not on the list.
+# the tests' stand-in places, a places.tsv the overnight survey hasn't folded (unless -Test), a file not on the list, and a
+# list that isn't the live map's (tests\map-check.mjs; a pin still waiting for its survey stops a release, not a -Test).
 param([switch]$Test)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -45,6 +48,9 @@ if ($places -match '(?m)^t-(hardware|pizzeria)\t') { throw 'places.tsv is the te
 $rows = @($places -split "`n" | Where-Object { $_ -and -not $_.StartsWith('#') }).Count
 if ($rows -lt 1) { throw 'places.tsv has no places' }
 if ($places -notmatch '(?m)^# Surveyed in game' -and -not $Test) { throw 'places.tsv has not been through the overnight survey (no "# Surveyed in game" line): -Test only' }
+$mc = @((Join-Path $here 'tests\map-check.mjs')); if (-not $Test) { $mc += '--release' }
+& node $mc
+if ($LASTEXITCODE) { throw 'the list does not match the map (above)' }
 
 $out = Join-Path $here "release-out\$v"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -64,7 +70,10 @@ try {
 $r = [IO.Compression.ZipFile]::OpenRead($zipPath)
 try { $names = $r.Entries | ForEach-Object { $_.FullName } } finally { $r.Dispose() }
 "zip holds $($names.Count) files ($rows places):"; $names | ForEach-Object { "  $_" }
-$sum = '{0}  {1}' -f (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLower(), (Split-Path $zipPath -Leaf)
-[IO.File]::WriteAllLines((Join-Path $out 'SHA256SUMS.txt'), @($sum))
-$sum
+& python (Join-Path $here 'workshop\build.py')
+if ($LASTEXITCODE) { throw 'workshop\build.py failed' }
+$wsZip = Join-Path $out "workshop\HOOD-GamesOMG-Teleport-$v-mods-folder.zip"
+$sums = $zipPath, $wsZip | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), (Split-Path $_ -Leaf) }
+[IO.File]::WriteAllLines((Join-Path $out 'SHA256SUMS.txt'), @($sums))
+$sums
 if ($Test) { "TEST zip (not for release): $out" } else { "release zip: $out" }

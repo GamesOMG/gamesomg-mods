@@ -1,5 +1,5 @@
-# GamesOMG Teleport for HOOD: every pin of gamesomg.com/hood-map/ with a landing (HOOD 26998953). Written by tools/build-places.mjs.
-# Surveyed in game 2026-11-28: 139 of 139 pins stood on by a live character (time, HP and dead/downed/ragdoll on every row).
+# GamesOMG Teleport for HOOD: every pin of gamesomg.com/hood-map/ with a landing (HOOD 27245245). Written by tools/build-places.mjs.
+# Surveyed in game 2026-11-28 (138): 138 of 140 pins stood on by a live character (time, HP and dead/downed/ragdoll on every row).
 # Landing = where the character stood: the pin out in the open, else the pavement at its street door or nearest it, else the pin indoors. Do not hand-edit.
 # id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
 taxi-carpimp	taxi	Taxi stops	Car Pimp		Chrome Row	103.80	0.15	55.60	103.80	0.15	55.60
@@ -19,7 +19,7 @@ prop-bldg_dockside	property	Properties	Depot Lane Tower		Depot Lane	105.80	-2.82
 prop-garage_quay	property	Properties	Industrial Park Garage		Industrial Park	90.44	0.15	164.87	89.87	0.15	164.30
 prop-garage_quay_large	property	Properties	Industrial Park Workshop		Industrial Park	94.60	0.05	121.82	89.92	0.03	122.54
 prop-kastel_hq	property	Properties	Kastel Family Apartment		Kastel Row	-50.66	4.47	-21.20	-58.98	0.15	-21.84
-prop-garage_compact_mini	property	Properties	Lockup Row Lock-up		Lockup Row	-56.55	3.05	9.29	-57.12	3.04	8.72
+prop-garage_compact_mini	property	Properties	Lockup Row Lock-up		Lockup Row	-56.55	3.05	9.29	-59.07	3.04	8.79
 prop-bldg_terrace_house	property	Properties	Market Street House		Market Street	49.71	-2.85	-35.68	50.28	-2.85	-36.25
 prop-garage_compact	property	Properties	Market Street Lock-up		Market Street	59.09	-2.95	-9.30	58.52	-2.95	-9.87
 prop-flat_terrace_corner	property	Properties	Old Brook Corner Flat		Old Brook	-4.21	0.15	36.83	-5.01	0.10	36.83
@@ -100,7 +100,7 @@ heist-midtown_bank	heist	Heists	First Midtown Bank		Bank Plaza	-29.04	5.05	126.8
 heist-harbour_den	heist	Heists	Harbour Den		The Tenements	-110.45	0.02	92.76	-111.02	0.02	92.19
 heist-harbour_depot	heist	Heists	Harbour Depot		Depot Lane	95.21	-2.95	-9.74	94.41	-2.95	-9.74
 heist-industrial_warehouse	heist	Heists	Harbour Shipping Warehouse		The Quay	154.71	0.03	116.40	163.81	0.00	157.00
-heist-harbour_yard	heist	Heists	Harbour Yard Warehouse		Industrial Park	71.90	-3.95	163.41	84.44	-4.04	151.08
+heist-harbour_yard	heist	Heists	Harbour Yard Warehouse		Industrial Park	71.90	-3.95	163.41	84.06	-4.04	151.08
 heist-sewer_stash	heist	Heists	Sewer Stash Room		Eastgate	97.48	18.54	18.34	97.48	-3.95	18.34
 heist-harbour_tenement	heist	Heists	Tenements Stash House		The Tenements	-89.43	0.02	93.20	-90.00	0.02	92.63
 mission-narrows_vans	mission	Missions	Deck Street Vans		Deck Street	-81.60	0.02	148.11	-81.60	0.04	148.11
@@ -138,6 +138,5 @@ gang-HarbourQuayGrocery	gang	Gang crews	Harbour Boys crew	Chrome Row	Chrome Row	
 gang-HarbourWestLot	gang	Gang crews	Harbour Boys crew	The Tenements	The Tenements	-122.00	0.88	79.50	-122.00	0.05	79.50
 gang-harbour-flat	gang	Gang crews	Harbour flat (breach jobs)		Depot Lane	98.24	-2.95	-14.73	101.14	1.09	-9.59
 gang-KastelGarageYard	gang	Gang crews	Kastel crew	Lockup Row	Lockup Row	-50.00	3.05	13.00	-50.00	3.05	13.00
-gang-KastelHqFront	gang	Gang crews	Kastel crew	Kastel Row	Kastel Row	-51.30	0.05	-19.00	-51.30	0.20	-19.00
 gang-KastelLockups	gang	Gang crews	Kastel crew	Lockup Row	Lockup Row	-46.60	0.05	32.00	-46.60	0.05	32.00
 gang-BankStepsCops	gang	Gang crews	Police		Bank Plaza	-12.00	5.05	122.50	-12.00	5.05	122.50

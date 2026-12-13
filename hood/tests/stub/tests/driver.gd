@@ -145,6 +145,7 @@ func run() -> void:
 	check("compass: 100 m along -Z is north", P.away(Vector3.ZERO, Vector3(0, 0, -100)) == "100 m north", P.away(Vector3.ZERO, Vector3(0, 0, -100)))
 	check("compass: +X is east, +X+Z south-east", P.away(Vector3.ZERO, Vector3(300, 0, 0)) == "300 m east" and P.away(Vector3.ZERO, Vector3(50, 0, 50)) == "70 m south-east")
 	check("compass: under 15 m is here", P.away(Vector3.ZERO, Vector3(5, 0, 5)) == "here")
+	real_list(P)
 
 	# --- F7 with nothing on the clipboard: the box, and the game's focus rules see it
 	var start := Vector3(0, 0.05, 0)
@@ -301,6 +302,51 @@ func run() -> void:
 	await settings_card()
 	if mod.get_parent().name == "HoodModLoader":
 		await mods_window()
+
+
+## The list players get (run.ps1 copies mod/GamesOMG's places.tsv and names.tsv to real/ beside the exe): every row reads, and
+## in every language the game ships each place is found by the game's own name for it, shown in it, and still found in English.
+func real_list(P) -> void:
+	var dir := OS.get_executable_path().get_base_dir().path_join("real")
+	var all: Array = P.load_file(dir.path_join("places.tsv"))
+	var lines := 0
+	for l in FileAccess.get_file_as_string(dir.path_join("places.tsv")).split("\n"):
+		if not l.strip_edges().is_empty() and not l.begins_with("#"):
+			lines += 1
+	var ids := {}
+	for p in all:
+		ids[p["id"]] = true
+	check("the real list: every row reads, no id twice", lines > 0 and all.size() == lines and ids.size() == lines, "%d lines, %d places, %d ids" % [lines, all.size(), ids.size()])
+	var names := dir.path_join("names.tsv")
+	var Lang = load("res://scripts/loc.gd")
+	for loc in Lang.LOCALES:
+		if loc == "en":
+			continue
+		var rows: Dictionary = P.load_names(names, loc)
+		P.apply_names(all, rows)
+		var local := 0
+		var wrong: PackedStringArray = []
+		for p in all:
+			if String(p["local"]).is_empty() or p["local"] == p["name"]:
+				continue
+			local += 1
+			for typed in [p["local"], p["name"]]:
+				if not P.search(all, typed).any(func(q): return q["id"] == p["id"]):
+					wrong.append("%s by '%s'" % [p["id"], typed])
+			if not P.title(p).begins_with(p["local"]) or String(p["local"]).contains("\uFFFD") or String(p["local"]).contains("?"):
+				wrong.append("%s shows '%s'" % [p["id"], P.title(p)])
+		check("the real list in %s: the game's own names, each one found" % loc, local >= 20 and wrong.is_empty(), "%d names; %s" % [local, ", ".join(wrong.slice(0, 4))])
+	for pair in [["ko_KR", "ko"], ["pl_PL", "pl"]]:
+		var want: Dictionary = P.load_names(names, pair[1])
+		check("the real list: %s reads the %s names" % pair, not want.is_empty() and P.load_names(names, pair[0]) == want)
+	P.apply_names(all, {})
+	# the words the box itself suggests must find something
+	mod.panel.build()
+	mod.panel.line.text = ""
+	mod.panel.refresh()
+	for word in (mod.panel.line.placeholder_text + " · " + mod.panel.status.text.trim_prefix("Try: ").get_slice(".", 0)).split(" · "):
+		if not word.begins_with("/tp"):
+			check("the real list: the box's own example '%s' finds a place" % word, not P.search(all, word).is_empty())
 
 
 ## The Mods window's SETTINGS card: two pickers, a change works at once and is kept in user://.

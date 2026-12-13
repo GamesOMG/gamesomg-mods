@@ -1,6 +1,6 @@
 {
  "game": "HOOD",
- "build": 26998953,
+ "build": 27245245,
  "surveyed": "2026-11-28",
  "landings": {
   "taxi-carpimp": {
@@ -817,12 +817,6 @@
    "x": -50,
    "y": 3.05,
    "z": 13,
-   "kind": "pin"
-  },
-  "gang-KastelHqFront": {
-   "x": -51.3,
-   "y": 0.05,
-   "z": -19,
    "kind": "pin"
   },
   "gang-KastelLockups": {

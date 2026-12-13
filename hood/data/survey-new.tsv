@@ -1,0 +1,12 @@
+# GamesOMG Teleport for HOOD: the next sitting's short list (HOOD 27245245): 2 pins with no landing, 2 the map moved since
+# their survey, 5 controls. Landing = the pin. Written by tools/build-places.mjs. Do not hand-edit.
+# id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
+shop-chop	shop	Shops	Chop shop		Rust Lane	155.65	0.05	64.58	155.65	0.05	64.58
+shop-pawn	shop	Shops	Pawn Shop		Tower Row	20.00	0.07	171.27	20.00	0.07	171.27
+prop-garage_compact_mini	property	Properties	Lockup Row Lock-up		Lockup Row	-59.07	3.04	8.79	-59.07	3.04	8.79
+heist-harbour_yard	heist	Heists	Harbour Yard Warehouse		Industrial Park	84.06	-4.04	151.08	84.06	-4.04	151.08
+taxi-eastside_gas	taxi	Taxi stops	Eastside Gas	Industrial Park	Industrial Park	95.50	0.15	179.00	95.50	0.15	179.00
+taxi-carpimp	taxi	Taxi stops	Car Pimp		Chrome Row	103.80	0.15	55.60	103.80	0.15	55.60
+shop-second-gear	shop	Shops	Second Gear Motors		Rust Lane	149.41	0.00	80.02	149.41	0.00	80.02
+biz-hardware_downtown	business	Businesses	Square Hardware	The Square	The Square	10.62	0.20	15.93	10.62	0.20	15.93
+sewer-casino	sewer	Sewers	Lucky 14		Chrome Row	85.48	-3.95	58.34	85.48	-3.95	58.34

@@ -100,7 +100,7 @@ func build() -> bool:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
 	line = LineEdit.new()
-	line.placeholder_text = "taxi · pizzeria · hardware · gang HQ · /tp -30.0 0.1 -5.5"
+	line.placeholder_text = "taxi · pizzeria · hardware · Kastel HQ · /tp -30.0 0.1 -5.5"
 	line.clear_button_enabled = true
 	line.text_changed.connect(func(_t): refresh())
 	box.add_child(line)
@@ -140,7 +140,7 @@ func open(prefill: String = "") -> bool:
 	if not build():
 		return false
 	back_button.text = "Back (" + owner.key_name(owner.key_back) + ")"
-	footer.text = "Enter go · ↑ ↓ pick · Esc or %s close · %s back · free from gamesomg.com" % [owner.key_name(owner.key_tp), owner.key_name(owner.key_back)]
+	footer.text = "Enter go · ↑ ↓ pick · Esc or %s close · %s back · gamesomg.com" % [owner.key_name(owner.key_tp), owner.key_name(owner.key_back)]
 	line.text = prefill
 	refresh()
 	win.call("open")
