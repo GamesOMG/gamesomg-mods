@@ -3,5 +3,6 @@
 ; Change one if another mod already uses it, then restart the game.
 PanelKey = F7
 BackKey = F9
-; Blackbox, audio log, data card and signal titles give the story away. no = the list names them by kind; yes = by title.
+; Blackbox, audio log, data card and signal titles, and what the Axum glyphs say, give the story away. no = the list names them
+; by kind; yes = the list shows the words.
 ShowSpoilers = no

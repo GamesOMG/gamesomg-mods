@@ -11,7 +11,7 @@
 #   SHA256SUMS.txt
 # Refuses: a UE4SS zip that isn't the v4.0.0 release (hash), a CHANGELOG with no section for the version, any file not on
 # the exact lists below (dev harness, survey files, logs, my places, ticks never ship); and, unless -Test, a provisional
-# places.lua or a CHANGELOG section still marked "not released".
+# places.lua, or a CHANGELOG section or a README that still says "not released".
 param(
     [string]$UE4SSZip = "D:\Research\grounded-2\tp-spike\UE4SS_v4.0.0.zip",
     [switch]$Test
@@ -25,6 +25,7 @@ $v = $Matches[1]
 $cl = [IO.File]::ReadAllText((Join-Path $here "CHANGELOG.md"))
 if ($cl -notmatch "(?m)^## $([regex]::Escape($v))\b(.*)$") { throw "CHANGELOG.md has no section for $v" }
 if ($Matches[1] -match 'not released' -and -not $Test) { throw "CHANGELOG.md still says $v is not released (or build -Test for a sitting's zips)" }
+if ([IO.File]::ReadAllText((Join-Path $here "README.md")) -match 'not released yet' -and -not $Test) { throw "README.md still says this version is not released yet" }
 $places = [IO.File]::ReadAllText((Join-Path $mod "Scripts\places.lua"))
 if ($places -match 'PROVISIONAL' -and -not $Test) { throw "places.lua is the provisional UI-test list: build the real list from a survey first" }
 if ($places -notmatch '(?m)^\s*\{ id = "') { throw "places.lua has no places" }

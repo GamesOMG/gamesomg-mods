@@ -1,20 +1,25 @@
 # GamesOMG Teleport for Subnautica 2
 
-Copy a pin on the [GamesOMG Subnautica 2 map](https://gamesomg.com/subnautica-2-map/), press **F7** in game, paste it
-(**Ctrl+V**), press **Enter**. You're floating beside it. **F9** takes you back. Free, no app running beside the game, no
-account.
+Press **F7** in a save and pick a place from the list, nearest first. You're floating beside it. **F9** takes you back.
 
-Or skip the browser: **F7**, start typing a place (*welcome*, *camp one*, *repair tool*, *air fissure*) and press **Enter**.
-The list has the points of interest, abandoned bases, lifepods, biohacking chambers, signals, caves, air fissures,
-blackboxes, data cards, audiologs and blueprint fragments, in the game's own names, each with its depth and how far it
-is from you.
+The list has the points of interest, abandoned bases, lifepods, biohacking chambers, signals, gateway spires, caves, air
+fissures, blackboxes, data cards, audiologs, Axum glyphs, the Bloom's cores and nodes, supply crates and lockers, rare
+materials, and every blueprint fragment with a spot to land beside it, in the game's own names. Each row says which area it's
+in, how deep it is and how far it is from you. Or type part of a name (*welcome*, *camp one*, *repair tool*, *air fissure*)
+and press **Enter**.
+
+Using the [GamesOMG Subnautica 2 map](https://gamesomg.com/subnautica-2-map/)? Copy a pin, press **F7** in game, paste it
+(**Ctrl+V**), press **Enter**.
 
 > Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
 > the angry comment. Not for you? The back button still works.
 
 The code was written with Anthropic's Claude and OpenAI's Codex and ChatGPT, directed by us and tested in the game.
 
-**Tested in game** on Subnautica 2 v0.2.0.2 (Tar Trek Hotfix 2, Steam build 27219222, 10 Dec 2026), single player, on an NVIDIA card (RTX 4080); v0.2.0.1 (Hotfix 1, build 26960618) also on an AMD card (RX 7800 XT). **Languages:** the panel and
+**0.2.0 is not released yet.** The version you can download is 0.1.1, and its list is shorter: no spires, glyphs, supplies, rare
+materials or base and decor blueprints, and no Bloom.
+
+**Tested in game (0.1.1)** on Subnautica 2 v0.2.0.2 (Tar Trek Hotfix 2, Steam build 27219222, 10 Dec 2026), single player, on an NVIDIA card (RTX 4080); v0.2.0.1 (Hotfix 1, build 26960618) also on an AMD card (RX 7800 XT). **Languages:** the panel and
 the place list are in English (the game's English names). A pasted `/tp` line is only numbers, so it works whatever
 language your game is set to.
 
@@ -38,15 +43,21 @@ Manage, Browse local files), letting Windows merge it. It adds one mod folder
 (`Subnautica2\Binaries\Win64\ue4ss\Mods\GamesOMGTeleport`, with an `enabled.txt` so it loads) and touches nothing else.
 It's laid out from the game's root so mod managers place it.
 
+**Updating?** Close the game and put the new files over the old ones the same way. Your saved spots and Found ticks are in files
+of their own, so they stay. `settings.txt` is replaced: if you changed a key, change it again.
+
 ## Use it
 
 | Key | What it does |
 |---|---|
-| **F7** | Opens the panel. Paste a `/tp` line copied from the map and press Enter, or type a place and press Enter (↑ ↓ to pick, or click one). F7 closes it (Esc does too, and opens the game's own menu as it always does). |
+| **F7** | Opens the panel. Paste a `/tp` line copied from the map and press Enter, or type a place and press Enter (↑ ↓ to pick, or click one; ← → folds a heading). F7 closes it (Esc does too, and opens the game's own menu as it always does). |
 | **F9** | Back to where you were before your last teleport. Press it again to swap back. |
 
 Not F8: Subnautica 2 keeps F8 for its feedback form and F10 for its debug settings. Keys live in
 `ue4ss\Mods\GamesOMGTeleport\settings.txt`. Change one if another mod already uses it, then restart the game.
+
+A heading shows its nearest places first, a page at a time. **Show more** at the bottom of it gets you the next page. A search
+looks through all of them, shown or not.
 
 The pause screen's own coordinates work too: `/tp X: -293889 Y: 435701 Z: -11600` goes where the numbers say.
 
@@ -63,8 +74,10 @@ The pause screen's own coordinates work too: `/tp X: -293889 Y: 435701 Z: -11600
   where you left it, and F9 brings you back to it.
 - **Found ticks are per save, your saved spots are not.** Tick a place off and it moves to the Found drawer in that save
   only. Saved spots (My places) show in every save: it's the same sea.
-- **Spoilers are off.** Blackboxes, audiologs, data cards and signals are listed by kind, not by title. Set
-  `ShowSpoilers = yes` in `settings.txt` to list them by title.
+- **Spoilers are off.** Blackboxes, audiologs, data cards, signals and Axum glyphs are listed by kind, not by title or by what
+  they say. Set `ShowSpoilers = yes` in `settings.txt` to see the words.
+- **Not everything on the map has a row.** Ordinary resources and creatures don't, and neither does a place we found no safe
+  water beside: most of those are in the hot cave under the Graveyard.
 - **Co-op:** the host can teleport; a guest can't (the host's game decides where everyone is). It moves only you.
 - It's a teleport and nothing else: no item spawns, no unlocks, no console, no cheat menu. It makes no network calls and
   never reads your clipboard: you paste into the box yourself.

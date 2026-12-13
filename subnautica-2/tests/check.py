@@ -3,9 +3,9 @@
     python -I tests/check.py            the checks: exit 0 = all green
     python -I tests/check.py --plant    proof the checks can fail: each planted defect must turn one red
 
-What runs in the game instead (no Lua interpreter outside it): the mod's pure functions (the /tp parser, the save-slot
-reader, depth and distance text, spoiler names, every place's landing) are checked by the test harness's `selftest`
-command in UE4SS's own Lua, during a sitting; its line `SELFTEST <passed> <failed>` lands in gomg_survey.txt.
+The panel's list itself (order, pages, search, ticks, files from an older version) runs in a real Lua 5.4 in listtest.py.
+What only the game can check: the test harness's `selftest` (the same functions in UE4SS's own Lua, every place's landing) and
+`bench` (what the panel costs), during a sitting; their lines land in gomg_survey.txt.
 """
 import math, os, re, sys
 
@@ -17,6 +17,9 @@ MOD = os.path.join(TOP, 'GamesOMGTeleport')
 # Tar Trek Hotfix 1, build 26960618 (2026-12-07):
 # F1 reset settings (UI), F5 / F6 buffer views, F8 in-game feedback, F10 debug settings
 GAME_KEYS = {'F1', 'F5', 'F6', 'F8', 'F10'}
+# the panel's headings, in their order: a heading that goes missing takes its places with it
+HEADINGS = ['places', 'signals', 'spires', 'caves', 'air', 'story', 'glyphs', 'bloom', 'supplies', 'materials', 'blueprints', 'base', 'decor']
+SECRET = {'signals', 'story', 'glyphs'}                     # listed by kind while spoilers are off, so every row needs one
 SEA = (-390000, -90000, 280000, 500000, -120000, 20000)     # main.lua's SEA: x0 x1 y0 y1 zlo zhi
 
 
@@ -39,15 +42,23 @@ def checks(files):
     for word in ('http', 'socket', 'GetClipboard', 'ClipboardPaste', 'os.execute', 'io.popen'):
         if word in code:
             bad.append(f'main.lua uses {word}: no network calls, no clipboard reads, no shell')
-    groups = set(re.findall(r'\{ id = "([a-z]+)", label = "', places))
+    heads = re.findall(r'\{ id = "([a-z]+)", label = "([^"]*)"', places)
+    groups = {h[0] for h in heads}
+    if 'PROVISIONAL' not in places and [h[0] for h in heads] != HEADINGS:
+        bad.append(f'the headings are {[h[0] for h in heads]}, not {HEADINGS}')
+    if len({h[1] for h in heads}) != len(heads):
+        bad.append('two headings with one label')
     rows = re.findall(r'(?m)^\s*\{ id = "([0-9a-f]{8})", g = "([a-z]+)", (.*) \},$', places)
     if not rows:
         bad.append('places.lua has no rows')
-    seen = set()
+    seen, used = set(), {}
     for pid, g, rest in rows:
         if pid in seen:
             bad.append(f'place {pid} twice')
         seen.add(pid)
+        used[g] = used.get(g, 0) + 1
+        if g in SECRET and not re.search(r'\bkind = "[^"]+"', rest):
+            bad.append(f'place {pid} ({g}) has no kind: its title would show with spoilers off')
         if g not in groups:
             bad.append(f'place {pid} in group {g}, which the list does not declare')
         num = {k: float(v) for k, v in re.findall(r'\b(x|y|z|yaw|px|py|pz) = (-?[\d.]+)', rest)}
@@ -63,12 +74,36 @@ def checks(files):
             bad.append(f'place {pid} lands above the sea')
         if not (SEA[0] <= num['x'] <= SEA[1] and SEA[2] <= num['y'] <= SEA[3] and SEA[4] <= num['z'] <= SEA[5]):
             bad.append(f'place {pid} lands outside the sea the /tp parser accepts')
+    for g in sorted(groups - set(used)):
+        bad.append(f'heading {g} has no places')
+    # a released place keeps its id for good: players' tick files are lists of ids
+    gone = [i for i in files['released'].split() if i not in seen]
+    if gone:
+        bad.append(f'{len(gone)} places of a released version are gone ({", ".join(gone[:4])}): their ticks would be lost')
+    # the panel draws pages, never the whole list (listtest.py proves what they hold)
+    for name, most in (('PAGE', 60), ('HOVER_ROWS', 100)):
+        n = re.search(r'local ' + name + r'\b[^=\n]*= (\d+)', code)
+        if not n or int(n.group(1)) > most:
+            bad.append(f'main.lua: {name} is {n.group(1) if n else "missing"}, at most {most}')
+    # the words players read: no count of places (it moves with every version), no "free, no account"
+    total = len(rows)
+    for doc in ('readme', 'changelog'):
+        text = files[doc]
+        if doc == 'changelog':                              # its newest section; the old ones are history
+            text = re.split(r'(?m)^## ', text)[1]
+        for n in {f'{total}', f'{total:,}'}:
+            if re.search(r'(?<![\d.,])' + re.escape(n) + r'(?![\d])', text):
+                bad.append(f'{doc} counts the places ({n}): the next version makes it wrong')
+        own = re.sub(r'(?m)^>.*$', '', text)                # Jason's line about AI is a quote and stays as he wrote it
+        if re.search(r'(?i)\bno account|\bfree, ', own):
+            bad.append(f'{doc} says "free" or "no account"')
     return bad, len(rows), 'PROVISIONAL' in places
 
 
 def load():
     return {'main': read(os.path.join(MOD, 'Scripts', 'main.lua')), 'places': read(os.path.join(MOD, 'Scripts', 'places.lua')),
-            'settings': read(os.path.join(MOD, 'settings.txt')), 'changelog': read(os.path.join(TOP, 'CHANGELOG.md'))}
+            'settings': read(os.path.join(MOD, 'settings.txt')), 'changelog': read(os.path.join(TOP, 'CHANGELOG.md')),
+            'readme': read(os.path.join(TOP, 'README.md')), 'released': read(os.path.join(HERE, 'released-ids.txt'))}
 
 
 if '--plant' in sys.argv:
@@ -81,7 +116,20 @@ if '--plant' in sys.argv:
         line = re.sub(r'\bx = -?[\d.]+, y = -?[\d.]+, z = -?[\d.]+', f'x = {px.group(1)}, y = {px.group(2)}, z = {px.group(3)}', first)
         f['places'] = f['places'].replace(first, line)
 
+    old = base['released'].split()[0]
+
+    def without(files, pattern):
+        files['places'] = re.sub(pattern, '', files['places'])
+
     plants = {
+        'a released place gone': lambda f: without(f, r'(?m)^\s*\{ id = "' + old + r'".*\n'),
+        'a released place under a new id': lambda f: f.__setitem__('places', f['places'].replace(old, 'deadbeef')),
+        'a glyph without its kind': lambda f: f.__setitem__('places', f['places'].replace(', kind = "Axum glyph"', '', 1)),
+        'a heading gone with its places': lambda f: (without(f, r'(?m)^\s*\{ id = "[0-9a-f]{8}", g = "bloom".*\n'), without(f, r'(?m)^\s*\{ id = "bloom".*\n')),
+        'a heading with nothing in it': lambda f: without(f, r'(?m)^\s*\{ id = "[0-9a-f]{8}", g = "bloom".*\n'),
+        'every row on one page': lambda f: f.__setitem__('main', f['main'].replace('SHARE_MIN = 40,', 'SHARE_MIN = 4000,')),
+        'a count of the places in the README': lambda f: f.__setitem__('readme', f['readme'] + f'\nAll {checks(base)[1]:,} places.\n'),
+        '"free, no account" in the README': lambda f: f.__setitem__('readme', f['readme'] + '\nFree, no account.\n'),
         'a landing on the thing': on_thing,
         'F8 as the back key': lambda f: f.__setitem__('settings', f['settings'].replace('BackKey = F9', 'BackKey = F8')),
         'a network call': lambda f: f.__setitem__('main', f['main'] + '\nlocal u = "http://example.invalid"\n'),

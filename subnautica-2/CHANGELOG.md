@@ -1,5 +1,22 @@
 # Changelog: GamesOMG Teleport for Subnautica 2
 
+## 0.2.0 (not released yet)
+- **The list has the rest of the map in it.** New headings: Gateway spires, Axum glyphs, The Bloom (its cores and nodes, and the
+  angel comb), Supplies (crates, lockers, first aid kits), Rare materials (Metal Salvage, Enamel Husks, Collector Curio and the
+  like), Blueprints: base & power, Blueprints: decor. Every pin with a Copy Teleport Command button on our map is in the list
+  now. The old Blueprints heading is called Blueprints: tools & vehicles, as on the map.
+- **Nearest first.** A heading lists its places from the closest one out, as you stood when you opened the panel. It shows a
+  page at a time, with a **Show more** row at the bottom of it. The counts and the search always cover the whole list.
+- **Search:** typing a place's full name goes to the nearest place called exactly that (*coral jar* is the Coral Jar, not a
+  Small Coral Jar that's closer). A crate or a locker says what's in it on its row, and you can search for that (*distraction flare*).
+- Axum glyphs are listed by kind, like blackboxes and audiologs: what they say is story. `ShowSpoilers = yes` in
+  `settings.txt` shows the words.
+- A click on a row goes to that row, also with a `/tp` line still in the box. A panel you open again starts at the top with
+  nothing picked.
+- Save here never names a spot after a stool: an unnamed spot is "Near" a place, a spire, a cave, a glyph, a find of the story,
+  or a tool's blueprint.
+- **Your ticks and saved spots carry over** from 0.1.1: every place it had is still here under the same id.
+
 ## 0.1.1 (2026-12-10)
 - For Tar Trek Hotfix 2 (v0.2.0.2, Steam build 27219222). Re-tested on it in single player: the panel, search, Enter, F9
   back, 100 places in a row through the mod's own teleport, the game's own save, and loading that save with the mod on. Hotfix 2
