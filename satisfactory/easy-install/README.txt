@@ -2,10 +2,11 @@ GamesOMG Teleport {VERSION} for Satisfactory: Easy Install
 Guide: https://gamesomg.com/satisfactory-teleport-mod/
 
 INSTALL
-1. Open your Satisfactory folder: the one with FactoryGame, Engine and the game's .exe in it.
-   Steam: right-click Satisfactory, Manage, Browse local files.
-   Epic: Library, the three dots on Satisfactory, Manage, then the folder icon beside Installation.
-2. Open this zip, select everything in it (Ctrl+A) and drag it onto an empty spot in that folder's window.
+1. Open the game folder. The window that opens has FactoryGame, Engine and the game's .exe in it.
+   Bought it on Steam? Library, right-click Satisfactory, Manage, Browse local files.
+   Bought it on the Epic Games Store? Library, the three dots on Satisfactory, Manage, then the folder icon beside
+   Installation.
+2. Open this zip, press Ctrl+A and drag it all onto an empty spot in the game folder's window, not onto a folder in it.
    Windows asks for permission: Continue. Windows asks to replace files: you already have SML, choose Skip.
    You now have FactoryGame\Mods\SML and FactoryGame\Mods\GamesOMGTeleport.
 3. Start the game, load a world, press F9. F10 takes you back.

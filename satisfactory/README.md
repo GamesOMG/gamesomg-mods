@@ -39,10 +39,12 @@ Satisfactory Mod Manager can't install this mod yet, and you don't need it.
 **Easy install** (the mod and SML in one zip):
 1. Download `Satisfactory-GamesOMG-Teleport-<version>-Easy-Install.zip` from
    [Releases](https://github.com/GamesOMG/gamesomg-mods/releases).
-2. Open your Satisfactory folder, the one with `FactoryGame` in it (Steam: right-click Satisfactory → Manage → Browse local
-   files; Epic: Library → the three dots on Satisfactory → Manage → the folder icon beside Installation).
-3. Open the zip, select everything in it and drag it onto an empty spot in that folder. You now have
-   `FactoryGame\Mods\SML` and `FactoryGame\Mods\GamesOMGTeleport`.
+2. Open the game folder. The window that opens has `FactoryGame` and `Engine` in it.
+   - **Bought it on Steam?** Library → right-click Satisfactory → Manage → Browse local files.
+   - **Bought it on the Epic Games Store?** Library → the three dots on Satisfactory → Manage → the folder icon beside
+     Installation.
+3. Open the zip, press Ctrl+A and drag it all onto an empty spot in the game folder's window, not onto a folder in it. You
+   now have `FactoryGame\Mods\SML` and `FactoryGame\Mods\GamesOMGTeleport`.
 4. Start the game, load a world, press **F9**.
 
 The Easy-Install zip is built by `easy-install.ps1` from the two published zips, each file byte for byte: SML 3.12.1's
