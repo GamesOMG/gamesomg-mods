@@ -11,7 +11,7 @@
 #          then report it and exit 1. noko / nopl = no names in that language; qmarks = the Polish letters lost to '?';
 #          twice = one place listed twice; example = a list without the gang crews the box suggests. In the code ($code below):
 #          tickstays, nountick, order, count, emptyhead, nodrawersearch, notab, nowrite, modfolder, ghost, damaged, unreadable,
-#          oneslot, newgame. The list against the map
+#          oneslot, newgame, quickgame, twins. The list against the map
 #          is tests/map-check.mjs, which has its own --plant; this script runs it first (-NoMap leaves it out: it needs the
 #          site's hood-map.json, read from gamesomg.com unless -Map names a file).
 # -Survey: a dry run of the overnight survey build (survey/) on the stand-in instead of the checks: it must get from the
@@ -34,7 +34,9 @@ $code = [ordered]@{
     damaged        = 'found.gd', 'or not _is_id(c[1]):', 'or false:'                                                # any line counts
     unreadable     = 'found.gd', "if fa == null:`n		return null", "if fa == null:`n		return {}"                   # a file it can't open = no ticks, written over
     oneslot        = 'teleport.gd', 'return "slot_%d" % slot if slot is int and slot > 0 else Found.OTHER', 'return Found.OTHER'
-    newgame        = 'teleport.gd', 'found.forget(slot)', 'pass'                                                    # a new game keeps the deleted save's ticks
+    twins          = 'places.gd', 'if twin.is_empty():', 'if true:'                                               # a shop and its taxi stop read the same in a search
+    quickgame      = 'teleport.gd', 'net.connect("session_started", _on_session)', 'pass'                                # a new game's first save beats the once-a-second look
+    newgame        = 'teleport.gd', "_new_done = true`n		found.forget(slot)", '_new_done = true'                                                    # a new game keeps the deleted save's ticks
 }
 $data = 'noko', 'nopl', 'qmarks', 'twice', 'example'
 if ($Plant -and -not ($code.Contains($Plant) -or $data -contains $Plant)) { throw "-Plant: $(($data + @($code.Keys)) -join ', ')" }

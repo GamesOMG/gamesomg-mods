@@ -1,5 +1,5 @@
 # GamesOMG Teleport for HOOD: every pin of gamesomg.com/hood-map/ with a landing (HOOD 27245245). Written by tools/build-places.mjs.
-# Surveyed in game 2026-11-28 (138): 138 of 140 pins stood on by a live character (time, HP and dead/downed/ragdoll on every row).
+# Surveyed in game 2026-11-28 (138), 2026-12-13 (2): 140 of 140 pins stood on by a live character (time, HP and dead/downed/ragdoll on every row).
 # Landing = where the character stood: the pin out in the open, else the pavement at its street door or nearest it, else the pin indoors. Do not hand-edit.
 # id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
 taxi-carpimp	taxi	Taxi stops	Car Pimp		Chrome Row	103.80	0.15	55.60	103.80	0.15	55.60
@@ -42,8 +42,10 @@ biz-furniture_downtown	business	Businesses	Square Furniture		The Square	21.46	0.
 biz-hardware_downtown	business	Businesses	Square Hardware	The Square	The Square	4.88	0.05	13.78	10.62	0.20	15.93
 biz-pizzeria_midtown	business	Businesses	Tenements Pizza	The Tenements	The Tenements	-107.84	0.02	68.30	-110.56	0.25	72.41
 shop-black-market	shop	Shops	Black Market		Tower Row	38.59	0.15	188.02	53.49	0.00	188.47
+shop-chop	shop	Shops	Chop shop		Rust Lane	155.65	0.05	64.58	155.65	0.05	64.58
 shop-curb-kings	shop	Shops	Curb Kings		Pizza Row	-37.60	0.02	63.96	-38.40	0.02	63.96
 shop-no-questions	shop	Shops	No Questions Customs		Chrome Row	118.62	0.15	57.93	117.82	0.05	57.93
+shop-pawn	shop	Shops	Pawn Shop		Tower Row	20.00	0.15	172.07	20.00	0.07	171.27
 shop-salvage	shop	Shops	Salvage Yard		Scrap Hill	-1.72	0.02	-40.16	-10.04	0.01	-49.50
 shop-second-gear	shop	Shops	Second Gear Motors		Rust Lane	148.69	-0.04	80.73	149.41	0.00	80.02
 shop-velvet-brick	shop	Shops	Velvet & Brick		Pizza Row	-24.43	0.02	67.08	-24.43	0.02	67.08

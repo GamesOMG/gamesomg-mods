@@ -91,11 +91,12 @@ static func load_headings(path: String, names: Dictionary, all: Array) -> Array:
 
 
 ## The game's own names in your language on top of the English (the English still finds them in a search), and the words of
-## the heading a place is under.
+## the heading a place is under. A shop and its taxi stop share a name: "twin" holds the heading that tells them apart.
 static func apply_names(all: Array, names: Dictionary, headings: Array = []) -> void:
 	var over := {}
 	for h in headings:
 		over[h[0]] = h[1]
+	var titles := {}                      # title -> the headings it's under
 	for p in all:
 		var n = names.get(p["id"])
 		p["local"] = n[0] if n != null else ""
@@ -103,6 +104,20 @@ static func apply_names(all: Array, names: Dictionary, headings: Array = []) -> 
 		var local_region: String = n[2] if n != null else ""
 		p["name_words"] = words(p["name"] + " " + p["local"])
 		p["other_words"] = words(p["layer_name"] + " " + p["near"] + " " + p["region"] + " " + p["local_near"] + " " + local_region + " " + String(over.get(p["layer"], "")))
+		var t := title(p)
+		if not titles.has(t):
+			titles[t] = {}
+		titles[t][p["layer"]] = true
+	for p in all:
+		p["twin"] = String(over.get(p["layer"], p["layer_name"])) if titles[title(p)].size() > 1 else ""
+
+
+## A place's row in a search: its title, or its name and heading when a place under another heading has the same title.
+static func found_title(p: Dictionary) -> String:
+	var twin := String(p.get("twin", ""))
+	if twin.is_empty():
+		return title(p)
+	return (String(p["name"]) if String(p.get("local", "")).is_empty() else String(p["local"])) + " · " + twin
 
 
 static func title(p: Dictionary) -> String:

@@ -12,6 +12,9 @@
 #      dead / downed / ragdoll flags. A row measured on a character that isn't alive and standing is never a pass;
 #   4. writes sockets.tsv (every QuestSocket the city holds: taxi stops, job and story spots) for the map to check against;
 #   5. puts your clipboard back and quits the game.
+# survey.cfg slot="new" plays in a real save slot instead: the highest EMPTY one, called "GamesOMG test"; slot="load" opens that one
+# again (slot_n says which) and nothing else, by its name. slot_end="keep" saves it, "delete" deletes it before the game quits, so
+# Steam's sync on exit never sees it. lines="/tp ..|/tp .." = each on the clipboard, F7, standing there. No drive ever presses Continue.
 # Everything lands in survey.cfg's out folder, a line at a time (a crash keeps what was measured).
 extends Node
 
@@ -30,6 +33,12 @@ var langs: PackedStringArray = []     # survey.cfg langs="ko,pl": the list in th
 var real_go := ""                      # survey.cfg real_go="shop-pawn": the place typed on the real keyboard
 var fake_keys := false                 # survey.cfg fake_keys=true (the dry run): nobody is there to press them
 var ticks := ""                        # survey.cfg ticks="make" / "check" / "last"
+var slot_mode := ""                    # survey.cfg slot="new" / "load": a real save slot of our own; empty = saving off
+var slot_end := ""                     # survey.cfg slot_end="keep" / "delete"
+var slot := 0
+var lines: PackedStringArray = []      # survey.cfg lines="/tp 1 2 3|/tp 4 5 6"
+var look_off := false                  # survey.cfg ws_look=true: changed files and nobody touches MODS: the title screen, the city, F7
+var off_after_update := false          # survey.cfg ws_off=true: the mod's files changed since it was turned on
 var go_ids: PackedStringArray = []     # survey.cfg go="shop-pawn,shop-chop": these places typed by name, then Enter
 var mod
 var ui
@@ -56,6 +65,12 @@ func _ready() -> void:
 	langs = String(cf.get_value("survey", "langs", "")).split(",", false)
 	go_ids = String(cf.get_value("survey", "go", "")).split(",", false)
 	ticks = String(cf.get_value("survey", "ticks", ""))
+	slot_mode = String(cf.get_value("survey", "slot", ""))
+	slot_end = String(cf.get_value("survey", "slot_end", "delete"))
+	slot = int(cf.get_value("survey", "slot_n", 0))
+	lines = String(cf.get_value("survey", "lines", "")).split("|", false)
+	look_off = bool(cf.get_value("survey", "ws_look", false))
+	off_after_update = bool(cf.get_value("survey", "ws_off", false))
 	if out.is_empty():
 		push_error("[GamesOMG Survey] no out folder in survey.cfg")
 		return
@@ -63,6 +78,9 @@ func _ready() -> void:
 	log_f = FileAccess.open(out.path_join("survey-log.txt"), FileAccess.WRITE)
 	AudioServer.set_bus_mute(0, true)          # a daytime sitting: the game stays silent (not saved: a bus mute, not the volume setting)
 	note("survey start, HOOD %s, Godot %s" % [ProjectSettings.get_setting("application/config/version", "?"), Engine.get_version_info().string])
+	var ach := get_node_or_null(^"/root/Achievements")
+	if ach != null and "persist_path" in ach:
+		ach.set("persist_path", "")            # what HOOD's own --smoke-test does: no achievements.cfg of a test in Steam Cloud
 	_run.call_deferred()
 
 
@@ -150,6 +168,10 @@ func _script_named(n: Node, cls: String) -> bool:
 func _run() -> void:
 	ui = get_node_or_null(^"/root/UIManager")
 	mod = get_node_or_null(^"/root/GamesOMGTeleport")
+	if look_off:
+		await ws_left_off()
+		await finish()
+		return
 	if ws:
 		check("no copy beside HOOD.exe in this run", mod == null)
 		await ws_start()
@@ -158,17 +180,29 @@ func _run() -> void:
 		await finish()
 		return
 	clip_before = mod.clip_get()
+	if mod.has_method("_on_session"):
+		await frames(3)
+		check("the mod hears HOOD start a game", get_node(^"/root/Net").is_connected("session_started", Callable(mod, "_on_session")))
 	note("mod %s, %d places" % [str(mod.get_script().get_script_constant_map().get("VERSION", "?")), mod.places.size()])
 	if not await into_city():
 		await finish()
 		return
 	await flow()
+	for l in lines:
+		await go_by_line(l)
 	for id in go_ids:
 		await go_by_name(id)
 	for loc in langs:
 		await in_language(loc)
+	if not langs.is_empty():
+		await rows_fit()
 	if ticks == "make":
 		await ticks_make()
+	elif ticks == "fresh":
+		await open_box()
+		check("a new game in a slot whose deleted save had ticks: none of them", mod.tick_list() == "slot_%d" % slot and mod.found.ids.is_empty() and mod.panel.row_of("found") == -1 and not FileAccess.get_file_as_string("user://gamesomg_teleport_found.txt").contains("slot_%d" % slot), mod.tick_list())
+		await shot("ticks-8-new-game")
+		await tap(KEY_ESCAPE)
 	elif not ticks.is_empty():
 		await ticks_check()
 	if ws:
@@ -204,7 +238,11 @@ func ws_start() -> void:
 	check("the game's loader finds the mod and refuses nothing", not row.is_empty() and String(row.get("error")) == "")
 	check("Mod Guard finds nothing in it", String(row.get("guard", {}).get("verdict")) == "ok")
 	ws_was_running = bool(row.get("running", false))
-	if ws_was_running:
+	if off_after_update:
+		check("its files changed: HOOD left it off this start", not ws_was_running and not bool(row.get("enabled")) and bool(loader.needs_consent(WS_ID)), ws_row())
+		if not await ws_on_by_hand():
+			return
+	elif ws_was_running:
 		check("left on last time: started by itself with the game", true)
 	else:
 		check("new: off until the player says yes", bool(loader.needs_consent(WS_ID)))
@@ -226,21 +264,78 @@ func ws_start() -> void:
 	await ws_window()
 
 
+## Its files changed and you just start playing: what the title screen says, and what F7 does in the city.
+func ws_left_off() -> void:
+	await wait(3.0)
+	check("its files changed: HOOD left it off this start", not bool(ws_loader().mod(WS_ID).get("running")) and bool(ws_loader().needs_consent(WS_ID)), ws_row())
+	if await mods_window() == null:
+		return
+	await wait(8.0)
+	await shot("00-left-off-title")
+	note("the title screen reads: " + texts(ui.find_window(&"main_menu")))
+	if not await into_city():
+		return
+	var stack: int = ui.open_stack.size()
+	await tap(KEY_F7)
+	await wait(1.0)
+	check("F7 does nothing", ui.open_stack.size() == stack and get_tree().root.get_node_or_null(^"GamesOMGTeleportLayer") == null)
+	await shot("00-left-off-city-f7")
+
+
+## After an update, the way a player does it: the title screen, MODS, our row, a mouse click on its switch, the question, ENABLE.
+func ws_on_by_hand() -> bool:
+	var win = await mods_window()
+	if win == null:
+		return false
+	await wait(2.0)
+	await shot("00-update-1-title")
+	win.open()
+	await wait(1.5)
+	win.select(WS_ID)
+	await wait(0.5)
+	await shot("00-update-2-mods")
+	var row: Dictionary = win.get("_rows")[WS_ID]
+	note("MODS, our row reads: " + texts(row["card"]))
+	check("its switch is off", not bool(row["toggle"].button_pressed))
+	await click_on(row["toggle"])
+	await wait(0.8)
+	await shot("00-update-3-asks")
+	var ask: Dictionary = win.get("_ask")
+	if not ask.is_empty() and (ask["dim"] as Control).is_visible_in_tree():
+		note("a click on the switch asks: " + texts(ask["dim"]))
+		await click_on(ask["ok"])
+	else:
+		note("a click on the switch asks nothing")
+	await wait(1.0)
+	await shot("00-update-4-on")
+	row = win.get("_rows")[WS_ID]
+	check("on again, the game still running", bool(ws_loader().mod(WS_ID).get("running")) and bool(row["toggle"].button_pressed), texts(row["card"]))
+	win.close()
+	await wait(1.0)
+	return true
+
+
+## Every text you can read in a window, in order.
+func texts(n: Node) -> String:
+	var acc := PackedStringArray()
+	_texts(n, acc)
+	return " | ".join(acc)
+
+
+func _texts(n: Node, acc: PackedStringArray) -> void:
+	if n is CanvasItem and not (n as CanvasItem).is_visible_in_tree():
+		return
+	if n is Label or n is Button or n is RichTextLabel:
+		var t := String(n.get("text")).strip_edges().replace("\n", " / ")
+		if not t.is_empty():
+			acc.append(t)
+	for c in n.get_children():
+		_texts(c, acc)
+
+
 ## The title screen's MODS window and our SETTINGS card, as a player sees them.
 func ws_window() -> void:
-	var win = null
-	for i in 240:
-		var boot := get_tree().current_scene
-		if boot != null:
-			for c in boot.get_children():
-				if c.name == "BootIntro" and c.has_method("skip") and not bool(c.call("is_done")):
-					c.call("skip", true)
-		var menu = ui.find_window(&"main_menu")
-		win = ui.find_window(&"menu_mods")
-		if menu != null and menu.is_open and win != null:
-			break
-		await wait(0.25)
-	check("the MODS window is there", win != null)
+	var win = await mods_window()
 	if win == null:
 		return
 	await wait(2.0)
@@ -256,6 +351,24 @@ func ws_window() -> void:
 	win.call("_close_settings")
 	win.close()
 	await wait(1.0)
+
+
+## The MODS window, once the title screen is up.
+func mods_window():
+	var win = null
+	for i in 240:
+		var boot := get_tree().current_scene
+		if boot != null:
+			for c in boot.get_children():
+				if c.name == "BootIntro" and c.has_method("skip") and not bool(c.call("is_done")):
+					c.call("skip", true)
+		var menu = ui.find_window(&"main_menu")
+		win = ui.find_window(&"menu_mods")
+		if menu != null and menu.is_open and win != null:
+			break
+		await wait(0.25)
+	check("the MODS window is there", win != null)
+	return win
 
 
 ## In the city: off (F7 does nothing), on again (F7 works).
@@ -307,10 +420,19 @@ func into_city() -> bool:
 		if tut != null and tut.is_open:
 			tut.call("close")
 			note("closed the tutorial card")
+		var cc = ui.find_window(&"character_creator")      # a new slot opens it: its own CONFIRM, the default look
+		if started and cc != null and cc.is_open:
+			cc.call("_on_confirm")
+			await wait(1.0)
+			if not cc.is_open:
+				note("character creator: CONFIRM (the default look)")
 		var menu = ui.find_window(&"main_menu")
 		if not started and menu != null and menu.is_open:
 			var save = get_node(^"/root/SaveGame")
 			save.enabled = false
+			await shot("00-title")             # the title screen as the player finds it: a card, a notice, nothing
+			if not slot_mode.is_empty() and not take_slot(save):
+				return false
 			var net = get_node(^"/root/Net")
 			var name := "GamesOMG survey"
 			var cfg = get_node_or_null(^"/root/GameConfig")
@@ -318,7 +440,7 @@ func into_city() -> bool:
 				name = String(cfg.player_name)
 			var ok: bool = net.play_solo(name)
 			started = true
-			note("main menu up %.0f s after launch: SaveGame.enabled = false, Net.play_solo -> %s" % [(Time.get_ticks_msec() - t0) / 1000.0, str(ok)])
+			note("main menu up %.0f s after launch: SaveGame.enabled = %s, Net.play_solo -> %s" % [(Time.get_ticks_msec() - t0) / 1000.0, save.enabled, str(ok)])
 			if not ok:
 				check("solo game started", false, String(net.last_error))
 				return false
@@ -327,7 +449,10 @@ func into_city() -> bool:
 			await wait(2.0)
 			p = player()
 			note("in the city %.0f s after launch at %s, %s" % [(Time.get_ticks_msec() - t0) / 1000.0, TpLine.format_v(p.global_position), vitals(p)])
-			check("in the city with saving off", not bool(get_node(^"/root/SaveGame").enabled))
+			if slot_mode.is_empty():
+				check("in the city with saving off", not bool(get_node(^"/root/SaveGame").enabled))
+			else:
+				check("in the city in our test slot, saving on", bool(get_node(^"/root/SaveGame").enabled) and int(get_node(^"/root/SaveGame").slot_index) == slot, "slot %s '%s', loaded from disk: %s" % [get_node(^"/root/SaveGame").slot_index, get_node(^"/root/SaveGame").slot_name, get_node(^"/root/SaveGame")._loaded_from_disk])
 			await shot("01-city")
 			await calm(8.0)
 			return true
@@ -335,6 +460,53 @@ func into_city() -> bool:
 	check("got into the city within 5 min", false, "windows seen: " + ", ".join(seen.keys()))
 	await shot("01-stuck")
 	return false
+
+
+const TEST_SLOT := "GamesOMG test"
+
+
+## The slot this drive plays in. Never one that isn't ours: "new" takes an empty one, "load" only the one with our name on it.
+func take_slot(save) -> bool:
+	note("slots before: " + JSON.stringify(save.call("list_slots")))
+	if slot_mode == "new":
+		if slot > 0 and String(save.call("peek_slot", slot).get("name", "")) == TEST_SLOT:
+			note("our test slot %d of an earlier drive: deleted, a new game goes in it" % slot)
+			save.call("delete_slot", slot)
+		slot = 0
+		for i in range(4, 0, -1):
+			if not FileAccess.file_exists(String(save.call("slot_path", i))):
+				slot = i
+				break
+		check("an empty save slot to test in", slot > 0, "slot %d" % slot)
+	elif String(save.call("peek_slot", slot).get("name", "")) != TEST_SLOT:
+		check("slot %d is our test slot" % slot, false, str(save.call("peek_slot", slot)))
+		return false
+	if slot == 0 or not bool(save.call("select_slot", slot, TEST_SLOT, false)):       # false = the menu's remembered slot stays as it is
+		return false
+	save.enabled = true
+	return true
+
+
+## Save the test slot, or delete it, before the game quits.
+func leave_slot() -> void:
+	var save = get_node(^"/root/SaveGame")
+	var at := String(save.call("slot_path", slot))
+	if slot_end == "keep":
+		save.call("save_now")
+		for i in 80:
+			if not bool(save.call("_write_busy")) and FileAccess.file_exists(at):
+				break
+			await wait(0.25)
+		check("the test slot is saved", FileAccess.file_exists(at), "%s, %d bytes" % [at, FileAccess.get_file_as_bytes(at).size()])
+		return
+	save.call("delete_slot", slot)
+	save.enabled = false
+	for extra in [at + ".tmp", at + ".bak"]:
+		if FileAccess.file_exists(extra):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(extra))
+	check("the test slot is deleted in the game, saving off", not FileAccess.file_exists(at))
+	var d := DirAccess.open("user://saves")
+	note("user://saves now holds: " + (", ".join(d.get_files()) if d != null else "no folder"))
 
 
 ## Since 0.14.36 a new game opens with Tino's call: the phone fills the screen and stays until you pick up (and the mod rightly
@@ -434,6 +606,24 @@ func flow() -> void:
 	await shot("05-flow-done")
 
 
+## A map line on the clipboard, F7: standing there, alive; F10 takes you back. Works on every version of the mod.
+func go_by_line(l: String) -> void:
+	await calm()
+	var to: Dictionary = TpLine.parse(l)
+	var was: Vector3 = player().global_position
+	mod.clip_set(l)
+	await tap(mod.key_tp)
+	await wait(SETTLE)
+	var p = player()
+	var off: float = p.global_position.distance_to(Vector3(to["x"], to["y"], to["z"]))
+	check("F7 with '%s': standing there" % l, off < 1.5 and p.is_on_floor() and alive(p) and not mod.panel.is_open(), "%.2f m off, %s" % [off, vitals(p)])
+	await shot("line-" + l.replace("/", "").replace(" ", "_"))
+	mod.clip_set("")
+	await tap(mod.key_back)
+	await wait(1.5)
+	check("F10: back where you stood", player().global_position.distance_to(was) < 2.0)
+
+
 ## F7, the place's English name typed, Enter: standing at its landing, alive; F10 takes you back.
 func go_by_name(id: String) -> void:
 	var rows: Array = mod.places.filter(func(p: Dictionary) -> bool: return p["id"] == id)
@@ -511,12 +701,73 @@ func in_language(loc: String) -> void:
 	check("%s: back in %s" % [loc, was], TranslationServer.get_locale().get_slice("_", 0) == was.get_slice("_", 0), TranslationServer.get_locale())
 
 
+## The longest row of every language beside the list's width, and that row on screen: nothing cut off, real letters.
+func rows_fit() -> void:
+	var loc_cls = mod.mover.cls("Loc")
+	if loc_cls == null:
+		return
+	var was := TranslationServer.get_locale()
+	await calm()
+	var worst := PackedStringArray()
+	for loc in ["en", "ru", "es", "zh_CN", "zh_TW", "pt_BR", "ja", "ko", "de", "fr", "it", "tr", "pl"]:
+		loc_cls.apply(loc)
+		await frames(4)
+		mod.clip_set("")
+		await tap(mod.key_tp)
+		var l: ItemList = mod.panel.list
+		var font: Font = l.get_theme_font("font")
+		var size := l.get_theme_font_size("font_size")
+		var room: float = l.size.x - l.get_v_scroll_bar().get_combined_minimum_size().x - 16 * 3 - 8 - 16       # a place in the drawer: two steps in
+		var long = null
+		var wide := 0.0
+		for p in mod.places:
+			var w := font.get_string_size(Places.title(p) + "   ·   1000 m south-west", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			if w > wide:
+				wide = w
+				long = p
+		worst.append("%s %.0f" % [loc, wide])
+		if DisplayServer.get_name() != "headless":       # the dry run's font isn't the game's
+			check("%s: the longest row fits" % loc, wide <= room, "%.0f of %.0f px: %s" % [wide, room, Places.title(long)])
+		mod.panel.line.text = long["name"]
+		mod.panel.refresh()
+		await wait(0.4)
+		await shot("fit-" + loc)
+		await tap(KEY_ESCAPE)
+	loc_cls.apply(was)
+	await frames(4)
+
+
 ## A mouse click on a row of the box's list, x pixels from the list's left edge, through Godot's input path.
 func click(i: int, x: float) -> void:
 	await wait(0.4)
 	var l: ItemList = mod.panel.list
-	var at := Vector2(x, l.get_item_rect(i).get_center().y - l.get_v_scroll_bar().value)
-	at = l.get_viewport().get_final_transform() * (l.get_global_transform_with_canvas() * at)
+	await into_view(i)
+	await press_at(l, Vector2(x, l.get_item_rect(i).get_center().y - l.get_v_scroll_bar().value))
+
+
+## A row outside the list can't be clicked: scroll to it, like you would.
+func into_view(i: int) -> void:
+	if i < 0:
+		return
+	var l: ItemList = mod.panel.list
+	var bar := l.get_v_scroll_bar()
+	var r := l.get_item_rect(i)
+	if r.position.y < bar.value or r.end.y > bar.value + l.size.y - 8.0:
+		bar.value = r.position.y - l.size.y / 2.0
+		await frames(3)
+
+
+## The same click in the middle of one of the game's own buttons.
+func click_on(c: Control) -> void:
+	await press_at(c, c.size / 2.0)
+
+
+## A list reports where the real cursor is, not where the event says, so the cursor goes there first.
+func press_at(c: Control, at: Vector2) -> void:
+	at = c.get_viewport().get_final_transform() * (c.get_global_transform_with_canvas() * at)
+	if DisplayServer.get_name() != "headless":
+		Input.warp_mouse(at)
+		await wait(0.1)
 	for down in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -549,12 +800,13 @@ func ticks_make() -> void:
 	var had := [save.enabled, save.slot_index]
 	save.enabled = true
 	save.slot_index = 4
-	var slot: String = mod.tick_list()
+	var asked: String = mod.tick_list()
 	save.enabled = had[0]
 	save.slot_index = had[1]
-	check("ticks: HOOD says which save slot runs", slot == "slot_4", slot)
-	check("ticks: with saving off they go on their own list", mod.tick_list() == "other", mod.tick_list())
-	check("ticks: nothing ticked yet", not FileAccess.file_exists("user://gamesomg_teleport_found.txt"))
+	check("ticks: HOOD says which save slot runs", asked == "slot_4", asked)
+	var mine := "slot_%d" % slot if not slot_mode.is_empty() else "other"
+	check("ticks: %s" % ("this slot's own list" if slot > 0 else "with saving off they go on their own list"), mod.tick_list() == mine, mod.tick_list())
+	check("ticks: a new game, nothing ticked in this list", not FileAccess.get_file_as_string("user://gamesomg_teleport_found.txt").contains(mine + "\t"), "" if slot_mode.is_empty() else "the deleted save in this slot had some")
 	await open_box()
 	var heads: int = mod.headings.size()
 	check("list: nothing typed = every heading, folded", mod.panel.rows.size() == heads and mod.panel.shown.is_empty() and row_text("layer:taxi").ends_with("0 / %d found" % taxi.size()), row_text("layer:taxi"))
@@ -569,7 +821,7 @@ func ticks_make() -> void:
 	await shot("ticks-2-open")
 	await click(mod.panel.row_of(ids[1]), mod.panel.tick_edge(mod.panel.row_of(ids[1])) - 10.0)
 	check("a click on a tick box: the place leaves the list, the box stays open", mod.panel.is_open() and mod.found.has(ids[1]) and mod.panel.row_of(ids[1]) == -1 and row_text("found").ends_with("1"), row_text("layer:taxi"))
-	check("the tick is written down", not mod.panel.status.text.contains("can't be written") and FileAccess.get_file_as_string("user://gamesomg_teleport_found.txt").contains("other\t" + ids[1]), mod.panel.status.text)
+	check("the tick is written down", not mod.panel.status.text.contains("can't be written") and FileAccess.get_file_as_string("user://gamesomg_teleport_found.txt").contains(mine + "\t" + ids[1]), mod.panel.status.text)
 	await shot("ticks-3-ticked")
 	mod.panel._pick(mod.panel.row_of(ids[0]))
 	await tap(KEY_TAB)
@@ -596,6 +848,14 @@ func ticks_check() -> void:
 	await click(mod.panel.row_of("found"), 120.0)
 	check("and in the drawer", mod.panel.row_of(ids[0]) > mod.panel.row_of("found") and mod.panel.row_of(ids[1]) > mod.panel.row_of(ids[0]))
 	await shot("ticks-5-after-restart")
+	if ticks == "again":
+		await click(mod.panel.row_of(ids[0]), mod.panel.tick_edge(mod.panel.row_of(ids[0])) - 10.0)
+		check("a click in the drawer unticks it: back in the list, one left", not mod.found.has(ids[0]) and row_text("found").ends_with("1") and row_text("layer:taxi").contains("1 / "), row_text("layer:taxi"))
+		await click(mod.panel.row_of("layer:taxi"), 120.0)
+		await shot("ticks-6-unticked")
+		await click(mod.panel.row_of(ids[0]), mod.panel.tick_edge(mod.panel.row_of(ids[0])) - 10.0)
+		check("ticked again by mouse: back in the drawer", mod.found.has(ids[0]) and mod.found.ids.size() == 2 and mod.panel.row_of(ids[0]) > mod.panel.row_of("found"))
+		await shot("ticks-7-ticked-again")
 	if ticks == "last":
 		for id in ids:
 			mod.panel.tick(mod.panel.row_of(id))
@@ -639,6 +899,53 @@ func real_key_check() -> void:
 		check("and the real Esc did NOT open the pause menu", pause == null or not bool(pause.is_open))
 		await shot("07-real-esc")
 	DirAccess.remove_absolute(flag)
+	if row != null:
+		await real_mouse_check()
+
+
+## The same list with the REAL mouse: the shell clicks the screen point in want-click.txt. A heading, a tick box, the drawer,
+## the tick box in there, then a place's name.
+func real_mouse_check() -> void:
+	var taxi: Array = mod.places.filter(func(p: Dictionary) -> bool: return p["layer"] == "taxi")
+	var a: Dictionary = taxi[3]
+	await open_box()
+	mod.panel._open = {}
+	mod.panel.refresh()
+	await wait(0.3)
+	check("the real mouse on a heading opens it", await real_click("layer:taxi", 120.0, func() -> bool: return mod.panel.row_of(a["id"]) >= 0))
+	check("the real mouse on a tick box ticks it, the box stays open", await real_click(a["id"], -10.0, func() -> bool: return mod.found.has(a["id"])) and mod.panel.is_open() and mod.panel.row_of(a["id"]) == -1, row_text("layer:taxi"))
+	await shot("08-real-mouse-ticked")
+	check("the real mouse on Found opens the drawer", await real_click("found", 120.0, func() -> bool: return mod.panel.row_of(a["id"]) > mod.panel.row_of("found")))
+	await shot("08-real-mouse-drawer")
+	check("the real mouse on the tick box in there puts it back", await real_click(a["id"], -10.0, func() -> bool: return not mod.found.has(a["id"])) and mod.panel.is_open())
+	check("the real mouse on its name goes there", await real_click(a["id"], 60.0, func() -> bool: return player().global_position.distance_to(a["land"]) < 3.0 and not mod.panel.is_open()), TpLine.format_v(player().global_position))
+	await wait(1.0)
+	await shot("08-real-mouse-there")
+	if mod.panel.is_open():
+		await tap(KEY_ESCAPE)
+
+
+## Ask the shell for one click on a row. x = pixels from the list's left edge; below 0 = that far left of where the row's tick box ends.
+func real_click(key_: String, x: float, done: Callable) -> bool:
+	var l: ItemList = mod.panel.list
+	var i: int = mod.panel.row_of(key_)
+	if i < 0:
+		return false
+	if x < 0.0:
+		x += mod.panel.tick_edge(i)
+	await wait(0.4)
+	await into_view(i)
+	var at := Vector2(x, l.get_item_rect(i).get_center().y - l.get_v_scroll_bar().value)
+	at = l.get_viewport().get_final_transform() * (l.get_global_transform_with_canvas() * at) + Vector2(DisplayServer.window_get_position())
+	var f := FileAccess.open(out.path_join("want-click.txt"), FileAccess.WRITE)
+	f.store_string("%d %d" % [roundi(at.x), roundi(at.y)])
+	f.close()
+	if fake_keys:
+		DirAccess.remove_absolute(out.path_join("want-click.txt"))
+		await click(i, x)
+	var ok := await _until(45.0, done)
+	DirAccess.remove_absolute(out.path_join("want-click.txt"))
+	return ok
 
 
 func _until(limit: float, done: Callable) -> bool:
@@ -880,8 +1187,11 @@ func dump_sockets() -> void:
 
 
 func finish() -> void:
+	if not slot_mode.is_empty() and slot > 0 and player() != null:
+		await leave_slot()
 	note("DONE: %d pass, %d fail" % [passes, fails])
-	mod.clip_set(clip_before)
+	if mod != null:
+		mod.clip_set(clip_before)
 	var f := FileAccess.open(out.path_join("DONE"), FileAccess.WRITE)
 	f.store_line(stamp() + " %d pass, %d fail" % [passes, fails])
 	f.close()

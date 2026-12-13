@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PENDING = ['shop-pawn', 'shop-chop'];
+const PENDING = [];
 const GAME_LOCALES = ['ru', 'es', 'zh_CN', 'zh_TW', 'pt_BR', 'ja', 'ko', 'de', 'fr', 'it', 'tr', 'pl'];   // scripts/core/loc.gd, build 27245245
 const FAR = 25;   // metres, flat, landing to pin: the next farthest the surveys took is the Harbour Yard door, 17 m
 const FAR_OK = { 'heist-industrial_warehouse': 45 };   // its pin is deep in a big warehouse and the landing is the street door, 42 m off

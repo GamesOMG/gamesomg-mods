@@ -357,6 +357,21 @@ func real_list(P) -> void:
 	for word in (mod.panel.line.placeholder_text + " · " + mod.panel.status.text.trim_prefix("Try: ").get_slice(".", 0)).split(" · "):
 		if not word.begins_with("/tp"):
 			check("the real list: the box's own example '%s' finds a place" % word, not P.search(all, word).is_empty())
+	# a shop and the taxi stop in front of it have one name: a search says which is which, in every language
+	for loc in Lang.LOCALES:
+		var rows: Dictionary = P.load_names(names, loc)
+		var heads: Array = P.load_headings(names, rows, all)
+		P.apply_names(all, rows, heads)
+		var seen := {}
+		var same: PackedStringArray = []
+		for p in all:
+			var t: String = P.found_title(p)
+			if seen.has(t) and seen[t] != p["layer"]:
+				same.append(t)
+			seen[t] = p["layer"]
+		var twins: Array = all.filter(func(p): return p["id"] in ["taxi-hardware", "biz-hardware_downtown"]).map(func(p): return P.found_title(p))
+		check("the real list in %s: no two headings have a row that reads the same in a search" % loc, same.is_empty() and twins.size() == 2 and twins[0].ends_with(" · Taxi stops") and twins[1].ends_with(" · Businesses"), "%s %s" % [same, twins])
+	P.apply_names(all, {})
 
 
 # --- the list, the ticks and the Found drawer
@@ -554,6 +569,22 @@ func ticks() -> void:
 	await tap(KEY_ESCAPE)
 	await seconds(3.2)
 	check("what you tick before its first save stays", file_text().contains("slot_3\tt-quay"))
+	# the next one in that slot writes its first save at once, as HOOD did on 2026-12-13
+	var hood_net = get_node(^"/root/Net")
+	save._loaded_from_disk = true
+	hood_net.session_started.emit()
+	check("loading a save: its ticks stay", file_text().contains("slot_3\tt-quay"))
+	save._loaded_from_disk = false
+	hood_net.session_started.emit()
+	var first_save := FileAccess.open(save.slot_path(3), FileAccess.WRITE)
+	first_save.store_string("{}")
+	first_save.close()
+	await seconds(2.2)
+	check("a new game that saves at once starts empty too", not file_text().contains("slot_3") and file_text().contains("slot_2\tt-pizzeria"), file_text())
+	await box("quay")
+	await tap(KEY_TAB)                     # the later starts look for this one
+	await tap(KEY_ESCAPE)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.slot_path(3)))
 	save._loaded_from_disk = true
 	save.slot_index = 2
 

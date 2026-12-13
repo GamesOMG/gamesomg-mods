@@ -61,6 +61,7 @@ func _ready() -> void:
 	t.timeout.connect(_keep_keys_last)
 	t.timeout.connect(_watch_new_game)
 	add_child(t)
+	_hear_sessions.call_deferred()       # HOOD's mod loader starts us before the game's Net is there
 	mover.log_line("%s loaded: %d places · %s teleport · %s back" % [VERSION, places.size(), key_name(key_tp), key_name(key_back)])
 	if other_copy():
 		mover.log_line("the copy beside HOOD.exe is running too: it has the keys, this one stays quiet")
@@ -197,8 +198,7 @@ func _watch_new_game() -> void:
 	var slot := tick_list()
 	if slot == Found.OTHER or other_copy():
 		return
-	var save := get_node(^"/root/SaveGame")
-	if not save.has_method("slot_path") or save.get("_loaded_from_disk") == true or FileAccess.file_exists(String(save.call("slot_path", save.get("slot_index")))):
+	if not _unsaved():
 		_new_slot = ""
 		return
 	if slot != _new_slot:
@@ -208,6 +208,30 @@ func _watch_new_game() -> void:
 	elif not _new_done and Time.get_ticks_msec() - _new_since >= 900:
 		_new_done = true
 		found.forget(slot)
+
+
+# The running slot has no save: nothing was loaded and its file isn't there.
+func _unsaved() -> bool:
+	var save := get_node(^"/root/SaveGame")
+	return save.has_method("slot_path") and save.get("_loaded_from_disk") != true and not FileAccess.file_exists(String(save.call("slot_path", save.get("slot_index"))))
+
+
+func _hear_sessions() -> void:
+	var net := get_node_or_null(^"/root/Net")
+	if net != null and net.has_signal("session_started"):
+		net.connect("session_started", _on_session)
+
+
+# HOOD says this the moment a game starts, right after it read the slot's file. A new game's first save can follow within two
+# seconds (seen 2026-12-13), too soon for the look once a second above.
+func _on_session() -> void:
+	_new_slot = ""
+	var slot := tick_list()
+	if slot == Found.OTHER or other_copy() or not _unsaved():
+		return
+	_new_slot = slot
+	_new_done = true
+	found.forget(slot)
 
 
 func key_name(k: int) -> String:

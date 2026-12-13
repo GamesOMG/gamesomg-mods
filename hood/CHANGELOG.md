@@ -1,6 +1,6 @@
 # Changelog: GamesOMG Teleport for HOOD
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-13)
 
 One number for both versions again: the zip (it was 0.1.0) and the Steam Workshop / mods-folder one (it was 0.1.1) are the same scripts and
 the same places.
@@ -15,6 +15,8 @@ the same places.
   saving off, uses a list of its own. They're in `gamesomg_teleport_found.txt` in HOOD's user folder
   (`%APPDATA%\Godot\app_userdata\HOOD`), not in the mod's folder, so an update doesn't lose them, and neither does going from the
   zip to the Workshop version. Your saves aren't touched.
+- A shop and the taxi stop in front of it can share a name (Square Hardware, Tenements Pizza, Eastside Gas). In a search those rows now say
+  which is which.
 - Come back to the box after a trip and the place you went to is picked, if its heading is open: Tab ticks it.
 - The headings are in English in every language, like the box's other words.
 - **Two shops join the list:** the Pawn Shop (Tower Row) and the Chop shop (Rust Lane). HOOD added both after 0.1.0 was built. There's
@@ -25,8 +27,11 @@ the same places.
 - Every other landing is the same spot as before.
 - The examples in the empty box all find something now ("gang HQ" never did).
 - Updating: the zip goes over the old files, same steps as the first time. Changed `GamesOMG\teleport.cfg`? Change it again, or keep your
-  copy. The Workshop version updates itself and keeps your keys and ticks, but HOOD switches a mod off when its files change: open MODS and turn it
-  on again. In co-op everyone needs the same version.
+  copy. The Workshop version updates itself and keeps your keys and ticks, but HOOD switches a mod off when its files change, and the title screen
+  doesn't say so: F7 just does nothing. Open MODS, click our switch and press ENABLE. It's on at once, no restart. In co-op everyone needs
+  the same version.
+- **Played 2026-12-13 on HOOD 0.14.38 (Steam build 27245245), solo,** this zip and the mods-folder version: everything above in a real save slot,
+  from a real keyboard and mouse, with a restart, an update from 0.1.1 and a new game in between. Not in co-op.
 
 ## 0.1.1 (2026-12-08, Steam Workshop version)
 

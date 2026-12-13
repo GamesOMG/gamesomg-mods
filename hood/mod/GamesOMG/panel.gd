@@ -278,11 +278,13 @@ func _draw() -> void:
 	for r in rows:
 		if r.has("place"):
 			shown.append(r["place"])
-			list.add_item(Places.title(r["place"]) + "   ·   " + Places.away(here, r["place"]["land"]),
+			list.add_item((Places.found_title(r["place"]) if _searching() else Places.title(r["place"])) + "   ·   " + Places.away(here, r["place"]["land"]),
 				_icon("checked" if owner.found.has(r["key"]) else "unchecked", "CheckBox", r["in"]))
 		else:
 			var i := list.add_item(r["label"] + "   ·   " + r["count"], _icon("arrow" if r["open"] else "arrow_collapsed", "Tree", r["in"]))
 			list.set_item_custom_fg_color(i, HEADING)
+	for i in list.item_count:
+		list.set_item_tooltip_enabled(i, false)            # it only repeats the row, on top of the next one
 	list.force_update_list_size()
 
 

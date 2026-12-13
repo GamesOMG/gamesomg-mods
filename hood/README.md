@@ -18,13 +18,18 @@ money and only goes to its stops; its debug menu is locked in the release build)
 **Download:** `HOOD-GamesOMG-Teleport-<version>.zip` from [Releases](https://github.com/GamesOMG/gamesomg-mods/releases)
 (tag `hood-teleport-v<version>`) or [Nexus Mods](https://www.nexusmods.com/Hood/mods/32). Step-by-step install and use guide: [gamesomg.com/hood-teleport-mod/](https://gamesomg.com/hood-teleport-mod/).
 
-Tested in game on HOOD 0.14.38 (Steam build 27245245, 2026-12-10, versions 0.1.0 and 0.1.1), both ways in (the mods folder and
-`override.cfg`): the teleport, the search and Back, F7 and Esc from a real keyboard, and a sample of landings. On 0.14.36 (build 27238748) and on 0.14.17 when it was built, a live
-character stood on the landing of every place in the list.
+Tested in game on HOOD 0.14.38 (Steam build 27245245, 2026-12-13, version 0.2.0), solo, both ways in (the mods folder and
+`override.cfg`), with a real keyboard and mouse: the teleport, the search and Back, the list, the tick boxes and the Found drawer, the ticks
+after a restart and after an update in a real save, Korean and Polish names, and a sample of landings. On 0.14.36 (build 27238748) and on
+0.14.17 when it was built, a live character stood on the landing of every place in the list; on the Pawn Shop's and the Chop shop's, new since
+then, on 0.14.38.
 
 **"Unchecked scripts" on the title screen** (since 0.14.38): the `override.cfg` way gets a card at the bottom left naming
 `GamesOMGTeleport` and saying to delete the file unless you put it there on purpose. It shows once, blocks nothing, and needs
 no click: leave the file. The mods-folder / Workshop version doesn't get it.
+
+**F7 does nothing after a Workshop update?** HOOD switches a mod off when its files change, and the title screen doesn't say so. Open MODS, click
+the switch on GamesOMG Teleport and press ENABLE. It's on at once: you don't need the RESTART button. Your keys and ticks are kept.
 
 **Built for** HOOD Early Access 0.14.17 (Steam build 26998953). **Languages:** the place names come in the game's own words
 for whichever of its languages you play in (German, Spanish, French, Italian, Japanese, Brazilian Portuguese, Russian,

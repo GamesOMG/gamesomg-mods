@@ -1,0 +1,15 @@
+time	id	name	kind	land_x	land_y	land_z	state	why	at_x	at_y	at_z	d_xz	dy	on_floor	interior	pre	post
+14:44:13	shop-chop	Chop shop	pin	155.65	0.10	64.58	stood		155.65	0.05	64.58	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:16	shop-pawn	Pawn Shop	pin	20.00	0.20	172.07	stood		20.00	0.15	172.07	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:20	prop-garage_compact_mini	Lockup Row Lock-up	pin	-58.50	3.10	9.36	stood		-58.50	3.05	9.36	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:23	heist-harbour_yard	Harbour Yard Warehouse	pin	82.93	-3.94	152.21	stood		82.93	-3.99	152.21	0.00	-0.05	true	true	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:26	heist-harbour_yard	Harbour Yard Warehouse	door	71.52	-3.90	163.41	stood		71.52	-3.95	163.41	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:29	taxi-eastside_gas	Eastside Gas	pin	95.50	0.20	179.00	stood		95.50	0.15	179.00	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:33	taxi-carpimp	Car Pimp	pin	103.80	0.20	55.60	stood		103.80	0.15	55.60	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:34	shop-second-gear	Second Gear Motors	pin	149.41	0.00	80.02	refused	No room to stand at /tp 149.4 0.0 80.0 (a wall, a car or a crowd is there). Nothing moved.	nan	nan	nan	-1.00	0.00	false	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:36	shop-second-gear	Second Gear Motors	door	148.69	0.01	80.73	stood		148.69	-0.04	80.73	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:40	biz-hardware_downtown	Square Hardware	pin	10.62	0.25	15.93	stood		10.62	0.14	15.93	0.00	-0.11	true	true	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:42	biz-hardware_downtown	Square Hardware	door	4.88	0.10	13.78	stood		4.88	0.05	13.78	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:46	sewer-casino	Lucky 14	pin	84.91	-3.90	58.91	stood		85.03	-3.92	58.65	0.28	-0.02	true	true	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:46	sewer-casino	Lucky 14	door	85.48	-3.95	58.34	none	no building holds the pin, or it has no street door	nan	nan	nan	-1.00	0.00	false	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
+14:44:48	sewer-casino	Lucky 14	street	90.48	-3.90	58.34	stood		90.48	-3.95	58.34	0.00	-0.05	true	false	hp=100/100 dead=false downed=false ragdoll=false	hp=100/100 dead=false downed=false ragdoll=false
