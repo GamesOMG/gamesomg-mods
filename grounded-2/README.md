@@ -1,13 +1,13 @@
 # GamesOMG Teleport for Grounded 2
 
-**The yard in one list: outposts, labs, MIX.Rs, wonders and bosses. Press F7, click one and you're there**, found or not.
+**The yard in one list: Milk Molars, optical disks, notes, chests, eggs, outposts, labs, wonders and bosses. Press F7, click one
+and you're standing beside it**, found or not.
 
 Use our map too? Copy a spot on the [GamesOMG Grounded 2 map](https://gamesomg.com/grounded-2-map/), press **F7** in game, paste it
-(**Ctrl+V**), press **Enter**. You're standing there. **F8** takes you back. Free, no app running beside the game, no
-account.
+(**Ctrl+V**), press **Enter**. You're standing there. **F8** takes you back.
 
-Or skip the browser: **F7**, start typing a place (*pergola*, *network*, *dozer*) and press **Enter**. The list has the
-outposts, labs, MIX.Rs, wonders and bosses, in the game's own names.
+Or skip the browser: **F7**, start typing (*pergola*, *mega*, *molar fire pit*, *dozer*) and press **Enter**. Everything is under the
+game's own names, in groups that fold. Tick one off and it moves to the Found drawer, kept per world.
 
 > Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
 > the angry comment. Not for you? The back button still works.
@@ -49,7 +49,9 @@ Keys live in `ue4ss\Mods\GamesOMGTeleport\settings.txt`. Change one if another m
 ## Read this before you complain
 
 - **It lands you beside the place, not on it.** Every place in the list and every map pin with a Copy Teleport button
-  lands where we stood next to it in the game, underground outposts at their own floor, not on the lawn above them.
+  lands where we stood next to it in the game, underground ones at their own floor, not on the lawn above them.
+- **Some are sealed in.** A few molars sit behind cracked rock or Dead Roots, and one has no way out on foot. F8 always takes
+  you back.
 - **It watches the landing.** If you keep falling, or the area never finishes loading, it puts you back where you were.
 - **The Abyss is under water.** Bring your diving gear, or the trip back is short.
 - **On foot only.** Get off your mount or out of the buggy first.

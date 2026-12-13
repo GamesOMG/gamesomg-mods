@@ -7,7 +7,7 @@
 #                                                     already run UE4SS 4. Unzip into the Grounded 2 folder. The game's own
 #                                                     layout from its root, because Vortex's Grounded 2 installer cancels a zip
 #                                                     whose root is ue4ss\Mods (night runner's Vortex test, 11-24). Written
-#                                                     with / in its entry names (.NET ZipFile), not Compress-Archive's \.
+#                                                     with / in its entry names, not \.
 #   SHA256SUMS.txt
 # Refuses: a UE4SS zip that isn't the v4.0.0 release (hash), a version mismatch, a provisional places.lua, any file not on
 # the exact lists below (dev harness, survey files, logs, recent places never ship).
@@ -80,8 +80,12 @@ foreach ($f in $easyGot) { if ($f -match 'dev\.lua|survey|verify_targets|gomg_|\
 $easy = Join-Path $out "Grounded2-GamesOMG-Teleport-$v-Easy-Install.zip"
 $only = Join-Path $out "Grounded2-GamesOMG-Teleport-$v-Mod-Only.zip"
 Compress-Archive -Path (Join-Path $ue "*") -DestinationPath $easy
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $stage "modonly"), $only, [IO.Compression.CompressionLevel]::Optimal, $false)
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+# entry by entry, so the names really have / in them: ZipFile's own CreateFromDirectory writes \ under Windows PowerShell 5.1
+$moRoot = Join-Path $stage "modonly"
+$za = [IO.Compression.ZipFile]::Open($only, [IO.Compression.ZipArchiveMode]::Create)
+foreach ($f in $moGot) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, (Join-Path $moRoot $f), $f, [IO.Compression.CompressionLevel]::Optimal) }
+$za.Dispose()
 Remove-Item $stage, $tmp -Recurse -Force
 $sums = foreach ($z in $easy, $only) { "{0}  {1}" -f (Get-FileHash $z -Algorithm SHA256).Hash.ToLower(), (Split-Path $z -Leaf) }
 [IO.File]::WriteAllText((Join-Path $out "SHA256SUMS.txt"), ($sums -join "`n") + "`n", (New-Object Text.ASCIIEncoding))

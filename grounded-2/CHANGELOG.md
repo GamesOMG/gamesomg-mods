@@ -1,5 +1,19 @@
 # Changelog: GamesOMG Teleport for Grounded 2
 
+## 0.3.0
+- **The list has the things you go looking for now**, each under the game's own name: Milk Molars, Mega Milk Molars, Moldy
+  Milk Molars, Optical Disks, SCA.B 2K Flavor Schemes, Critter Capz, Eggs, O.R.C. Receivers, Notes & schematics, Audio Logs,
+  Recipes, Quest items, Unique weapons & trinkets, Ominent Chests, Ominent remains, Keys, Chewed Gum, Upgrade shards,
+  Toenails, O.R.C. Transmitters, Ranger Stations, Resource Analyzers, Workbenches, PTS tubes, Cracked Rocks, Gunked-Up Doors
+  and Weak Spots. 0.2.1 had outposts, labs, MIX.Rs, wonders and bosses only.
+- A molar's row is its area with its N / E, and says when it's underground, so two in one area can be told apart.
+- **Typing takes more than one word:** *molar fire pit* lists the molars at the Fire Pit, *chest pine hill* the chests there. An
+  outpost or a wonder still comes before a disk or a note with the same name.
+- Each one lands where we stood beside it in the game, facing it. A thing we couldn't find a safe spot beside has no row.
+- The list stays quick with everything in it: a row is made when you open its group, and ticking a place off no longer
+  rebuilds the panel or jumps it back to the top.
+- Your found ticks, My places and key settings carry over. Nothing to redo.
+
 ## 0.2.1
 - **Found ticks really are per world now.** 0.2.0 looked for the world's id in the wrong place, found nothing on game
   0.6.0.5, and kept one list for every world. 0.2.1 reads the id the game gives the loaded world (the same one its save

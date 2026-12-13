@@ -6,7 +6,7 @@
 -- engine's K2_TeleportTo as a fallback. Watches the landing: a spot that doesn't hold (you keep falling, or the area never
 -- loads) puts you back where you were. Keys live in settings.txt next to this mod's folder name.
 
-local VERSION = "0.2.1"
+local VERSION = "0.3.0"
 local TAG = "[GamesOMG Teleport] "
 local UEHelpers = require("UEHelpers")
 
@@ -53,7 +53,7 @@ local COL = {
 -- ── state ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 local S = {
     ui = nil, toast = nil, open = false, back = nil, pending = nil,
-    rows = {}, heads = {}, vis = {}, sel = 0, lastText = nil, hovered = nil,
+    vis = {}, sel = 0, lastText = nil, hovered = nil, queue = {}, cut = 0,
     toastLeft = 0, prevCursor = false, tick = 0, uiFailed = false,
 }
 
@@ -224,7 +224,7 @@ end
 
 -- ── my places + ticks: plain text files next to the mod (My places hold across your worlds: one map; ticks don't) ─────
 local MINE_FILE, TICK_FILE = MODDIR .. "my-places.txt", MODDIR .. "ticks.txt"
-S.saved, S.ticks, S.sections, S.items = {}, {}, nil, {}
+S.saved, S.ticks, S.sections = {}, {}, nil
 do
     local f = io.open(MINE_FILE, "r")
     if f then
@@ -318,7 +318,6 @@ local function useWorld()
     end
     log("world " .. key .. ((wname and wname ~= "") and (" \"" .. wname .. "\"") or "")
         .. (via and (" (read via " .. via .. ")") or " (the game didn't say which world: one list for all)") .. ": " .. countTicks() .. " found")
-    if S.sections then S.sections = nil end
     return true
 end
 
@@ -335,6 +334,25 @@ local function whereText(p)
 end
 
 local function placeKey(p) return p.id or (p.n .. "@" .. math.floor(p.x) .. "," .. math.floor(p.y)) end
+
+-- what each row says and what typing finds, worked out once. In a group where every place has the same name ("Milk Molar")
+-- the row is its area: the heading already says what it is, and N / E tell two in one area apart
+local function pad(s) return (s:lower():gsub("%d+", function(d) return string.format("%05d", tonumber(d)) end)) end
+do
+    local byG = {}
+    for _, g in ipairs(PLACES.groups or {}) do byG[g.id] = g end
+    for _, p in ipairs(PLACES.places or {}) do
+        local g = byG[p.g] or {}
+        p.title = (g.area and p.a) or p.n
+        p.sub = g.sub and p.a or nil
+        p.full = (g.area and p.a) and (p.n .. ", " .. p.a) or p.n
+        p.sort = pad(p.title) .. (p.ne and string.format("|%04d", 500 - p.ne[1]) or "|") .. (p.id or "")
+        p.key = (p.n .. " " .. (p.s or "") .. " " .. (p.a or "") .. " " .. (p.r or "") .. " " .. (g.label or "") .. (p.u and " underground" or "")):lower()
+    end
+end
+local function nameOf(p) return p.full or p.n end
+-- places with a name of their own (the rest are things lying about in them)
+local OWN = { outposts = true, labs = true, mixr = true, wonders = true, bosses = true }
 
 -- sections: My places first (open), then the map's groups, closed until you open one or type
 local function sections()
@@ -356,7 +374,7 @@ local function sections()
         table.insert(s.items, p)
     end
     for i, s in ipairs(secs) do
-        if i > 1 then table.sort(s.items, function(a, b) return a.n:lower() < b.n:lower() end) end
+        if i > 1 then table.sort(s.items, function(a, b) return a.sort < b.sort end) end
     end
     -- Found: a ticked place leaves its group and sits in a closed drawer at the bottom, under the same
     -- heading, in the same order; unticked, it goes back
@@ -376,19 +394,9 @@ local function sized(tree, w, width, height)
     return sb
 end
 
--- (unused since the panel standard: found places move, never struck) kept for a future "done" style
-local function strike(tb, on)
-    pcall(function()
-        local b = tb.StrikeBrush
-        b.DrawAs = 3
-        b.ImageSize = { X = 1.0, Y = 2.0 }
-        b.TintColor = { SpecifiedColor = on and COL.muted or COL.clear, ColorUseRule = 0 }
-        tb:SetStrikeBrush(b)
-    end)
-end
-
-local function headRow(tree, list, s)
-    local row = box(tree, COL.clear, M(8, 9, 10, 6), 6)
+-- one heading, made once per group
+local function headRow(tree, s)
+    local row = box(tree, COL.clear, M(8, 7, 10, 5), 6)
     pcall(function() row:SetVisibility(0) end)
     local hb = new("/Script/UMG.HorizontalBox", tree)
     row:SetContent(hb)
@@ -397,23 +405,22 @@ local function headRow(tree, list, s)
     hadd(hb, text(tree, string.upper(s.label), 13, COL.accent, true), M(4, 0, 0, 0), true)
     local count = text(tree, "", 12, COL.muted)
     hadd(hb, count, M(8, 0, 0, 0))
-    list:AddChild(row)
-    return { w = row, head = true, sec = s, arrow = arrow, count = count }
+    return { w = row, arrow = arrow, count = count }
 end
 
-local function hintRow(tree, list, s, msg)
+local function hintRow(tree, msg)
     local row = box(tree, COL.clear, M(14, 2, 10, 8), 6)
     row:SetContent(wrapped(text(tree, msg, 13, COL.dim)))
-    list:AddChild(row)
-    return { w = row, hint = true, sec = s }
+    return { w = row }
 end
 
-local function placeRow(tree, list, s, p)
+-- an empty row of a group: bind() gives it a place to show, and another one when the list changes. Rows are made once and
+-- reused, so ticking a place or typing never rebuilds the list (up to 0.2.1 every tick rebuilt every row)
+local function emptyRow(tree, s)
     local row = box(tree, COL.clear, M(10, 6, 10, 6), 6)
-    pcall(function() row:SetVisibility(0) end)
     local hb = new("/Script/UMG.HorizontalBox", tree)
     row:SetContent(hb)
-    local r = { w = row, p = p, sec = s, key = (p.n .. " " .. (p.s or "") .. " " .. (p.a or "")):lower() }
+    local r = { w = row }
     if s.mine then
         hadd(hb, sized(tree, text(tree, "●", 12, COL.orange), 22), M(0, 0, 8, 0))
     else
@@ -425,10 +432,16 @@ local function placeRow(tree, list, s, p)
         hadd(hb, sized(tree, tb, 22, 22), M(0, 0, 8, 0))
         r.tick, r.mark = tb, mark
     end
-    r.name = wrapped(text(tree, p.n, 16, COL.text))
-    hadd(hb, r.name, nil, true)                    -- the name takes what the labels leave, and wraps in it
-    if p.water then hadd(hb, text(tree, "UNDER WATER", 11, COL.bad, true), M(10, 0, 0, 0)) end   -- suit up
-    hadd(hb, text(tree, (p.s and (p.s .. "   ") or "") .. whereText(p), 12, COL.muted), M(10, 0, 0, 0))
+    local col = new("/Script/UMG.VerticalBox", tree)
+    r.name = wrapped(text(tree, "", 16, COL.text))
+    vadd(col, r.name)
+    r.sub = wrapped(text(tree, "", 12, COL.muted))
+    vadd(col, r.sub)
+    hadd(hb, col, nil, true)                       -- the name takes what the labels leave, and wraps in it
+    r.water = text(tree, "UNDER WATER", 11, COL.bad, true)      -- suit up
+    hadd(hb, r.water, M(10, 0, 0, 0))
+    r.right = text(tree, "", 12, COL.muted)
+    hadd(hb, r.right, M(10, 0, 0, 0))
     if s.mine then
         local del = box(tree, COL.clear, M(7, 0), 4)
         del:SetContent(text(tree, "×", 17, COL.dim, true))
@@ -436,15 +449,29 @@ local function placeRow(tree, list, s, p)
         hadd(hb, del, M(6, 0, 0, 0))
         r.del = del
     end
-    list:AddChild(row)
     return r
 end
 
-local function paintTick(r)
-    if not r.tick then return end
-    local on = S.ticks[placeKey(r.p)] == true
-    -- found places MOVE to the Found drawer; never dimmed or struck through (the GamesOMG panel standard)
-    setText(r.mark, on and "✓" or "", COL.accent)
+local function show(w, on, as) pcall(function() w:SetVisibility(on and (as or 0) or 1) end) end
+
+local function bind(r, p)
+    if r.p ~= p then
+        r.p = p
+        setText(r.name, p.title or p.n)
+        if r.subOn ~= (p.sub or false) then
+            if p.sub then setText(r.sub, p.sub) end
+            show(r.sub, p.sub, 3)
+            r.subOn = p.sub or false
+        end
+        if r.waterOn ~= (p.water or false) then show(r.water, p.water, 3); r.waterOn = p.water or false end
+        setText(r.right, (p.s and (p.s .. "   ") or "") .. (p.u and "underground   " or "") .. whereText(p))
+    end
+    if r.tick then
+        local on = S.ticks[placeKey(p)] == true
+        -- found places MOVE to the Found drawer; never dimmed or struck through (the GamesOMG panel standard)
+        if r.on ~= on then setText(r.mark, on and "✓" or "", COL.accent); r.on = on end
+    end
+    if not r.shown then show(r.w, true); r.shown = true end
 end
 
 local PANEL_W, SHUT = 460, 520          -- width; the slot's x when slid out of sight (alignment = its right edge)
@@ -509,38 +536,57 @@ local function buildPanel(pc)
     return { w = w, tree = tree, slot = slot, edit = edit, status = status, list = list, saveBtn = saveBtn, backBtn = backBtn, btnC = {} }
 end
 
--- every row, rebuilt when My places changes (a hundred-odd widgets: milliseconds)
-local function buildList()
+-- the list: one heading and one empty body per group; rows come when a group is shown
+local HINT_MINE = "Type a name above and press Save here (or just press it)."
+local function addSection(s)
     local ui = S.ui
-    ui.list:ClearChildren()
-    S.items, S.vis, S.sel, S.hovered = {}, {}, 0, nil
+    s.hw = headRow(ui.tree, s)
+    s.body = new("/Script/UMG.VerticalBox", ui.tree)
+    s.pool, s.want = {}, 0
+    s.show = s.show or {}          -- refresh() may have worked it out just before making the drawer's headings
+    ui.list:AddChild(s.hw.w)
+    if s.mine then S.hintW = hintRow(ui.tree, HINT_MINE); ui.list:AddChild(S.hintW.w) end
+    ui.list:AddChild(s.body)
+end
+
+local function buildList()
+    S.ui.list:ClearChildren()
+    S.vis, S.sel, S.hovered, S.queue = {}, 0, nil, {}
     local secs = sections()
-    for _, s in ipairs(secs) do
-        if s.mine then s.items = S.saved end
-        S.items[#S.items + 1] = headRow(ui.tree, ui.list, s)
-        if s.mine and #s.items == 0 then
-            S.items[#S.items + 1] = hintRow(ui.tree, ui.list, s, "Type a name above and press Save here (or just press it).")
-        end
-        for _, p in ipairs(s.items) do
-            if s.mine or not S.ticks[placeKey(p)] then
-                local r = placeRow(ui.tree, ui.list, s, p)
-                paintTick(r)
-                S.items[#S.items + 1] = r
-            end
-        end
+    for _, s in ipairs(secs) do addSection(s); if s.found then s.found.hw = nil end end
+    addSection(S.drawer)
+end
+
+-- the drawer's own headings are made the first time it has to show them
+local function buildDrawer()
+    for _, s in ipairs(sections()) do
+        if s.found and not s.found.hw then addSection(s.found) end
     end
-    S.items[#S.items + 1] = headRow(ui.tree, ui.list, S.drawer)
-    for _, s in ipairs(secs) do
-        if s.found then
-            local any = false
-            for _, p in ipairs(s.items) do
-                if S.ticks[placeKey(p)] then
-                    if not any then S.items[#S.items + 1] = headRow(ui.tree, ui.list, s.found); any = true end
-                    local r = placeRow(ui.tree, ui.list, s.found, p)
-                    paintTick(r)
-                    S.items[#S.items + 1] = r
-                end
-            end
+end
+
+-- the widget of a line of the list: a heading's, the hint's, or the row its group has made for it (nil: not made yet)
+local function rowOf(it)
+    if it.head then return it.sec.hw end
+    if it.hint then return S.hintW end
+    return it.sec.pool[it.i]
+end
+
+local function makeRow(s)
+    local r = emptyRow(S.ui.tree, s)
+    s.pool[#s.pool + 1] = r
+    s.body:AddChildToVerticalBox(r.w)
+    bind(r, s.show[#s.pool])
+end
+
+-- rows a group still has to make, a few per frame, so opening a long one never holds the game up
+local function makeSome()
+    local t = os.clock()
+    while S.queue[1] do
+        local s = S.queue[1]
+        if #s.pool >= s.want then table.remove(S.queue, 1)
+        else
+            makeRow(s)
+            if os.clock() - t > 0.004 then return end
         end
     end
 end
@@ -582,83 +628,120 @@ end
 
 -- ── the list: what shows, selection, hover ──────────────────────────────────────────────────────────────────────────
 local function paint()
-    for i, r in ipairs(S.vis) do
-        local c = (i == S.sel) and COL.sel or (r == S.hovered and COL.hover or COL.clear)
-        if r.painted ~= c then r.w:SetBrushColor(c); r.painted = c end
+    for i, it in ipairs(S.vis) do
+        local r = rowOf(it)
+        if r then
+            local c = (i == S.sel) and COL.sel or (it == S.hovered and COL.hover or COL.clear)
+            if (r.painted or COL.clear) ~= c then r.w:SetBrushColor(c); r.painted = c end
+        end
     end
 end
 
+-- a line of the list into view; its row is made now if it is still waiting
+local function reveal(it)
+    if not it then return end
+    if it.i then while #it.sec.pool < it.i do makeRow(it.sec) end end
+    local r = rowOf(it)
+    if r then pcall(function() S.ui.list:ScrollWidgetIntoView(r.w, false, 0, 24.0) end) end
+end
+
+local MOST = 200        -- rows shown while you type; more than that and one more letter is quicker than scrolling
+local FIRST = 24        -- rows made at once (a screenful); the rest follow a few per frame
+
 local function refresh(q)
     q = (q or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    local isTp = q:match("^/?tp%s") ~= nil
-    local filt = q ~= "" and not isTp
+    local filt = q ~= "" and not q:match("^/?tp%s")
+    local words = {}
+    if filt then for w in q:gmatch("%S+") do words[#words + 1] = w end end
+    local function hit(p)
+        if not filt then return true end
+        local k = p.key or p.n:lower()
+        for _, w in ipairs(words) do if not k:find(w, 1, true) then return false end end
+        return true
+    end
     local secs = sections()
-    local all = { S.drawer }
-    for _, s in ipairs(secs) do all[#all + 1] = s; if s.found then all[#all + 1] = s.found end end
-    for _, s in ipairs(all) do s.match, s.total = 0, 0 end
-    for _, it in ipairs(S.items) do
-        if not it.head and not it.hint then
-            local s = it.sec
-            it.hit = (not filt) or it.key:find(q, 1, true) ~= nil
-            s.total = s.total + 1
-            if it.hit then s.match = s.match + 1 end
-            if s.parent then
-                s.parent.total = s.parent.total + 1
-                if it.hit then s.parent.match = s.parent.match + 1 end
-            end
+    local d = S.drawer
+    d.total, d.match = 0, 0
+    for _, s in ipairs(secs) do
+        local f = s.found
+        s.total, s.match, s.show = 0, 0, {}
+        if f then f.total, f.match, f.show = 0, 0, {} end
+        for _, p in ipairs(s.items) do
+            local t = (f and S.ticks[placeKey(p)]) and f or s
+            t.total = t.total + 1
+            if hit(p) then t.match = t.match + 1; t.show[t.match] = p end
         end
+        if f then d.total, d.match = d.total + f.total, d.match + f.match end
     end
     local function isOpen(s) return (filt and s.match > 0) or ((not filt) and s.open) end
-    local function parentOpen(s) return s.parent == nil or isOpen(s.parent) end
-    S.vis = {}
-    for _, it in ipairs(S.items) do
-        local s, show = it.sec, false
-        if it.head then
-            if s.drawer then
-                show = s.total > 0 and ((not filt) or s.match > 0)
-                setText(it.count, filt and (s.match .. " matching") or tostring(s.total))
-            else
-                show = parentOpen(s) and ((filt and s.match > 0) or ((not filt) and (s.mine or s.total > 0)))
-                if s.mine or s.parent then
-                    setText(it.count, filt and (s.match .. " matching") or tostring(s.total))
-                else
-                    local f = s.found and s.found.total or 0
-                    setText(it.count, filt and (s.match .. " matching") or (f .. " / " .. (s.total + f) .. " found"))
-                end
-            end
-            setText(it.arrow, isOpen(s) and "–" or "+")
-        elseif it.hint then
-            show = (not filt) and s.open
-        else
-            show = parentOpen(s) and it.hit and (filt or s.open)
+    if isOpen(d) and d.total > 0 then buildDrawer() end
+
+    S.vis, S.queue, S.cut = {}, {}, 0
+    S.hovered = nil
+    local left, now = filt and MOST or math.huge, FIRST
+    local function lay(s, headOn, count, open)
+        if not s.hw then return end                       -- a drawer heading that was never needed
+        show(s.hw.w, headOn)
+        if headOn then
+            setText(s.hw.count, count)
+            setText(s.hw.arrow, open and "–" or "+")
+            S.vis[#S.vis + 1] = { head = true, sec = s }
         end
-        it.w:SetVisibility(show and (it.hint and 3 or 0) or 1)
-        it.painted = nil
-        if show then S.vis[#S.vis + 1] = it end
+        if s.mine then
+            local hint = headOn and open and (not filt) and #s.items == 0
+            show(S.hintW.w, hint, 3)
+            if hint then S.vis[#S.vis + 1] = { hint = true, sec = s } end
+        end
+        if s.drawer then return end
+        local n = (headOn and open) and math.min(#s.show, left) or 0
+        if headOn and open then S.cut = S.cut + #s.show - n end
+        left = left - n
+        s.want = n
+        show(s.body, n > 0, 4)
+        for i = 1, n do
+            if not s.pool[i] and now > 0 then now = now - 1; makeRow(s)
+            elseif s.pool[i] then bind(s.pool[i], s.show[i]) end
+            S.vis[#S.vis + 1] = { p = s.show[i], sec = s, i = i }
+        end
+        if n > 0 then
+            for i = n + 1, #s.pool do local r = s.pool[i]; if r.shown then show(r.w, false); r.shown = false end end
+            if #s.pool < n then S.queue[#S.queue + 1] = s end
+        end
+    end
+    for _, s in ipairs(secs) do
+        local f = s.found and s.found.total or 0
+        lay(s, (filt and s.match > 0) or ((not filt) and (s.mine or s.total > 0)),
+            filt and (s.match .. " matching") or (s.mine and tostring(s.total) or (f .. " / " .. (s.total + f) .. " found")), isOpen(s))
+    end
+    lay(d, d.total > 0 and ((not filt) or d.match > 0), filt and (d.match .. " matching") or tostring(d.total), isOpen(d))
+    for _, s in ipairs(secs) do
+        local f = s.found
+        if f then lay(f, isOpen(d) and ((filt and f.match > 0) or ((not filt) and f.total > 0)), filt and (f.match .. " matching") or tostring(f.total), isOpen(f)) end
     end
     if filt then
         -- Enter goes to the place whose NAME you typed, even from the Found drawer, before a place that only shares its
-        -- area ("pergola" with Pergola found picked Crow's Nest, in Pergola Area, in 0.2.0)
-        S.sel = 0
-        local first = 0
+        -- area ("pergola" with Pergola found picked Crow's Nest, in Pergola Area, in 0.2.0). An outpost or a wonder goes
+        -- before a disk or a note of the same name
+        local best, rank = 0, 0
         for i, it in ipairs(S.vis) do
-            if not it.head and not it.hint then
-                if first == 0 then first = i end
-                if it.p.n:lower():find(q, 1, true) then S.sel = i; break end
+            if it.p then
+                local n = it.p.n:lower()
+                local k = n:find(q, 1, true) and ((it.sec.mine or OWN[it.p.g]) and 4 or 3) or ((it.p.title or ""):lower():find(q, 1, true) and 2 or 1)
+                if k > rank then best, rank = i, k end
             end
         end
-        if S.sel == 0 then S.sel = first end
-    elseif S.sel > #S.vis then
-        S.sel = #S.vis
+        S.sel = best
+    elseif S.wasFilt or S.sel > #S.vis then
+        S.sel = S.wasFilt and 0 or #S.vis           -- the box is empty again: nothing is picked
     end
+    S.wasFilt = filt
     paint()
-    if filt and S.sel > 0 and S.ui then
-        pcall(function() S.ui.list:ScrollWidgetIntoView(S.vis[S.sel].w, false, 0, 24.0) end)
-    end
+    if filt and S.sel > 0 and S.ui then reveal(S.vis[S.sel]) end
 end
 
 local function status(msg, colour)
     if not S.ui then return end
+    if not msg and S.cut > 0 then msg = "Showing the first " .. MOST .. ". Type more to narrow it down." end
     setText(S.ui.status, msg or UI_HINT, colour or COL.dim)
 end
 
@@ -680,14 +763,18 @@ local function parseTp(s)
     return { x = n[1], y = n[2], z = n[3], yaw = n[4] }
 end
 
-local function nearestName(x, y, z, radius)
-    local best, d2 = nil, (radius or 1500) ^ 2
+-- what stands at a spot: the place whose landing it is, else the nearest within reach. own = true (naming a saved spot)
+-- prefers a place with a name of its own over the molar or the chest beside it
+local function nearestName(x, y, z, radius, own)
+    local best, d2, named, n2 = nil, (radius or 1500) ^ 2, nil, (radius or 1500) ^ 2
     for _, p in ipairs(PLACES.places or {}) do
         local dx, dy, dz = p.x - x, p.y - y, (p.z - z) * 2
         local d = dx * dx + dy * dy + dz * dz
         if d < d2 then best, d2 = p, d end
+        if own and OWN[p.g] and d < n2 then named, n2 = p, d end
     end
-    return best and best.n or nil
+    best = named or best
+    return best and nameOf(best) or nil
 end
 
 -- ── open / close: slides in from the right; hidden, never removed (off screen the engine frees it: 11-20) ───────────
@@ -715,12 +802,8 @@ local function openPanel()
     local cursorOn = false
     pcall(function() cursorOn = pc.bShowMouseCursor end)
     if cursorOn and not S.anim then toast("Close the game's menu first, then press " .. SET.PanelKey .. ".", COL.muted); return end
-    local changed = useWorld()
+    useWorld()
     if S.ui and not (alive(S.ui.w) and alive(S.ui.edit) and alive(S.ui.list) and alive(S.ui.slot)) then S.ui = nil end
-    if S.ui and changed then
-        local okb, errb = pcall(buildList)
-        if not okb then log("list rebuild failed: " .. tostring(errb)) end
-    end
     if not S.ui then
         local ok, ui = pcall(buildPanel, pc)
         if ok then
@@ -879,7 +962,7 @@ local function saveHere()
         elseif n <= 48 then name = s
         else name = s:sub(1, utf8.offset(s, 49) - 1) end
     else
-        local near = nearestName(here.x, here.y, here.z, 3000)
+        local near = nearestName(here.x, here.y, here.z, 3000, true)
         name = near and ("Near " .. near) or ("Spot at " .. neOf(here.x, here.y))
     end
     table.insert(S.saved, 1, { n = name, x = here.x, y = here.y, z = here.z + 5, yaw = here.yaw })
@@ -887,7 +970,6 @@ local function saveHere()
     sections()[1].open = true
     S.ui.edit:SetText(FText(""))
     S.lastText = ""
-    buildList()
     refresh("")
     status(ok and ("Saved: " .. name) or "Saved for this session; the file couldn't be written (see the log).", ok and COL.good or COL.bad)
     pcall(function() S.ui.edit:SetKeyboardFocus() end)
@@ -898,9 +980,7 @@ local function deleteSaved(p)
         if q == p then table.remove(S.saved, i); break end
     end
     saveMine()
-    local s = boxText()
-    buildList()
-    refresh(s)
+    refresh(boxText())
     status("Removed: " .. p.n, COL.muted)
 end
 
@@ -910,11 +990,10 @@ local function toggleTick(r)
     saveTicks()
     -- it moves: into Found under its heading, or back up to its group
     local keep = S.sel
-    buildList()
     refresh(S.lastText)
     S.sel = math.min(keep, #S.vis)
     paint()
-    status((S.ticks[k] and "Found: " or "Back in the list: ") .. r.p.n, COL.muted)
+    status((S.ticks[k] and "Found: " or "Back in the list: ") .. nameOf(r.p), COL.muted)
 end
 
 local function fold(open)
@@ -952,7 +1031,7 @@ local function go()
         return
     end
     closePanel()
-    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = it.p.n, water = it.p.water })
+    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = nameOf(it.p), water = it.p.water })
 end
 
 local function step(d)
@@ -961,8 +1040,8 @@ local function step(d)
     repeat i = i + d until i < 1 or i > #S.vis or not S.vis[i].hint
     if i < 1 or i > #S.vis then return end
     S.sel = i
+    reveal(S.vis[i])
     paint()
-    pcall(function() S.ui.list:ScrollWidgetIntoView(S.vis[S.sel].w, false, 0, 24.0) end)
 end
 
 local function hov(w)
@@ -975,14 +1054,15 @@ local function click()
     if hov(S.ui.saveBtn) then saveHere(); return end
     if hov(S.ui.backBtn) then goBack(); return end
     for i, it in ipairs(S.vis) do
-        if not it.hint and hov(it.w) then
+        local r = rowOf(it)
+        if r and not it.hint and hov(r.w) then
             S.sel = i
             if it.head then
                 it.sec.open = not it.sec.open
                 refresh(S.lastText)
-            elseif it.tick and hov(it.tick) then
+            elseif r.tick and hov(r.tick) then
                 toggleTick(it)
-            elseif it.del and hov(it.del) then
+            elseif r.del and hov(r.del) then
                 deleteSaved(it.p)
             else
                 paint()
@@ -1017,9 +1097,14 @@ local function tick()
                 status()
             end
         end
-        local h = nil
-        for _, it in ipairs(S.vis) do
-            if not it.hint and hov(it.w) then h = it; break end
+        -- the row lit last is asked first. (The list box itself never says it is hovered: asking it lost the mouse, 12-13)
+        local h, was = nil, S.hovered and rowOf(S.hovered)
+        if was and hov(was.w) then h = S.hovered
+        else
+            for _, it in ipairs(S.vis) do
+                local r = rowOf(it)
+                if r and not it.hint and hov(r.w) then h = it; break end
+            end
         end
         if h ~= S.hovered then S.hovered = h; paint() end
         for _, b in ipairs({ S.ui.saveBtn, S.ui.backBtn }) do
@@ -1030,6 +1115,9 @@ local function tick()
 end
 
 local function slideTick()
+    if S.queue[1] then
+        if S.open and S.ui and alive(S.ui.list) then makeSome(); paint() else S.queue = {} end
+    end
     local A = S.anim
     if not A then return end
     if not (S.ui and alive(S.ui.slot)) then S.anim = nil; return end
@@ -1083,7 +1171,7 @@ local function uiTest()
     if not ok then return end
     S.ui = ui
     local okl, err = pcall(buildList)
-    log("uitest: list " .. tostring(okl) .. " " .. tostring(err) .. ", items " .. #S.items)
+    log("uitest: list " .. tostring(okl) .. " " .. tostring(err) .. ", sections " .. #sections())
     ui.w:AddToViewport(900)
     refresh("")
     log("uitest: closed view " .. #S.vis .. " rows (heads only + My places)")
@@ -1097,7 +1185,7 @@ end
 -- the test harness, only in a test install (never in the release zip)
 GOMG_TP = { uiTest = uiTest, S = S, teleport = teleport, back = goBack, open = openPanel, close = closePanel, go = go, step = step,
             toast = toast, parseTp = parseTp, pawnOf = pawnOf, move = move, movementMode = movementMode, saveHere = saveHere,
-            buildList = buildList, toggleTick = toggleTick,
+            buildList = buildList, toggleTick = toggleTick, sections = sections, makeSome = makeSome, placeKey = placeKey,
             filter = refresh, log = log, version = VERSION, places = PLACES, findFont = findFont }
 pcall(require, "dev")
 
