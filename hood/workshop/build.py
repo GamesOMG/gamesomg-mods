@@ -7,7 +7,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 src = here.parent / "mod" / "GamesOMG"
-files = ["teleport.gd", "keys.gd", "mover.gd", "panel.gd", "places.gd", "tp_line.gd", "teleport.cfg", "places.tsv", "names.tsv"]
+files = ["teleport.gd", "keys.gd", "mover.gd", "panel.gd", "found.gd", "places.gd", "tp_line.gd", "teleport.cfg", "places.tsv", "names.tsv"]
 extra = {p.name for p in src.iterdir()} - set(files)
 assert not extra, f"mod/GamesOMG holds files that aren't on the list: {extra}"
 man = json.loads((here / "mod.json").read_text(encoding="utf-8"))

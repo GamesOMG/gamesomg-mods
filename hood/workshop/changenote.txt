@@ -1,2 +1,3 @@
-0.2.0: the Pawn Shop and the Chop shop are in the list. Places show in Korean and Polish when your game is set to them. The Kastel crew outside Kastel HQ is gone from the game, so it's gone from the list too.
+0.2.0: the box now shows the whole list before you type, under the map's headings. Every place has a tick box: tick it (click, or Tab) and it moves to the Found drawer at the bottom. Each save slot keeps its own ticks.
+The Pawn Shop and the Chop shop are in the list. Places show in Korean and Polish when your game is set to them. The Kastel crew outside Kastel HQ is gone from the game, so it's gone from the list too.
 HOOD turns a mod off when its files change, so open MODS and turn it on again. In co-op, everyone needs the same version.

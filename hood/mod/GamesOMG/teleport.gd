@@ -8,7 +8,8 @@
 # (workshop/mod.json), from res://mods/gamesomg_teleport/. Only there does the game call _mod_settings (the SETTINGS card).
 #
 # F7: a /tp line on the clipboard (the map's Copy Teleport Command) = straight there. None, or you're already standing
-# there = the box: paste a line or type a place, Enter goes. F10: back to where you stood before; again swaps back.
+# there = the box: paste a line, type a place or open a heading, Enter goes. F10: back to where you stood before; again
+# swaps back. A place you tick in the box moves to its Found drawer (found.gd keeps the ticks, per save slot).
 extends Node
 
 const VERSION := "0.2.0"
@@ -16,6 +17,7 @@ const Places = preload("places.gd")
 const TpLine = preload("tp_line.gd")
 const Mover = preload("mover.gd")
 const BoxPanel = preload("panel.gd")
+const Found = preload("found.gd")
 const Keys = preload("keys.gd")
 const USER_KEYS := "user://gamesomg_teleport.cfg"      # keys picked in the Mods window: a Workshop update never touches it
 const KEY_CHOICES := ["F5", "F6", "F7", "F8", "F9", "F10", "F11", "Home", "End", "Insert"]   # none of these is bound by HOOD
@@ -23,8 +25,13 @@ const KEY_CHOICES := ["F5", "F6", "F7", "F8", "F9", "F10", "F11", "Home", "End",
 var key_tp := KEY_F7
 var key_back := KEY_F10
 var places: Array = []
+var headings: Array = []              # [[layer id, heading], ...] as the box shows them
 var mover
 var panel
+var found                             # the ticks of the save you're playing
+var _new_slot := ""                   # a slot whose save isn't on disk yet, since when, and whether its old ticks are gone
+var _new_since := 0
+var _new_done := false
 var keys: Node                        # the listener at the end of the root: sees a key before the game does
 var _last_key_frame := -1
 var _clip := ""                      # headless runs (the tests) have no clipboard: this stands in
@@ -39,6 +46,7 @@ func _ready() -> void:
 	_load_config(USER_KEYS)
 	places = Places.load_file(_dir.path_join("places.tsv"))
 	apply_locale()
+	found = Found.new()
 	mover = Mover.new(self)
 	panel = BoxPanel.new(self)
 	keys = Keys.new()
@@ -51,6 +59,7 @@ func _ready() -> void:
 	t.autostart = true
 	t.process_mode = Node.PROCESS_MODE_ALWAYS
 	t.timeout.connect(_keep_keys_last)
+	t.timeout.connect(_watch_new_game)
 	add_child(t)
 	mover.log_line("%s loaded: %d places · %s teleport · %s back" % [VERSION, places.size(), key_name(key_tp), key_name(key_back)])
 	if other_copy():
@@ -164,7 +173,41 @@ func apply_locale() -> void:
 	if loc == _names_locale:
 		return
 	_names_locale = loc
-	Places.apply_names(places, Places.load_names(_dir.path_join("names.tsv"), loc))
+	var file := _dir.path_join("names.tsv")
+	var names := Places.load_names(file, loc)
+	headings = Places.load_headings(file, names, places)
+	Places.apply_names(places, names, headings)
+
+
+## Which list of ticks the running game uses: the save slot it plays (the game's own SaveGame.slot_index), or "other" when
+## it isn't one of your saves: a friend's game you joined, saving off, or a HOOD version that doesn't say.
+func tick_list() -> String:
+	var save := get_node_or_null(^"/root/SaveGame")
+	var net := get_node_or_null(^"/root/Net")
+	if save == null or save.get("enabled") != true or (net != null and net.has_method("is_server") and net.call("is_server") != true):
+		return Found.OTHER
+	var slot = save.get("slot_index")
+	return "slot_%d" % slot if slot is int and slot > 0 else Found.OTHER
+
+
+# A new game in a slot starts with nothing ticked, even when a deleted save had ticks there. New = the game has picked the
+# slot, loaded nothing from it, and its file isn't on disk, twice with a second or more between (while the game saves, the
+# file is gone for an instant). Once per new game: what you tick before its first save stays. Looks only, writes no save.
+func _watch_new_game() -> void:
+	var slot := tick_list()
+	if slot == Found.OTHER or other_copy():
+		return
+	var save := get_node(^"/root/SaveGame")
+	if not save.has_method("slot_path") or save.get("_loaded_from_disk") == true or FileAccess.file_exists(String(save.call("slot_path", save.get("slot_index")))):
+		_new_slot = ""
+		return
+	if slot != _new_slot:
+		_new_slot = slot
+		_new_since = Time.get_ticks_msec()
+		_new_done = false
+	elif not _new_done and Time.get_ticks_msec() - _new_since >= 900:
+		_new_done = true
+		found.forget(slot)
 
 
 func key_name(k: int) -> String:
@@ -199,6 +242,9 @@ func key_event(event: InputEvent) -> void:
 				panel.move(8)
 			KEY_ENTER, KEY_KP_ENTER:
 				panel.enter()
+			KEY_TAB:
+				if not k.alt_pressed and not k.ctrl_pressed and not k.shift_pressed:
+					panel.tick()
 			_:
 				handled = false            # a letter: the box's line takes it
 	else:
@@ -245,6 +291,10 @@ func f7() -> void:
 			go_line(tp, null)
 			return
 	apply_locale()
+	var was: String = found.list
+	found.use(tick_list())
+	if found.list != was:
+		mover.log_line("ticks: list %s, %d in it" % [found.list, found.ids.size()])
 	if not panel.open(""):
 		say("The box doesn't work in this HOOD version. Copy a /tp line from the map and press " + key_name(key_tp) + ".", true)
 
@@ -275,6 +325,7 @@ func go_place(pl: Dictionary, ignore) -> void:
 		say(Places.title(pl) + ": " + String(r["why"]), true)
 		return
 	panel.close()
+	panel.last_place = pl["id"]
 	say(mover.go(r["land"], Places.title(pl)))
 
 

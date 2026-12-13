@@ -53,8 +53,10 @@ static func load_names(path: String, locale: String) -> Dictionary:
 		if line.is_empty() or line.begins_with("#"):
 			continue
 		var c := line.split("\t")
-		if c.size() < 5:
+		if c.size() < 3:
 			continue
+		while c.size() < 5:                      # no near, no region: the empty ends of the line are stripped above
+			c.append("")
 		if not rows.has(c[1]):
 			rows[c[1]] = {}
 		rows[c[1]][c[0]] = [c[2], c[3], c[4]]
@@ -69,15 +71,38 @@ static func load_names(path: String, locale: String) -> Dictionary:
 	return {}
 
 
-## The game's own names in your language on top of the English (the English still finds them in a search).
-static func apply_names(all: Array, names: Dictionary) -> void:
+## The box's headings: [[layer id, heading], ...] in the map's order, from names.tsv's "layer:<id> en" rows; in the game's
+## language where `names` (load_names) has that row too, else English. A layer with no row at all comes last, under its
+## own layer word.
+static func load_headings(path: String, names: Dictionary, all: Array) -> Array:
+	var out: Array = []
+	var seen := {}
+	var fa := FileAccess.open(path, FileAccess.READ)
+	for raw in (fa.get_as_text() if fa != null else "").split("\n"):
+		var c := raw.strip_edges(false, true).split("\t")
+		if c.size() >= 3 and c[0].begins_with("layer:") and c[1] == "en":
+			seen[c[0].substr(6)] = true
+			out.append([c[0].substr(6), names.get(c[0], [c[2]])[0]])
+	for p in all:
+		if not seen.has(p["layer"]):
+			seen[p["layer"]] = true
+			out.append([p["layer"], p["layer_name"]])
+	return out
+
+
+## The game's own names in your language on top of the English (the English still finds them in a search), and the words of
+## the heading a place is under.
+static func apply_names(all: Array, names: Dictionary, headings: Array = []) -> void:
+	var over := {}
+	for h in headings:
+		over[h[0]] = h[1]
 	for p in all:
 		var n = names.get(p["id"])
 		p["local"] = n[0] if n != null else ""
 		p["local_near"] = n[1] if n != null else ""
 		var local_region: String = n[2] if n != null else ""
 		p["name_words"] = words(p["name"] + " " + p["local"])
-		p["other_words"] = words(p["layer_name"] + " " + p["near"] + " " + p["region"] + " " + p["local_near"] + " " + local_region)
+		p["other_words"] = words(p["layer_name"] + " " + p["near"] + " " + p["region"] + " " + p["local_near"] + " " + local_region + " " + String(over.get(p["layer"], "")))
 
 
 static func title(p: Dictionary) -> String:
@@ -109,13 +134,18 @@ static func _is_word_char(ch: String) -> bool:
 	return ch.to_upper() != ch.to_lower() or c > 0x2E80   # a letter in any script (CJK has no case)
 
 
-## The places matching what was typed, best first; an empty query = none (the panel shows its hint).
-static func search(all: Array, query: String, max_n: int = 200) -> Array:
+## The places matching what was typed, best first; an empty query = none (the panel shows its headings).
+static func search(all: Array, query: String) -> Array:
+	return scored(all, query).map(func(s): return s[2])
+
+
+## The same with their points: [[points, order, place], ...].
+static func scored(all: Array, query: String) -> Array:
 	var q := words(query)
 	if q.is_empty():
 		return []
 	var joined := " ".join(q)
-	var scored: Array = []
+	var out: Array = []
 	for p in all:
 		var score := 0
 		var ok := true
@@ -134,11 +164,8 @@ static func search(all: Array, query: String, max_n: int = 200) -> Array:
 			score += 20
 		elif name.begins_with(joined):
 			score += 10
-		scored.append([score, p["order"], p])
-	scored.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
-	var out: Array = []
-	for i in mini(max_n, scored.size()):
-		out.append(scored[i][2])
+		out.append([score, p["order"], p])
+	out.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	return out
 
 

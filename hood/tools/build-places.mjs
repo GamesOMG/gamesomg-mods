@@ -4,7 +4,8 @@
 //   node tools/build-places.mjs <hood-map.json> [--redo <pin id>[,<pin id>]] [--site <hood-landings.json>]
 // Writes:
 //   mod/GamesOMG/places.tsv       every pin a survey stood beside, at the spot it stood on
-//   mod/GamesOMG/names.tsv        the pins' names in the game's other languages (the map's i18n block)
+//   mod/GamesOMG/names.tsv        the box's headings (the map's layers, its order and words), then the pins' names in the
+//                                 game's other languages (the map's i18n block)
 //   data/landings.json            id -> {x, y, z, kind}; a landing from a later survey also carries its date
 //   data/survey-list.tsv          every pin, landing = the pin itself: a whole new survey's list
 //   data/survey-new.tsv           the short list for the next sitting: pins with no landing, pins the map moved, and the controls
@@ -60,6 +61,10 @@ const build = `HOOD ${map.build ?? '?'}`;
 const I18N = map.i18n || {};
 const tr = (loc, s) => clean((I18N[loc] || {})[s] || s);
 const nameRows = [];
+for (const l of map.layers.filter((x) => LAYERS[x.id])) {
+  nameRows.push([`layer:${l.id}`, 'en', clean(l.n), '', ''].join('\t'));
+  for (const loc of Object.keys(I18N).sort()) if (tr(loc, l.n) !== clean(l.n)) nameRows.push([`layer:${l.id}`, loc, tr(loc, l.n), '', ''].join('\t'));
+}
 for (const p of pins) {
   for (const loc of Object.keys(I18N).sort()) {
     const near = nameCount[p.name] > 1 ? clean(p.district) : '';
@@ -73,7 +78,8 @@ for (const p of pins) {
 }
 write('mod/GamesOMG/names.tsv',
   `# GamesOMG Teleport for HOOD: the places' names in the game's own words for each language its files translate (${build}),\n` +
-  '# from the map\'s i18n block (the game\'s .po files). Written by tools/build-places.mjs. Do not hand-edit.\n' +
+  '# from the map\'s i18n block (the game\'s .po files). First the box\'s headings: the map\'s layers in its order, in another language\n' +
+  '# only where that block has the word. Written by tools/build-places.mjs. Do not hand-edit.\n' +
   '# id\tlocale\tname\tnear\tregion\n' + nameRows.join('\n') + '\n');
 
 // one survey file -> per pin the landing it found: the pin itself when the survey stood on it out in the open (a taxi stop,

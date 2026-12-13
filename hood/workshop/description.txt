@@ -1,9 +1,13 @@
 [h1]Press F7, type a place, press Enter. You're there.[/h1]
-Every job, property, shop, business, heist, gang crew, ATM and taxi stop on our HOOD map, in one list. Type a few letters ([i]pizzeria[/i], [i]taxi[/i], [i]hardware[/i], [i]gang[/i]) and go.
+Every job, property, shop, business, heist, gang crew, ATM and taxi stop on our HOOD map, in one list. Type a few letters ([i]pizzeria[/i], [i]taxi[/i], [i]hardware[/i], [i]gang[/i]) or open a heading, and go.
+
+[h2]Tick off what you've found[/h2]
+Every place has a tick box. Tick one and it moves to the Found drawer at the bottom, untick it and it goes back. Each save slot keeps its own ticks, and updating the mod doesn't lose them.
 
 [h2]Keys[/h2]
 [list]
 [*][b]F7[/b] opens the box. Esc or F7 closes it.
+[*][b]Tab[/b] ticks the place you've picked. Or click its box.
 [*][b]F10[/b] takes you back to where you stood. Press it again to swap.
 [*]F7 or F10 already taken? Pick other keys under MODS, GamesOMG Teleport, SETTINGS.
 [/list]

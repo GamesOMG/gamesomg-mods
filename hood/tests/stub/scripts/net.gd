@@ -1,6 +1,8 @@
 # Stand-in for HOOD's Net.play_solo: the survey calls it at the main menu.
 extends Node
 var solo_session := false
+var host := true                 # HOOD: mode == Mode.HOST; false = you joined somebody's game
+func is_server() -> bool: return host
 var last_error := ""
 func play_solo(_name: String = "") -> bool:
 	solo_session = true

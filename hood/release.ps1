@@ -32,6 +32,7 @@ $files = [ordered]@{
     'GamesOMG\keys.gd'      = 'GamesOMG\keys.gd'
     'GamesOMG\mover.gd'     = 'GamesOMG\mover.gd'
     'GamesOMG\panel.gd'     = 'GamesOMG\panel.gd'
+    'GamesOMG\found.gd'     = 'GamesOMG\found.gd'
     'GamesOMG\places.gd'    = 'GamesOMG\places.gd'
     'GamesOMG\tp_line.gd'   = 'GamesOMG\tp_line.gd'
     'GamesOMG\teleport.cfg' = 'GamesOMG\teleport.cfg'

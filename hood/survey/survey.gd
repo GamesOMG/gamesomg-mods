@@ -5,7 +5,9 @@
 #   2. runs the player flow with key events through Godot's input path (F7 box, typing, Enter, F10 swap, a /tp line, a
 #      refused line, Esc not opening the pause menu, W in the box not walking, Copy where I stand), then each place
 #      survey.cfg names (go="shop-pawn,shop-chop") typed by name and gone to with Enter, then the list in each language it
-#      names (langs="ko,pl"), then waits for the shell to do one trip on the REAL keyboard (want-keys.txt);
+#      names (langs="ko,pl"), then the list, the tick boxes and the Found drawer (ticks="make" ticks two taxi stops and
+#      leaves them; "check" = a later start, they must still be there; "last" = the same, then unticks them), then waits
+#      for the shell to do one trip on the REAL keyboard (want-keys.txt);
 #   3. stands on every landing in survey-list.tsv: before each move and at each measurement it logs the time, HP and the
 #      dead / downed / ragdoll flags. A row measured on a character that isn't alive and standing is never a pass;
 #   4. writes sockets.tsv (every QuestSocket the city holds: taxi stops, job and story spots) for the map to check against;
@@ -27,6 +29,7 @@ var ws_was_running := false
 var langs: PackedStringArray = []     # survey.cfg langs="ko,pl": the list in these game languages
 var real_go := ""                      # survey.cfg real_go="shop-pawn": the place typed on the real keyboard
 var fake_keys := false                 # survey.cfg fake_keys=true (the dry run): nobody is there to press them
+var ticks := ""                        # survey.cfg ticks="make" / "check" / "last"
 var go_ids: PackedStringArray = []     # survey.cfg go="shop-pawn,shop-chop": these places typed by name, then Enter
 var mod
 var ui
@@ -52,6 +55,7 @@ func _ready() -> void:
 	fake_keys = bool(cf.get_value("survey", "fake_keys", false))
 	langs = String(cf.get_value("survey", "langs", "")).split(",", false)
 	go_ids = String(cf.get_value("survey", "go", "")).split(",", false)
+	ticks = String(cf.get_value("survey", "ticks", ""))
 	if out.is_empty():
 		push_error("[GamesOMG Survey] no out folder in survey.cfg")
 		return
@@ -163,6 +167,10 @@ func _run() -> void:
 		await go_by_name(id)
 	for loc in langs:
 		await in_language(loc)
+	if ticks == "make":
+		await ticks_make()
+	elif not ticks.is_empty():
+		await ticks_check()
 	if ws:
 		await ws_switch()
 	if real_keys:
@@ -503,8 +511,101 @@ func in_language(loc: String) -> void:
 	check("%s: back in %s" % [loc, was], TranslationServer.get_locale().get_slice("_", 0) == was.get_slice("_", 0), TranslationServer.get_locale())
 
 
-## The whole trip on the REAL keyboard (the shell's SendInput into the HOOD window): F7, the place's name typed, Enter, F10,
-## F7, Esc. want-keys.txt asks for it; survey.cfg real_go names the place (empty = F7 and Esc only).
+## A mouse click on a row of the box's list, x pixels from the list's left edge, through Godot's input path.
+func click(i: int, x: float) -> void:
+	await wait(0.4)
+	var l: ItemList = mod.panel.list
+	var at := Vector2(x, l.get_item_rect(i).get_center().y - l.get_v_scroll_bar().value)
+	at = l.get_viewport().get_final_transform() * (l.get_global_transform_with_canvas() * at)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		Input.parse_input_event(ev)
+		await frames(3)
+	await wait(0.3)
+
+
+func row_text(key_: String) -> String:
+	var i: int = mod.panel.row_of(key_)
+	return mod.panel.list.get_item_text(i) if i >= 0 else "(no such row)"
+
+
+func open_box() -> void:
+	await calm()
+	mod.clip_set("")
+	await tap(mod.key_tp)
+	await wait(0.6)                        # the game's windows pop in
+
+
+## The box with nothing typed, the boxes ticked by mouse and by Tab, the drawer. Leaves the first two taxi stops ticked.
+func ticks_make() -> void:
+	var taxi: Array = mod.places.filter(func(p: Dictionary) -> bool: return p["layer"] == "taxi")
+	var ids: Array = taxi.map(func(p: Dictionary) -> String: return p["id"])
+	# the game itself says which save runs. Saving is off here, so ask with it on for one line of code, in an empty slot's name
+	var save = get_node(^"/root/SaveGame")
+	var had := [save.enabled, save.slot_index]
+	save.enabled = true
+	save.slot_index = 4
+	var slot: String = mod.tick_list()
+	save.enabled = had[0]
+	save.slot_index = had[1]
+	check("ticks: HOOD says which save slot runs", slot == "slot_4", slot)
+	check("ticks: with saving off they go on their own list", mod.tick_list() == "other", mod.tick_list())
+	check("ticks: nothing ticked yet", not FileAccess.file_exists("user://gamesomg_teleport_found.txt"))
+	await open_box()
+	var heads: int = mod.headings.size()
+	check("list: nothing typed = every heading, folded", mod.panel.rows.size() == heads and mod.panel.shown.is_empty() and row_text("layer:taxi").ends_with("0 / %d found" % taxi.size()), row_text("layer:taxi"))
+	var l: ItemList = mod.panel.list
+	note("the box: %s, the list %.0f px high, a row %.1f px, %s" % [mod.panel.win.get_node(^"Panel").size, l.size.y, l.get_item_rect(1).position.y - l.get_item_rect(0).position.y, "scrolls" if l.get_v_scroll_bar().visible else "no scrolling"])
+	await shot("ticks-1-list")
+	for i in mod.panel.row_of("layer:taxi") + 1:
+		await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	await wait(0.3)
+	check("list: the arrows and Enter open a heading, its places in order", mod.panel.is_open() and mod.panel.shown.map(func(p): return p["id"]) == ids, str(mod.panel.shown.size()))
+	await shot("ticks-2-open")
+	await click(mod.panel.row_of(ids[1]), mod.panel.tick_edge(mod.panel.row_of(ids[1])) - 10.0)
+	check("a click on a tick box: the place leaves the list, the box stays open", mod.panel.is_open() and mod.found.has(ids[1]) and mod.panel.row_of(ids[1]) == -1 and row_text("found").ends_with("1"), row_text("layer:taxi"))
+	check("the tick is written down", not mod.panel.status.text.contains("can't be written") and FileAccess.get_file_as_string("user://gamesomg_teleport_found.txt").contains("other\t" + ids[1]), mod.panel.status.text)
+	await shot("ticks-3-ticked")
+	mod.panel._pick(mod.panel.row_of(ids[0]))
+	await tap(KEY_TAB)
+	check("Tab ticks the picked place", mod.found.has(ids[0]) and mod.panel.row_of(ids[0]) == -1 and row_text("layer:taxi").ends_with("2 / %d found" % taxi.size()), row_text("layer:taxi"))
+	var inv = ui.find_window(&"inventory")
+	check("and that Tab did NOT open the inventory", mod.panel.is_open() and (inv == null or not bool(inv.is_open)))
+	await click(mod.panel.row_of("found"), 120.0)
+	check("a click opens the Found drawer: one heading, both places in the list's order", mod.panel.rows.slice(mod.panel.row_of("found")).map(func(r): return r["key"]) == ["found", "found:taxi", ids[0], ids[1]],
+		str(mod.panel.rows.slice(mod.panel.row_of("found")).map(func(r): return r["key"])))
+	await shot("ticks-4-drawer")
+	await click(mod.panel.row_of(ids[0]), mod.panel.tick_edge(mod.panel.row_of(ids[0])) - 10.0)
+	check("unticked in the drawer: back at the top of its heading", mod.panel.rows[mod.panel.row_of("layer:taxi") + 1]["key"] == ids[0])
+	mod.panel._pick(mod.panel.row_of(ids[0]))
+	await tap(KEY_TAB)
+	await tap(KEY_ESCAPE)
+	check("two ticks left for the next start", mod.found.ids.size() == 2 and not mod.panel.is_open(), str(mod.found.ids.keys()))
+
+
+## A later start: the same two are still ticked. "last" puts them back, so the drives leave nothing behind.
+func ticks_check() -> void:
+	var ids: Array = mod.places.filter(func(p: Dictionary) -> bool: return p["layer"] == "taxi").slice(0, 2).map(func(p: Dictionary) -> String: return p["id"])
+	await open_box()
+	check("after a new start the ticks are still there", mod.found.ids.size() == 2 and ids.all(func(id): return mod.found.has(id)) and row_text("found").ends_with("2"), "%s | %s" % [row_text("found"), mod.found.ids.keys()])
+	await click(mod.panel.row_of("found"), 120.0)
+	check("and in the drawer", mod.panel.row_of(ids[0]) > mod.panel.row_of("found") and mod.panel.row_of(ids[1]) > mod.panel.row_of(ids[0]))
+	await shot("ticks-5-after-restart")
+	if ticks == "last":
+		for id in ids:
+			mod.panel.tick(mod.panel.row_of(id))
+		check("unticked again: no drawer, the whole list", mod.panel.row_of("found") == -1 and mod.found.ids.is_empty())
+		await shot("ticks-6-all-back")
+	await tap(KEY_ESCAPE)
+
+
+## The whole trip on the REAL keyboard (the shell's SendInput into the HOOD window): F7, the place's name typed, Tab (ticked),
+## Tab (unticked), Enter, F10, F7, Esc. want-keys.txt asks for it; survey.cfg real_go names the place (empty = F7 and Esc only).
 func real_key_check() -> void:
 	await calm()
 	mod.clip_set("")
@@ -515,7 +616,7 @@ func real_key_check() -> void:
 	var from: Vector3 = player().global_position
 	var flag := out.path_join("want-keys.txt")
 	var f := FileAccess.open(flag, FileAccess.WRITE)
-	f.store_line("F7" + (" | %s | Return | F10 | F7" % row["name"] if row != null else "") + " | Escape")
+	f.store_line("F7" + (" | %s | Tab | Tab | Return | F10 | F7" % row["name"] if row != null else "") + " | Escape")
 	f.close()
 	note("real keys: asked the shell for " + FileAccess.get_file_as_string(flag).strip_edges())
 	if fake_keys:
@@ -524,6 +625,8 @@ func real_key_check() -> void:
 	if row != null:
 		check("typed on the keyboard: '%s' comes first" % row["name"], await _until(30.0, func() -> bool: return not mod.panel.shown.is_empty() and mod.panel.shown[0]["id"] == real_go and mod.panel.line.text == row["name"]), mod.panel.line.text)
 		await shot("06-real-typed")
+		check("a real Tab ticks it", await _until(30.0, func() -> bool: return mod.found.has(real_go)))
+		check("a real Tab again unticks it", await _until(30.0, func() -> bool: return not mod.found.has(real_go)))
 		check("a real Enter goes there", await _until(30.0, func() -> bool: return player().global_position.distance_to(row["land"]) < 3.0 and not mod.panel.is_open()), TpLine.format_v(player().global_position))
 		await shot("06-real-there")
 		check("a real F10 takes you back", await _until(30.0, func() -> bool: return player().global_position.distance_to(from) < 2.0), TpLine.format_v(player().global_position))
@@ -554,6 +657,10 @@ func _press_for_the_shell(row) -> void:
 	if row != null:
 		await wait(0.5)
 		await type_text(row["name"])
+		await wait(0.5)
+		await tap(KEY_TAB)
+		await wait(0.5)
+		await tap(KEY_TAB)
 		await wait(0.5)
 		await tap(KEY_ENTER)
 		await wait(2.0)

@@ -7,6 +7,7 @@ var cinematic := false
 var chat_composing := false
 var toasts: Array = []
 var pause_opened := 0
+var inventory_opened := 0
 func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--survey"):    # the survey's dry run: start at the main menu like HOOD does
 		gameplay_active = false
@@ -42,6 +43,7 @@ func movement_has_focus() -> bool:
 func toast(message: String, kind: int = 0, _seconds: float = 3.0) -> void: toasts.append([kind, message])
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo(): return
+	if event.is_action_pressed(&"toggle_inventory"): inventory_opened += 1      # HOOD: Tab
 	if event.is_action_pressed(&"ui_pause"):
 		if not open_stack.is_empty():
 			var top = open_stack.back()

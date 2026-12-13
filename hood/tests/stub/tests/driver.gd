@@ -1,6 +1,8 @@
 # The offline test driver: an autoload of the stand-in game. Waits for the mod (loaded the real way, override.cfg beside
 # the exe), drives it with key events through Godot's own input path, checks where the player ends up, writes
-# results.txt beside the exe and quits with the number of failures.
+# results.txt beside the exe and quits with the number of failures. Started again with --stage=<name> it only looks whether
+# what the first start ticked is still there (results-<name>.txt): run.ps1 starts the game again as it is, after an update
+# that replaced the mod's files, and with the mod installed the other way.
 extends Node
 
 var results: PackedStringArray = []
@@ -8,13 +10,17 @@ var fails := 0
 var mod
 var player
 var ui
+var stage := ""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if OS.get_cmdline_user_args().has("--survey"):
 		return                               # the survey drives itself and quits
-	for a in [["move_forward", KEY_W], ["move_back", KEY_S], ["move_left", KEY_A], ["move_right", KEY_D], ["ui_pause", KEY_ESCAPE]]:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--stage="):
+			stage = a.get_slice("=", 1)
+	for a in [["move_forward", KEY_W], ["move_back", KEY_S], ["move_left", KEY_A], ["move_right", KEY_D], ["ui_pause", KEY_ESCAPE], ["toggle_inventory", KEY_TAB]]:
 		if not InputMap.has_action(a[0]):
 			InputMap.add_action(a[0])
 		var ev := InputEventKey.new()
@@ -28,9 +34,12 @@ func _ready() -> void:
 	mod = find_mod()
 	ui = get_node(^"/root/UIManager")
 	player = get_tree().get_first_node_in_group(&"local_player")
-	await run()
+	if stage.is_empty():
+		await run()
+	else:
+		await ticks_after()
 	results.append("%s: %d failed" % ["DONE", fails])
-	var f := FileAccess.open(OS.get_executable_path().get_base_dir().path_join("results.txt"), FileAccess.WRITE)
+	var f := FileAccess.open(OS.get_executable_path().get_base_dir().path_join("results%s.txt" % ("" if stage.is_empty() else "-" + stage)), FileAccess.WRITE)
 	f.store_string("\n".join(results) + "\n")
 	f.close()
 	get_tree().quit(fails)
@@ -101,7 +110,7 @@ func run() -> void:
 	check("mod loaded", mod != null)
 	if mod == null:
 		return
-	check("places.tsv read", mod.places.size() == 4, str(mod.places.size()))
+	check("places.tsv read", mod.places.size() == 6, str(mod.places.size()))
 	var root := get_tree().root
 	check("key listener is the root's last child (after the game's main scene)",
 		root.get_child(root.get_child_count() - 1).name == "GamesOMGTeleportKeys", root.get_child(root.get_child_count() - 1).name)
@@ -218,7 +227,7 @@ func run() -> void:
 	await tap(KEY_F7)
 	mod.panel.line.text = "hardware"
 	mod.panel.refresh()
-	mod.panel.list.item_clicked.emit(0, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	await click(0, 200.0)
 	await frames(8)
 	check("a click on a row goes there", near(player.global_position, Vector3(-30, 0, -5.5), 0.4), str(player.global_position))
 
@@ -299,6 +308,7 @@ func run() -> void:
 	await tap(KEY_F10)
 	check("after a failed landing F10 has nowhere to go", last_toast().begins_with("Nowhere to go back"), last_toast())
 
+	await ticks()
 	await settings_card()
 	if mod.get_parent().name == "HoodModLoader":
 		await mods_window()
@@ -347,6 +357,326 @@ func real_list(P) -> void:
 	for word in (mod.panel.line.placeholder_text + " · " + mod.panel.status.text.trim_prefix("Try: ").get_slice(".", 0)).split(" · "):
 		if not word.begins_with("/tp"):
 			check("the real list: the box's own example '%s' finds a place" % word, not P.search(all, word).is_empty())
+
+
+# --- the list, the ticks and the Found drawer
+
+## A real mouse click on row i of the list, x pixels from its left edge.
+func click(i: int, x: float, wait := 0.3) -> void:
+	await seconds(wait)                    # the box takes two clicks within a quarter second for one
+	var l: ItemList = mod.panel.list
+	var at := Vector2(x, l.get_item_rect(i).get_center().y - l.get_v_scroll_bar().value)
+	at = l.get_viewport().get_final_transform() * (l.get_global_transform_with_canvas() * at)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		Input.parse_input_event(ev)
+		await frames(2)
+
+
+func keys() -> Array:
+	return mod.panel.rows.map(func(r): return r["key"])
+
+
+func text_of(row_key: String) -> String:
+	var i: int = mod.panel.row_of(row_key)
+	return mod.panel.list.get_item_text(i) if i >= 0 else "(no such row)"
+
+
+func ticked(row_key: String) -> bool:
+	var i: int = mod.panel.row_of(row_key)
+	return i >= 0 and mod.panel.list.get_item_icon(i) == mod.panel._icon("checked", "CheckBox", mod.panel.rows[i]["in"])
+
+
+func file_text() -> String:
+	return FileAccess.get_file_as_string("user://gamesomg_teleport_found.txt")
+
+
+func write_file(bytes: PackedByteArray) -> void:
+	var f := FileAccess.open("user://gamesomg_teleport_found.txt", FileAccess.WRITE)
+	f.store_buffer(bytes)
+	f.close()
+
+
+func box(text := "") -> void:
+	if mod.panel.is_open():
+		await tap(KEY_ESCAPE)
+	mod.clip_set("")
+	await tap(KEY_F7)
+	if not text.is_empty():
+		mod.panel.line.text = text
+		mod.panel.refresh()
+
+
+func ticks() -> void:
+	var save := get_node(^"/root/SaveGame")
+	var net := get_node(^"/root/Net")
+	var start := Vector3(0, 0.05, 0)
+	await put(start)
+	get_tree().root.size = Vector2i(2560, 1440)      # HOOD draws its 1280 x 720 of windows on any screen, so the clicks go through a scale
+	await frames(4)
+	check("(setup) a 2560 x 1440 screen: the windows are drawn at twice their size", get_tree().root.get_final_transform().get_scale().is_equal_approx(Vector2(2, 2)), str(get_tree().root.get_final_transform()))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+	for n in [2, 3]:
+		var s := FileAccess.open(save.slot_path(n), FileAccess.WRITE)
+		s.store_string("{\"slot\": %d}" % n)
+		s.close()
+	var top := ["layer:property", "layer:taxi", "layer:shop"]
+
+	# no file yet: the whole list, folded
+	check("list: no file with ticks yet", not FileAccess.file_exists("user://gamesomg_teleport_found.txt"))
+	await box()
+	check("list: nothing typed = the map's headings in the map's order, folded, no Found drawer", keys() == top and mod.panel.shown.is_empty(), str(keys()))
+	check("list: each heading has its found / all count", text_of("layer:taxi") == "Taxi stops   ·   0 / 4 found" and text_of("layer:property") == "Properties   ·   0 / 1 found", text_of("layer:taxi"))
+	check("list: nothing is picked until you pick", mod.panel.picked() == -1)
+	await tap(KEY_ENTER)
+	check("list: Enter with nothing picked does nothing", mod.panel.is_open() and keys() == top)
+	await tap(KEY_DOWN)
+	await tap(KEY_DOWN)
+	check("keys: down twice = the second heading", mod.panel.picked() == 1 and mod.panel.status.text == "Enter: open Taxi stops", mod.panel.status.text)
+	await tap(KEY_ENTER)
+	check("keys: Enter opens it, its places in the list's order, and goes nowhere", keys() == ["layer:property", "layer:taxi", "t-hardware", "t-pizzeria", "t-quay", "t-trash", "layer:shop"]
+		and mod.panel.is_open() and near(player.global_position, start, 0.3), str(keys()))
+	check("list: every place has an empty tick box", ["t-hardware", "t-pizzeria", "t-quay", "t-trash"].all(func(k): return not ticked(k) and mod.panel.list.get_item_icon(mod.panel.row_of(k)) != null))
+
+	var arrow := func(k: String) -> Texture2D: return mod.panel.list.get_item_icon(mod.panel.row_of(k))
+	check("list: the fold arrows are there, open and closed differ", arrow.call("layer:taxi") != null and arrow.call("layer:shop") != null and arrow.call("layer:taxi") != arrow.call("layer:shop")
+		and not arrow.call("layer:shop").get_image().is_invisible())
+
+	# a tick by key
+	await tap(KEY_DOWN)
+	await tap(KEY_DOWN)
+	await tap(KEY_TAB)
+	check("Tab ticks the picked place: it leaves the list at once", keys() == ["layer:property", "layer:taxi", "t-hardware", "t-quay", "t-trash", "layer:shop", "found"], str(keys()))
+	check("the counts follow: 1 / 4 found, and 1 in the drawer", text_of("layer:taxi") == "Taxi stops   ·   1 / 4 found" and text_of("found") == "Found   ·   1", text_of("layer:taxi") + " | " + text_of("found"))
+	check("the box says what it did", mod.panel.status.text.begins_with("Found: Midtown Pizzeria."), mod.panel.status.text)
+	check("the next place is picked", mod.panel.rows[mod.panel.picked()]["key"] == "t-quay")
+	check("Tab never reaches the game (its inventory key)", ui.inventory_opened == 0)
+	check("the tick is in the file, under this save's slot", file_text().contains("\nslot_2\tt-pizzeria\n") , file_text())
+
+	# a tick by mouse
+	await click(mod.panel.row_of("t-hardware"), 20.0)
+	check("a click on the tick box ticks and goes nowhere", keys() == ["layer:property", "layer:taxi", "t-quay", "t-trash", "layer:shop", "found"] and mod.panel.is_open()
+		and near(player.global_position, start, 0.3), str(keys()))
+	await click(mod.panel.row_of("t-quay"), 20.0, 0.0)
+	check("the second half of a double click does not tick the next place", mod.panel.row_of("t-quay") >= 0 and not mod.found.has("t-quay"))
+	await type_text("q")
+	check("after a click the line still has the keyboard", mod.panel.line.text == "q", mod.panel.line.text)
+	mod.panel.line.text = ""
+	mod.panel.refresh()
+
+	# the drawer
+	await click(mod.panel.row_of("found"), 100.0)
+	check("a click opens the drawer: the same heading, only that one, the places in the list's order", keys() == ["layer:property", "layer:taxi", "t-quay", "t-trash", "layer:shop",
+		"found", "found:taxi", "t-hardware", "t-pizzeria"], str(keys()))
+	check("in the drawer their boxes are ticked", ticked("t-hardware") and ticked("t-pizzeria") and text_of("found:taxi") == "Taxi stops   ·   2", text_of("found:taxi"))
+	check("the tick box is under the mouse there too (two steps in)", mod.panel.tick_edge(mod.panel.row_of("t-hardware")) > mod.panel.tick_edge(mod.panel.row_of("t-quay")) + 10.0)
+	await click(mod.panel.row_of("t-hardware"), mod.panel.tick_edge(mod.panel.row_of("t-hardware")) - 8.0)
+	check("unticked: back in its old spot, first of its heading", keys() == ["layer:property", "layer:taxi", "t-hardware", "t-quay", "t-trash", "layer:shop", "found", "found:taxi", "t-pizzeria"], str(keys()))
+	check("unticked: the counts and the file follow", text_of("layer:taxi") == "Taxi stops   ·   1 / 4 found" and text_of("found") == "Found   ·   1" and not file_text().contains("t-hardware"), text_of("layer:taxi"))
+
+	# a heading with nothing left; search and the drawer
+	await box("bank")
+	await tap(KEY_TAB)
+	check("a tick in a search: the place moves to Found there, still picked", keys() == ["found", "s-bank"] and mod.panel.rows[mod.panel.picked()]["key"] == "s-bank", str(keys()))
+	await box()
+	check("every place of a heading ticked: the heading is gone", mod.panel.row_of("layer:shop") == -1 and keys().has("layer:property"), str(keys()))
+	check("the drawer is shut again each time the box opens", keys().back() == "found" and text_of("found") == "Found   ·   2", str(keys()))
+	await tap(KEY_PAGEDOWN)
+	await tap(KEY_ENTER)
+	check("keys: Page Down = the last row, Enter opens the drawer: only the headings it holds", keys().slice(keys().find("found")) == ["found", "found:taxi", "t-pizzeria", "found:shop", "s-bank"], str(keys()))
+	await box("taxi")
+	check("a search finds both: the ones left first, then the drawer with the ticked one", keys() == ["t-hardware", "t-quay", "t-trash", "found", "t-pizzeria"] and mod.panel.picked() == 0, str(keys()))
+	await box("taxi midtown")
+	check("a search that only matches a ticked place picks it", keys() == ["found", "t-pizzeria"] and mod.panel.picked() == 1 and mod.panel.shown.size() == 1, str(keys()))
+	await tap(KEY_ENTER)
+	await frames(10)
+	check("Enter goes to a place in the drawer", near(player.global_position, Vector3(150, 0.0, 18), 0.4) and not mod.panel.is_open(), str(player.global_position))
+	await tap(KEY_F10)
+	await box("quay")
+	await tap(KEY_ENTER)
+	await frames(6)
+	await box()
+	check("back in the box the place you just went to is picked, ready for Tab", mod.panel.picked() >= 0 and mod.panel.rows[mod.panel.picked()]["key"] == "t-quay", str(mod.panel.picked()))
+	await put(start)
+
+	# headings in your language where there is a word
+	TranslationServer.set_locale("de")
+	await box()
+	check("headings: German where the data has the word, English where it hasn't", text_of("layer:taxi").begins_with("Taxistände   ·") and text_of("layer:property").begins_with("Properties   ·"), text_of("layer:taxi"))
+	mod.panel.line.text = "taxist"
+	mod.panel.refresh()
+	check("headings: the German word finds its places", mod.panel.shown.size() == 4, str(mod.panel.shown.size()))
+	TranslationServer.set_locale("en")
+	await box()
+	check("headings: English again, still open where you left them", text_of("layer:taxi").begins_with("Taxi stops") and mod.panel.row_of("t-quay") > 0)
+
+	# one list per save slot
+	save.slot_index = 3
+	await box()
+	check("another save slot: nothing ticked there", mod.found.list == "slot_3" and text_of("layer:taxi") == "Taxi stops   ·   0 / 4 found" and mod.panel.row_of("found") == -1, mod.found.list)
+	await box("trash")
+	await tap(KEY_TAB)
+	net.host = false
+	await box()
+	check("a friend's game: its own list", mod.found.list == "other" and mod.found.ids.is_empty(), mod.found.list)
+	await box("trash")
+	await tap(KEY_TAB)
+	net.host = true
+	save.enabled = false
+	check("saving off: not one of your saves", mod.tick_list() == "other")
+	save.enabled = true
+	save.slot_index = 2
+	await box()
+	check("back in the first slot: its own ticks", mod.found.ids.keys() == ["s-bank", "t-pizzeria"], str(mod.found.ids.keys()))
+	var lists := "\nother\tt-trash\nslot_2\ts-bank\nslot_2\tt-pizzeria\nslot_3\tt-trash\n"
+	check("the file has all three lists", file_text().ends_with(lists), file_text())
+	await tap(KEY_ESCAPE)
+
+	# a new game in a slot that had ticks
+	save.slot_index = 3
+	save._loaded_from_disk = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.slot_path(3)))
+	await seconds(0.3)
+	var quick := FileAccess.open(save.slot_path(3), FileAccess.WRITE)
+	quick.store_string("{}")
+	quick.close()
+	await seconds(2.2)
+	check("a save file gone for an instant (the game writing it): the ticks stay", file_text().contains("slot_3\tt-trash"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.slot_path(3)))
+	await seconds(3.2)
+	check("a new game in the slot: its ticks start empty, the other lists stay", not file_text().contains("slot_3") and file_text().contains("slot_2\tt-pizzeria") and file_text().contains("other\tt-trash"), file_text())
+	await box("quay")
+	await tap(KEY_TAB)
+	await tap(KEY_ESCAPE)
+	await seconds(3.2)
+	check("what you tick before its first save stays", file_text().contains("slot_3\tt-quay"))
+	save._loaded_from_disk = true
+	save.slot_index = 2
+
+	# a place that isn't in the list any more, and damage
+	write_file((file_text() + "slot_2\tgang-KastelHqFront\n").to_utf8_buffer())
+	await box()
+	check("a tick for a place that's gone: not shown, not counted", text_of("found") == "Found   ·   2" and text_of("layer:taxi") == "Taxi stops   ·   1 / 4 found", text_of("found"))
+	await box("flat")
+	await tap(KEY_TAB)
+	await tap(KEY_TAB)
+	check("and it stays in the file", file_text().contains("slot_2\tgang-KastelHqFront\n") and not file_text().contains("p-flat"), file_text())
+	var good := file_text()
+	var junk := PackedByteArray([0, 255, 254, 10, 9, 9, 10, 200, 13, 10])
+	junk.append_array("slot_2\nslot_2\t\n\tt-quay\nslot_x\tt-quay\nslot_2\tt quay\nslot_2\tt-quay\textra\nslot_2\tt-trash\r\nslot_2\tt-har".to_utf8_buffer())
+	for case in [["empty", PackedByteArray()], ["damaged", junk], ["cut off in the middle", good.to_utf8_buffer().slice(0, good.length() - 12)]]:
+		write_file(case[1])
+		await box()
+		var want: Array = {"empty": [], "damaged": ["t-har", "t-trash"], "cut off in the middle": ["gang-KastelHqFront", "s-bank", "t-pizzeria"]}[case[0]]
+		var got: Array = mod.found.ids.keys()
+		got.sort()
+		check("%s file: the box opens, the sound lines count and the others don't" % case[0], mod.panel.is_open() and got == want, str(got))
+		await box("quay")
+		await tap(KEY_TAB)
+		check("%s file: ticking works and leaves a sound file" % case[0], file_text().begins_with("# GamesOMG Teleport") and file_text().contains("slot_2\tt-quay\n") and not file_text().contains("?"), file_text())
+	await tap(KEY_ESCAPE)
+
+	# a file something else holds open (run.ps1 does): nothing is written over it
+	var F = load((mod.get_script() as Script).resource_path.get_base_dir() + "/found.gd")
+	if FileAccess.file_exists("user://locked.txt"):
+		var locked = F.new()
+		locked.path = "user://locked.txt"
+		check("a file that can't be opened: the tick says it wasn't written, and counts for now", locked.read() == null and not locked.put("t-quay", true) and locked.has("t-quay"))
+		var was = mod.found
+		mod.found = locked
+		locked.use("slot_2")
+		await tap(KEY_F7)
+		mod.found.path = "user://locked.txt"
+		mod.panel.line.text = "trash"
+		mod.panel.refresh()
+		await tap(KEY_TAB)
+		check("and the box says so", mod.panel.status.text.contains("can't be written"), mod.panel.status.text)
+		await tap(KEY_ESCAPE)
+		mod.found = was
+	await real_drawer()
+	write_file(good.to_utf8_buffer())           # what the next starts look for
+	check("the game's saves were never touched", FileAccess.get_file_as_string(save.slot_path(2)) == "{\"slot\": 2}" and DirAccess.get_files_at("user://saves") == PackedStringArray(["slot_2.json"]), str(DirAccess.get_files_at("user://saves")))
+	await put(start)
+
+
+## The list players get, in the box: every heading fits, every place ticked one by one with Tab ends in the drawer and the
+## list above is empty, unticked one by one it is the list it was.
+func real_drawer() -> void:
+	var was := [mod.places, mod.headings]
+	var P = load((mod.get_script() as Script).resource_path.get_base_dir() + "/places.gd")
+	var dir := OS.get_executable_path().get_base_dir().path_join("real")
+	var all: Array = P.load_file(dir.path_join("places.tsv"))
+	mod.headings = P.load_headings(dir.path_join("names.tsv"), {}, all)
+	P.apply_names(all, {}, mod.headings)
+	mod.places = all
+	get_node(^"/root/SaveGame").slot_index = 4
+	mod.panel._open = {}
+	await box()
+	var folded := keys()
+	var l: ItemList = mod.panel.list
+	check("the real list: its headings are the map's, %d of them, and their counts add up" % folded.size(), folded.size() == mod.headings.size()
+		and all.size() == mod.panel.rows.map(func(r): return int(String(r["count"]).get_slice("/ ", 1))).reduce(func(a, b): return a + b, 0), str(folded))
+	results.append("the box is %s; %d rows of %.0f px in a list of %.0f px" % [mod.panel.win.get_node(^"Panel").size, l.item_count, l.get_item_rect(1).position.y - l.get_item_rect(0).position.y, l.size.y])
+	check("the real list: the box fits the game's 1280 x 720 screen", mod.panel.win.get_node(^"Panel").size.y < 700.0, str(mod.panel.win.get_node(^"Panel").size))
+	var order: Array = []
+	for h in mod.headings:
+		mod.panel._open[h[0]] = true
+	mod.panel.refresh()
+	order = keys()
+	var places_only := order.filter(func(k): return not k.contains(":"))
+	check("the real list: every place is there once, under its heading", places_only.size() == all.size() and mod.panel.shown.size() == all.size())
+	mod.panel._pick(1)
+	var t0 := Time.get_ticks_msec()
+	var bad := ""
+	for i in all.size():
+		var r: Dictionary = mod.panel.rows[mod.panel.picked()]
+		if not r.has("place"):
+			bad = "tick %d is on %s" % [i, r["key"]]
+			mod.panel.move(1)
+		mod.panel.tick()
+	check("the real list: Tab after Tab ticks it all, the next place always picked", mod.found.ids.size() == all.size(), bad + " %d ticked" % mod.found.ids.size())
+	results.append("%d ticks written in %d ms" % [all.size(), Time.get_ticks_msec() - t0])
+	check("the real list: all found = only the drawer is left", keys() == ["found"] and text_of("found") == "Found   ·   %d" % all.size(), str(keys().slice(0, 5)))
+	mod.panel._pick(0)
+	await tap(KEY_ENTER)
+	check("the real list: the drawer holds the same headings and places in the same order", keys().slice(1).map(func(k): return k.replace("found:", "layer:")) == order)
+	await frames(4)
+	var bar := l.get_v_scroll_bar()
+	check("the real list: opened, the drawer starts at the top of the view", bar.value < 1.0 and bar.max_value > bar.page, "%s of %s, page %s" % [bar.value, bar.max_value, bar.page])
+	mod.panel._pick(l.item_count - 1)
+	await frames(4)
+	check("the real list: the picked row is scrolled into view", absf(bar.value + bar.page - bar.max_value) < 12.0, "%s of %s, page %s" % [bar.value, bar.max_value, bar.page])
+	for id in places_only:
+		mod.panel.tick(mod.panel.row_of(id))
+	check("the real list: all unticked = the list as it was", keys() == order and mod.found.ids.is_empty())
+	await tap(KEY_ESCAPE)
+	mod.panel._open = {}
+	mod.places = was[0]
+	mod.headings = was[1]
+	get_node(^"/root/SaveGame").slot_index = 2
+
+
+## A later start of the game (run.ps1 -> --stage=...): the first one's ticks.
+func ticks_after() -> void:
+	check("%s: the mod loaded" % stage, mod != null)
+	if mod == null:
+		return
+	results.append("loaded from " + (mod.get_script() as Script).resource_path.get_base_dir())
+	await box()
+	check("%s: the ticks are still there" % stage, keys() == ["layer:property", "layer:taxi", "found"] and text_of("layer:taxi") == "Taxi stops   ·   1 / 4 found" and text_of("found") == "Found   ·   2", str(keys()) + file_text())
+	await tap(KEY_UP)
+	await tap(KEY_ENTER)
+	check("%s: and in the drawer" % stage, keys().slice(2) == ["found", "found:taxi", "t-pizzeria", "found:shop", "s-bank"], str(keys()))
+	get_node(^"/root/SaveGame").slot_index = 3
+	await box("quay")
+	check("%s: the other slot's too" % stage, keys() == ["found", "t-quay"], str(keys()))
+	if FileAccess.file_exists("user://locked.txt"):
+		check("%s: the file that was held open is as it was" % stage, FileAccess.get_file_as_string("user://locked.txt") == "slot_2\ts-bank\n")
+	await tap(KEY_ESCAPE)
 
 
 ## The Mods window's SETTINGS card: two pickers, a change works at once and is kept in user://.

@@ -2,9 +2,9 @@
 //   node tests/map-check.mjs [hood-map.json or its URL] [--release] [--plant <name>]        default: the live map
 // Fails on: a place the map no longer has, a pin that moved or was renamed since the list was built, a map pin that isn't
 // listed, a landing far from its pin or different in data/landings.json, a language the map carries that names.tsv doesn't,
-// and any name that isn't the map's.
+// any name that isn't the map's, and headings that aren't the map's layers in its order and words.
 // PENDING: pins waiting for their in-game survey. They only warn here; with --release (release.ps1) they fail too.
-// --plant breaks one thing in memory and must end in exit 1: leftover, moved, renamed, unlisted, landing, far, nolang, name.
+// --plant breaks one thing in memory and must end in exit 1: leftover, moved, renamed, unlisted, landing, far, nolang, name, heading, headorder.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,8 @@ const PLANTS = {
   landing: () => { places.find((r) => r[0] === 'taxi-quay')[6] = '130.00'; },
   far: () => { const r = places.find((q) => q[0] === 'taxi-quay'); r[6] = '190.00'; landings['taxi-quay'].x = 190; },
   nolang: () => { names = names.filter((r) => r[1] !== 'ko'); },
+  heading: () => { map.layers.find((l) => l.id === 'deal').n = 'Deals'; },
+  headorder: () => { map.layers.reverse(); },
   name: () => { names.find((r) => r[1] === 'pl' && r[0] === 'sewer-gardener')[2] = 'Ogrodniczka'; },
 };
 if (plant) { if (!PLANTS[plant]) { console.error('--plant: ' + Object.keys(PLANTS).join(', ')); process.exit(2); } PLANTS[plant](); }
@@ -73,7 +75,11 @@ for (const loc of new Set([...GAME_LOCALES, ...Object.keys(map.i18n)])) {
     if (got !== want && perLang[loc]) fails.push(`${p.id} in ${loc}: "${want}" on the map, "${got}" in names.tsv`);
   }
 }
-for (const r of names) if (!pins.has(r[0])) fails.push(`names.tsv: ${r[0]} is not on the map`);
+const heads = names.filter((r) => r[0].startsWith('layer:')).map((r) => `${r[0].slice(6)} ${r[1]} ${r[2]}`).join(' | ');
+const wantHeads = map.layers.flatMap((l) => [`${l.id} en ${l.n}`, ...Object.keys(map.i18n).sort().filter((loc) => map.i18n[loc][l.n] && map.i18n[loc][l.n] !== l.n).map((loc) => `${l.id} ${loc} ${map.i18n[loc][l.n]}`)]).join(' | ');
+if (heads !== wantHeads) fails.push(`the box's headings are not the map's layers: "${heads}" against "${wantHeads}"`);
+for (const r of places) if (!map.layers.some((l) => l.id === r[1])) fails.push(`${r[0]}: its layer "${r[1]}" has no heading on the map`);
+for (const r of names) if (!r[0].startsWith('layer:') && !pins.has(r[0])) fails.push(`names.tsv: ${r[0]} is not on the map`);
 
 console.log(`map check: ${places.length} places against ${map.pins.length} pins (HOOD ${map.version}, build ${map.build}); names ${Object.entries(perLang).map(([l, n]) => `${l} ${n}`).join(', ')}`);
 for (const w of warns) console.log('WARN ' + w);

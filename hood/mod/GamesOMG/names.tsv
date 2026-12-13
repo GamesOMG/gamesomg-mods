@@ -1,6 +1,19 @@
 # GamesOMG Teleport for HOOD: the places' names in the game's own words for each language its files translate (HOOD 27245245),
-# from the map's i18n block (the game's .po files). Written by tools/build-places.mjs. Do not hand-edit.
+# from the map's i18n block (the game's .po files). First the box's headings: the map's layers in its order, in another language
+# only where that block has the word. Written by tools/build-places.mjs. Do not hand-edit.
 # id	locale	name	near	region
+layer:property	en	Properties		
+layer:business	en	Businesses		
+layer:heist	en	Heists		
+layer:mission	en	Missions		
+layer:deal	en	Client meets		
+layer:job	en	Job spots		
+layer:contact	en	Kastel contacts		
+layer:gang	en	Crews & police		
+layer:taxi	en	Taxi stops		
+layer:shop	en	Shops		
+layer:atm	en	ATMs		
+layer:sewer	en	Sewers & venues		
 taxi-pizzeria	es	Pizzería Downtown		Lockup Row
 taxi-pizzeria	fr	Pizzeria Downtown		Lockup Row
 taxi-pizzeria	it	Pizzeria Downtown		Lockup Row
