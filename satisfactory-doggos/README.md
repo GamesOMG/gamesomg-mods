@@ -42,7 +42,9 @@ it without Teleport, and pressing Change key in a real world. If one of those do
 
 Needs Satisfactory on Windows (Steam or Epic) and SML 3.12.1 or newer, the mod loader made by the Satisfactory Modding team.
 
-**Satisfactory Mod Manager:** search *Doggo Recall* and click Install. It adds SML too.
+**Satisfactory Mod Manager:** search *Doggo Recall* and click Install ([its page on ficsit.app](https://ficsit.app/mod/GamesOMGDoggos)). It adds SML too.
+
+Step by step, with what to do when a doggo won't come: [the guide](https://gamesomg.com/satisfactory-doggo-mod/).
 
 **By hand:** from [Releases](https://github.com/GamesOMG/gamesomg-mods/releases), unzip the `-Windows.zip` into
 `FactoryGame\Mods\GamesOMGDoggos` in the game folder, and `SML-Windows.zip` from
