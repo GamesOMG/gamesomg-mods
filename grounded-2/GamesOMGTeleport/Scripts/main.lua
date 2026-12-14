@@ -7,7 +7,7 @@
 -- engine's K2_TeleportTo as a fallback. Watches the landing: a spot that doesn't hold (you keep falling, or the area never
 -- loads) puts you back where you were. Keys live in settings.txt next to this mod's folder name.
 
-local VERSION = "0.4.0"
+local VERSION = "0.4.1"
 local TAG = "[GamesOMG Teleport] "
 local UEHelpers = require("UEHelpers")
 
@@ -334,6 +334,29 @@ local function keepDeath(d)
     if d then writeLines(path, { string.format("%.0f\t%.0f\t%.0f\t%.0f", d.x, d.y, d.z, d.yaw or 0) }) else os.remove(path) end
 end
 
+-- the ticks "Match my save" took away in this world, until they are brought back or it is pressed again: matched-<world id>.txt
+S.matched = nil
+local function matchedFile() return S.worldKey and (MODDIR .. "matched-" .. S.worldKey .. ".txt") or nil end
+local function loadMatched()
+    S.matched = nil
+    local f = matchedFile() and io.open(matchedFile(), "r")
+    if not f then return end
+    local ids = {}
+    for line in f:lines() do
+        local id = line:match("^%s*(%w+)%s*$")
+        if id then ids[#ids + 1] = id end
+    end
+    f:close()
+    if ids[1] then S.matched = ids end
+end
+local function keepMatched(ids)
+    local path = matchedFile()
+    if not path then return false end
+    if ids then if not writeLines(path, ids) then return false end else os.remove(path) end
+    S.matched = ids
+    return true
+end
+
 local function countTicks() local n = 0; for _, on in pairs(S.ticks) do if on then n = n + 1 end end; return n end
 
 -- the loaded world's ticks; the old one-file ticks carry into whichever world loads first. True when it changed
@@ -345,7 +368,9 @@ local function useWorld()
     S.tickFile = (key == "all") and TICK_FILE or (MODDIR .. "ticks-" .. key .. ".txt")
     S.ticks, S.emptied = readTicks(S.tickFile)
     S.auto, S.asked, S.fresh = {}, nil, 0
+    S.ev, S.arm = nil, nil
     loadDeath()
+    loadMatched()
     if key ~= "all" and next(S.ticks) == nil then
         local legacy = readTicks(TICK_FILE)
         if next(legacy) then
@@ -385,10 +410,35 @@ do
         p.sub = g.sub and p.a or nil
         p.full = (g.area and p.a) and (p.n .. ", " .. p.a) or p.n
         p.sort = pad(p.title) .. (p.ne and string.format("|%04d", 500 - p.ne[1]) or "|") .. (p.id or "")
-        p.key = (p.n .. " " .. (p.s or "") .. " " .. (p.a or "") .. " " .. (p.r or "") .. " " .. (g.label or "") .. (p.u and " underground" or "")):lower()
+        p.key = (p.n .. " " .. (p.s or "") .. " " .. (p.a or "") .. " " .. (p.r or "") .. " " .. (g.label or "") .. (p.u and " underground" or "") .. (p.air and " mid-air" or "") .. " " .. (p.tag or "")):lower()
     end
 end
 local function nameOf(p) return p.full or p.n end
+
+-- favorites: places of the list with a star, newest on top, in a section of their own under My places. Like My places they
+-- hold in every world: it's the same yard. One line each in favorites.txt; a line no place answers to (a later version took
+-- it out) stays in the file
+local FAV_FILE = MODDIR .. "favorites.txt"
+S.favs, S.isFav, S.favLost = {}, {}, {}
+do
+    local f = io.open(FAV_FILE, "r")
+    if f then
+        local at = {}
+        for _, p in ipairs(PLACES.places or {}) do at[placeKey(p)] = p end
+        for line in f:lines() do
+            local k = line:match("^%s*(.-)%s*$")
+            if at[k] and not S.isFav[k] then S.favs[#S.favs + 1] = at[k]; S.isFav[k] = true
+            elseif k ~= "" and not at[k] then S.favLost[#S.favLost + 1] = k end
+        end
+        f:close()
+    end
+end
+local function saveFavs()
+    local L = {}
+    for _, p in ipairs(S.favs) do L[#L + 1] = placeKey(p) end
+    for _, k in ipairs(S.favLost) do L[#L + 1] = k end
+    return writeLines(FAV_FILE, L)
+end
 -- places with a name of their own (the rest are things lying about in them)
 local OWN = { outposts = true, labs = true, mixr = true, wonders = true, bosses = true }
 
@@ -399,7 +449,11 @@ local OWN = { outposts = true, labs = true, mixr = true, wonders = true, bosses 
 --   OwnedKeyItems           disks, notes, logs, recipes, keys: a row no two places share (a disk by its tech tree too)
 --   bIsOpen                 O.R.C. Transmitters: the flag is up
 --   DiscoveredPointsOfInterest   Critter Capz: there is nothing to pick up, discovering one is what the game counts
---   the spawn list          things placed once per world; their id there is our own id. Spot still listed, thing gone = taken
+--   the spawn list          things placed once per world, also the ones with a record of their own; their id there is our own
+--                           id. Spot still listed, thing gone = taken. Not for molars: one you broke leaves the list while its
+--                           core still floats there, waiting to be taken (in game, 12-14)
+--   no molar, no core       a molar the game never counted, with nothing left at its spot (two of 66 in a world of 139 days):
+--                           seen when you stand there, and remembered like an empty chest
 --   IsInventoryEmpty        chests and remains stay in the world: asked when you're near one, and remembered
 -- What grows back (eggs, toenails, weak spots) and places you travel to are never ticked by the game.
 local FOUND = {}
@@ -407,12 +461,13 @@ do
 local COLLECT = { molar = true, mega = true, moldy = true, scab = true }
 local ONCE = { uniques = true, upgrades = true, orc = true, quest = true, gum = true, cracked = true, gunked = true }
 local LOOT = { chests = true, remains = true }
+local MOLAR = { molar = true, mega = true, moldy = true }
 local BY = { id = {}, item = {}, tree = {}, poi = {}, flag = {}, once = {}, loot = {}, collect = {} }
 for _, p in ipairs(PLACES.places or {}) do
     if p.id then
         BY.id[p.id] = p
         for _, k in ipairs({ "item", "tree", "poi", "flag" }) do if p[k] then BY[k][p[k]] = p end end
-        if ONCE[p.g] and not p.item then table.insert(BY.once, p) end
+        if (COLLECT[p.g] and not MOLAR[p.g]) or ONCE[p.g] or p.item then table.insert(BY.once, p) end
         if LOOT[p.g] and p.at then table.insert(BY.loot, p) end
         if COLLECT[p.g] and p.at then table.insert(BY.collect, p) end
     end
@@ -453,6 +508,8 @@ local function ask()
     local gs = UEHelpers.GetGameStateBase()
     if not alive(gs) then return nil end
     local out, said = {}, {}
+    -- ev: the other half of the answer, what the game says is NOT collected yet. Only "Match my save" uses it
+    local ev = { rec = 0, poi = 0, flag = {}, left = 0, all = 0, got = 0, off = 0 }
     local function from(what, fn)                       -- one source the game won't answer doesn't stop the others
         local ok, r = pcall(fn)
         said[#said + 1] = what .. " " .. (ok and tostring(r) or "?")
@@ -470,23 +527,27 @@ local function ask()
         each(gs.TrackedCollectibles, function(c)
             local id = hex8(c.ID.A)
             local p = BY.id[id] or liesAt(id, c.WorldPos)
+            ev.rec = ev.rec + 1
             if p then
                 if c.State == 2 then yes[p.id], out[p.id], n = true, true, n + 1 end
             end
         end)
         return n
     end)
-    from("key items", function() return row(gs.PartyComponent.OwnedKeyItems, BY.item, function(h) return h.RowName:ToString() end) end)
+    from("key items", function() return row(gs.PartyComponent.OwnedKeyItems, BY.item, function(h) ev.rec = ev.rec + 1; return h.RowName:ToString() end) end)
     from("disks handed in", function() return row(gs.PartyComponent.UnlockedTechTrees, BY.tree, function(h) return h.RowName:ToString() end) end)
     from("capz", function()
-        return row(UEHelpers.GetPlayerController().PlayerState.DiscoveredPointsOfInterest, BY.poi, function(o) return o:GetFName():ToString() end)
+        return row(UEHelpers.GetPlayerController().PlayerState.DiscoveredPointsOfInterest, BY.poi, function(o) ev.poi = ev.poi + 1; return o:GetFName():ToString() end)
     end)
     from("transmitters", function()
         if not (S.flags and S.flags[1] and alive(S.flags[1])) then S.flags = FindAllOf("BP_Burgle_Quest_Flag_C") or {} end
         local n = 0
         for _, f in ipairs(S.flags) do
             local p = BY.flag[hex8(f.ObsidianIDComponent.ID.A)]
-            if p and f.OCLComponent.bIsOpen == true then out[p.id] = true; n = n + 1 end
+            if p then
+                ev.flag[p.id] = f.OCLComponent.bIsOpen
+                if ev.flag[p.id] == true then out[p.id] = true; n = n + 1 end
+            end
         end
         return n
     end)
@@ -503,22 +564,24 @@ local function ask()
             end
         end)
         -- taken = the game still has the spot, and nothing lies there any more. Left alone when the list can't be trusted: a
-        -- guest has none, one that's nearly empty is still loading, and a molar the game calls collected must be gone from it
+        -- guest has none, a molar the game calls collected must be gone from it, and one that's nearly empty is still loading
+        -- unless ten such molars prove it is this save's (chests and bodies never leave it, the rest of a cleared yard does)
         for _ in pairs(S.spots or {}) do all = all + 1 end
-        if n * 10 < all or n == 0 then return "left alone, " .. n .. " of " .. all .. " there" end
         local got, off = 0, 0
         for id in pairs(yes) do got = got + 1; if here[id] then off = off + 1 end end
+        ev.here, ev.left, ev.all, ev.got, ev.off = here, n, all, got, off
+        if n == 0 or (n * 10 < all and got < 10) then return "left alone, " .. n .. " of " .. all .. " there" end
         if off * 50 > got then return "left alone, " .. off .. " of " .. got .. " collected molars still there" end
         local t = 0
         for _, p in ipairs(BY.once) do
             local left = here[p.id] or not S.spots[p.id]
             for _, q in ipairs(p.also or {}) do left = left or here[q] end
-            if not left then out[p.id] = true; t = t + 1 end
+            if not left and not out[p.id] then out[p.id] = true; t = t + 1 end
         end
         return t
     end)
     for id in pairs(S.emptied) do out[id] = true end
-    return out, table.concat(said, ", ")
+    return out, table.concat(said, ", "), ev
 end
 
 -- asks again; true when the list has to change
@@ -529,7 +592,8 @@ local function checkFound()
         return had
     end
     local t = os.clock()
-    local now, said = ask()
+    local now, said, ev = ask()
+    S.ev = ev
     if not now then return false end
     S.asked = S.tick
     local changed, n = false, 0
@@ -584,6 +648,99 @@ local function nearLoot(me)
     end
 end
 
+-- "Match my save": the ticks made by hand for things the game shows are still out there. A tick goes only on that, never
+-- because the game is silent, or has it down as not collected (a molar can be gone and never have been counted):
+--   things placed once       the thing still lies at its spot: molars, schemes, disks, notes, logs, recipes, keys and the rest
+--   transmitters             its flag is down
+--   Critter Capz             not among what you've discovered
+-- Not asked: what grows back, places you travel to, chests and bodies (one can hold what you left in it), and Gunked-Up Doors
+-- (never seen leaving the list, and the readme tells you to tick them yourself)
+local function stillThere(p, ev)
+    if p.poi then return ev.poi > 0 end
+    if p.flag then return ev.flag[p.id] == false end
+    if p.g == "gunked" or not (COLLECT[p.g] or ONCE[p.g] or p.item) then return false end
+    if ev.here[p.id] then return true end
+    for _, q in ipairs(p.also or {}) do if ev.here[q] then return true end end
+    return false
+end
+
+-- nil and why when the save can't be asked (nothing may change then), else the ids, and in words what they are
+local function wrongTicks()
+    if not autoOn() then return nil, "Switch on \"Tick off what I've already collected\" first. That's how the mod reads your save." end
+    if S.worldKey == nil or S.worldKey == "all" or S.askAt or not alive(S.me) then return nil, "Your save is still loading. Try again in a few seconds." end
+    local host = false
+    pcall(function() host = S.me:HasAuthority() == true end)
+    if not host then return nil, "You're a guest here, and the save is on the host's PC. Nothing was changed." end
+    local ev = S.ev
+    if not ev then return nil, "Your save is still loading. Try again in a few seconds." end
+    -- the list of what's left has to be there and be this save's, by the same rule as above
+    if not ev.here or ev.left == 0 or ev.off * 50 > ev.got or (ev.left * 10 < ev.all and ev.got < 10) then
+        return nil, "The game doesn't say what's left in this world right now. Nothing was changed."
+    end
+    if ev.rec == 0 then return nil, "The game has no finds on record for this world yet. Nothing was changed." end
+    local ids, n = {}, {}
+    for id, on in pairs(S.ticks) do
+        local p = on and not S.auto[id] and BY.id[id]
+        if p and stillThere(p, ev) then ids[#ids + 1] = id; n[p.g] = (n[p.g] or 0) + 1 end
+    end
+    table.sort(ids)
+    -- up to three by name: one misclick, and you have no idea which it was (Jason 2026-12-14)
+    if #ids > 0 and #ids <= 3 then
+        local names = {}
+        for i, id in ipairs(ids) do local p = BY.id[id]; names[i] = p.full == p.n and p.a and (p.n .. ", " .. p.a) or p.full end
+        return ids, table.concat(names, "; ")
+    end
+    local words, more = {}, 0
+    for _, g in ipairs(PLACES.groups or {}) do
+        if n[g.id] then
+            if #words < 4 then words[#words + 1] = g.label .. " " .. n[g.id] else more = more + n[g.id] end
+        end
+    end
+    return ids, table.concat(words, ", ") .. (more > 0 and (", and " .. more .. " more") or "")
+end
+
+-- a molar you stand near that the game hasn't counted: the molar there, its core, or nothing. Nothing for five seconds in a
+-- row, and gone from the spawn list too: found. The host only, like the chests
+local TOOTH = { "BP_Milk_Nugget_Personal_C", "BP_Milk_Nugget_Party_C", "BP_Milk_Nugget_Buggies_C",
+                "BP_UpgradeCollectible_C", "BP_PartyUpgradeCollectible_C", "BP_BuggyUpgradeCollectible_C" }
+S.sawNone = {}
+local function toothAt(a)
+    for _, k in ipairs(TOOTH) do
+        for _, o in ipairs(FindAllOf(k) or {}) do
+            local ok, l = pcall(function() return o:K2_GetActorLocation() end)
+            if ok and l and math.abs(l.X - a[1]) < 400 and math.abs(l.Y - a[2]) < 400 and math.abs(l.Z - a[3]) < 600 then return true end
+        end
+    end
+    return false
+end
+local function nearMolar(me)
+    if S.tick % 10 ~= 5 or not S.at or S.pending or S.askAt or not autoOn() or S.mute.teeth then return end
+    for _, p in ipairs(BY.collect) do
+        local a = p.at
+        if MOLAR[p.g] and (not S.auto[p.id] or S.emptied[p.id]) and math.abs(a[1] - S.at.x) < 1500 and math.abs(a[2] - S.at.y) < 1500 and math.abs(a[3] - S.at.z) < 1500 then
+            local ok, err = pcall(function()
+                if not me:HasAuthority() then return end
+                local there = toothAt(a)
+                S.sawNone[p.id] = (not there) and (S.sawNone[p.id] or 0) + 1 or 0
+                if there and S.emptied[p.id] then                       -- an older save of this world was loaded
+                    S.emptied[p.id], S.auto[p.id] = nil, nil
+                    saveTicks()
+                elseif S.sawNone[p.id] == 5 and not S.emptied[p.id] then
+                    checkFound()
+                    local ev = S.ev
+                    if ev and ev.here and not ev.here[p.id] and S.spots[p.id] and not S.auto[p.id] then
+                        S.emptied[p.id], S.auto[p.id] = true, true
+                        saveTicks()
+                        log("nothing left of it: " .. nameOf(p) .. " " .. p.id)
+                        if S.ticks[p.id] == nil then S.gone = p end
+                    end
+                end
+            end)
+            if not ok then S.mute.teeth = true; log("the game doesn't answer about molars near you: " .. tostring(err)); return end
+        end
+    end
+end
+
 -- a setting changed in the panel, written into settings.txt; the rest of the file stays as it is
 local function keepSetting(k, v)
     SET[k] = v
@@ -605,7 +762,9 @@ FOUND.foundBy = foundBy
 FOUND.ask = ask
 FOUND.checkFound = checkFound
 FOUND.nearLoot = nearLoot
+FOUND.nearMolar = nearMolar
 FOUND.keepSetting = keepSetting
+FOUND.wrongTicks = wrongTicks
 FOUND.bagAt = bagAt
 FOUND.hex8 = hex8
 FOUND.each = each
@@ -615,7 +774,8 @@ end
 -- sections: My places first (open), then the map's groups, closed until you open one or type
 local function sections()
     if S.sections then return S.sections end
-    local secs = { { id = "mine", label = "My places", open = true, mine = true, items = S.saved } }
+    local secs = { { id = "mine", label = "My places", open = true, mine = true, items = S.saved },
+                   { id = "favorites", label = "Favorites", open = true, fav = true, items = S.favs } }
     local byG = {}
     for _, g in ipairs(PLACES.groups or {}) do
         local s = { id = g.id, label = g.label, open = false, items = {} }
@@ -632,13 +792,13 @@ local function sections()
         table.insert(s.items, p)
     end
     for i, s in ipairs(secs) do
-        if i > 1 then table.sort(s.items, function(a, b) return a.sort < b.sort end) end
+        if i > 2 then table.sort(s.items, function(a, b) return a.sort < b.sort end) end
     end
     -- Found: a ticked place leaves its group and sits in a closed drawer at the bottom, under the same
     -- heading, in the same order; unticked, it goes back
     S.drawer = { id = "found", label = "Found", open = false, drawer = true }
     for i, s in ipairs(secs) do
-        if i > 1 then s.found = { id = s.id .. "-found", label = s.label, open = true, parent = S.drawer, twin = s } end
+        if i > 2 then s.found = { id = s.id .. "-found", label = s.label, open = true, parent = S.drawer, twin = s } end
     end
     S.sections = secs
     return secs
@@ -695,11 +855,22 @@ local function emptyRow(tree, s)
     vadd(col, r.name)
     r.sub = wrapped(text(tree, "", 12, COL.muted))
     vadd(col, r.sub)
+    -- what to know before you go, in red under the name: UNDER WATER (suit up), IN MID-AIR, who else is there. Beside it, two
+    -- of them left no room for the name
+    r.water = wrapped(text(tree, "", 11, COL.bad, true))
+    vadd(col, r.water, M(0, 1, 0, 0))
     hadd(hb, col, nil, true)                       -- the name takes what the labels leave, and wraps in it
-    r.water = text(tree, "UNDER WATER", 11, COL.bad, true)      -- suit up
-    hadd(hb, r.water, M(10, 0, 0, 0))
     r.right = text(tree, "", 12, COL.muted)
     hadd(hb, r.right, M(10, 0, 0, 0))
+    if not s.mine then
+        local sb = box(tree, COL.clear, M(4, 0), 4)
+        r.starText = text(tree, "☆", 17, COL.dim)
+        sb:SetContent(r.starText)
+        pcall(function() sb:SetVisibility(0) end)
+        hadd(hb, sb, M(6, 0, 0, 0))
+        r.star = sb
+        r.fav = s.fav
+    end
     if s.mine then
         local del = box(tree, COL.clear, M(7, 0), 4)
         del:SetContent(text(tree, "×", 17, COL.dim, true))
@@ -713,21 +884,35 @@ end
 local function show(w, on, as) pcall(function() w:SetVisibility(on and (as or 0) or 1) end) end
 
 local function bind(r, p)
+    if r.waterOn == nil then show(r.water, false); r.waterOn = false end       -- a new row
     if r.p ~= p then
         r.p = p
-        setText(r.name, p.title or p.n)
-        if r.subOn ~= (p.sub or false) then
-            if p.sub then setText(r.sub, p.sub) end
-            show(r.sub, p.sub, 3)
-            r.subOn = p.sub or false
+        -- among the favorites there is no heading to say what it is: the name, and its area under it
+        local title, sub = p.title or p.n, p.sub or false
+        if r.fav then title, sub = p.n, p.a or false end
+        setText(r.name, title)
+        if r.subOn ~= sub then
+            if sub then setText(r.sub, sub) end
+            show(r.sub, sub, 3)
+            r.subOn = sub
         end
-        if r.waterOn ~= (p.water or false) then show(r.water, p.water, 3); r.waterOn = p.water or false end
+        local says = p.water and "UNDER WATER" or (p.air and "IN MID-AIR") or false
+        if p.tag then says = (says and (says .. "  ·  ") or "") .. p.tag end       -- who else is there
+        if r.waterOn ~= says then
+            if says then setText(r.water, says) end
+            show(r.water, says, 3)
+            r.waterOn = says
+        end
         setText(r.right, (p.s and (p.s .. "   ") or "") .. (p.u and "underground   " or "") .. whereText(p))
     end
     if r.tick then
         local on = FOUND.foundBy(p)
         -- found places MOVE to the Found drawer; never dimmed or struck through (the GamesOMG panel standard)
         if r.on ~= on then setText(r.mark, on and "✓" or "", on == "game" and COL.good or COL.accent); r.on = on end   -- green: the game's
+    end
+    if r.star then
+        local on = S.isFav[placeKey(p)] == true
+        if r.starOn ~= on then setText(r.starText, on and "★" or "☆", on and COL.accent or COL.dim); r.starOn = on end
     end
     if not r.shown then show(r.w, true); r.shown = true end
 end
@@ -807,9 +992,26 @@ local function buildPanel(pc)
     hadd(ah, sized(tree, ab, 22, 22), M(0, 0, 8, 0))
     hadd(ah, text(tree, "Tick off what I've already collected", 14, COL.muted), nil, true)
     pcall(function() autoBtn:SetVisibility(0) end)
-    vadd(vb, autoBtn, M(0, 0, 0, 6))
+    vadd(vb, autoBtn, M(0, 0, 0, 2))
+    -- hand ticks the save doesn't have, put back in the list: two presses, and one to undo it
+    -- the words stand ABOVE the buttons: under them they pushed the button up as they grew, and the second press missed it
+    local matchNote = wrapped(text(tree, "", 12, COL.dim))
+    vadd(vb, matchNote, M(2, 2, 0, 4))
+    local mh = new("/Script/UMG.HorizontalBox", tree)
+    vadd(vb, mh, M(0, 0, 0, 10))
+    local matchBtn = box(tree, COL.btn, M(14, 6), 6)
+    local matchText = text(tree, "Match my save", 14, COL.text, true)
+    matchBtn:SetContent(matchText)
+    pcall(function() matchBtn:SetVisibility(0) end)
+    hadd(mh, matchBtn, M(0, 0, 8, 0))
+    local undoBtn = box(tree, COL.btn, M(14, 6), 6)
+    local undoText = text(tree, "", 14, COL.text, true)
+    undoBtn:SetContent(undoText)
+    pcall(function() undoBtn:SetVisibility(1) end)
+    hadd(mh, undoBtn)
     vadd(vb, wrapped(text(tree, "Copy Teleport on any pin at\ngamesomg.com/grounded-2-map", 12, COL.dim)), M(2, 0, 0, 0))
-    return { autoBtn = autoBtn, autoMark = autoMark, w = w, tree = tree, slot = slot, edit = edit, status = status, list = list, saveBtn = saveBtn, backBtn = backBtn, backText = backText, deathBtn = deathBtn, btnC = {} }
+    return { autoBtn = autoBtn, autoMark = autoMark, w = w, tree = tree, slot = slot, edit = edit, status = status, list = list, saveBtn = saveBtn, backBtn = backBtn, backText = backText, deathBtn = deathBtn,
+        matchBtn = matchBtn, matchText = matchText, undoBtn = undoBtn, undoText = undoText, matchNote = matchNote, btnC = {} }
 end
 
 -- the list: one heading and one empty body per group; rows come when a group is shown
@@ -941,11 +1143,17 @@ local function refresh(q)
     for _, s in ipairs(secs) do
         local f = s.found
         s.total, s.match, s.show = 0, 0, {}
+        s.favs, s.favFound = 0, 0
         if f then f.total, f.match, f.show = 0, 0, {} end
         for _, p in ipairs(s.items) do
-            local t = (f and FOUND.foundBy(p)) and f or s
-            t.total = t.total + 1
-            if hit(p) then t.match = t.match + 1; t.show[t.match] = p end
+            if f and S.isFav[placeKey(p)] then             -- it sits in Favorites, found or not; its group still counts it
+                s.favs = s.favs + 1
+                if FOUND.foundBy(p) then s.favFound = s.favFound + 1 end
+            else
+                local t = (f and FOUND.foundBy(p)) and f or s
+                t.total = t.total + 1
+                if hit(p) then t.match = t.match + 1; t.show[t.match] = p end
+            end
         end
         if f then d.total, d.match = d.total + f.total, d.match + f.match end
     end
@@ -985,9 +1193,10 @@ local function refresh(q)
         end
     end
     for _, s in ipairs(secs) do
-        local f = s.found and s.found.total or 0
-        lay(s, (filt and s.match > 0) or ((not filt) and (s.mine or s.total > 0)),
-            filt and (s.match .. " matching") or (s.mine and tostring(s.total) or (f .. " / " .. (s.total + f) .. " found")), isOpen(s))
+        local f = (s.found and s.found.total or 0) + s.favFound
+        -- Favorites belongs to My places: folded away with it, and not there at all until something has a star
+        lay(s, (filt and s.match > 0) or ((not filt) and (s.mine or (s.total > 0 and (not s.fav or secs[1].open)))),
+            filt and (s.match .. " matching") or ((s.mine or s.fav) and tostring(s.total) or (f .. " / " .. (s.total + s.favs + (s.found and s.found.total or 0)) .. " found")), isOpen(s))
     end
     lay(d, d.total > 0 and ((not filt) or d.match > 0), filt and (d.match .. " matching") or tostring(d.total), isOpen(d))
     for _, s in ipairs(secs) do
@@ -1019,6 +1228,20 @@ local function status(msg, colour)
     if not S.ui then return end
     if not msg and S.cut > 0 then msg = "Showing the first " .. MOST .. ". Type more to narrow it down." end
     setText(S.ui.status, msg or UI_HINT, colour or COL.dim)
+end
+
+local function ticksWord(n) return n .. (n == 1 and " tick" or " ticks") end
+local MATCH_HINT = "Removes ticks for things you haven't collected."
+local function showMatch(msg, colour)
+    if not S.ui then return end
+    setText(S.ui.matchText, S.arm and ("Yes, remove " .. ticksWord(S.arm.n)) or "Match my save", S.arm and COL.accent or COL.text)
+    local undo = S.matched and not S.arm
+    if undo then setText(S.ui.undoText, "Bring " .. #S.matched .. " back") end
+    show(S.ui.undoBtn, undo)
+    setText(S.ui.matchNote, msg or MATCH_HINT, colour or COL.dim)
+end
+local function disarm()
+    if S.arm then S.arm = nil; showMatch() end
 end
 
 -- ── /tp lines ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1066,6 +1289,7 @@ end
 
 local function closePanel()
     if not S.open then return end
+    disarm()
     S.open = false
     local pc = UEHelpers.GetPlayerController()
     if pc and pc:IsValid() then gameInput(pc) end
@@ -1103,7 +1327,8 @@ local function openPanel()
     if S.tick - (S.asked or -100) > 10 then FOUND.checkFound() end
     refresh("")
     if (S.fresh or 0) > 0 then status(S.fresh .. " you've already collected went to Found.", COL.good) else status() end
-    S.fresh = 0
+    S.fresh, S.arm = 0, nil
+    showMatch()
     show(S.ui.deathBtn, S.death ~= nil)
     setText(S.ui.backText, S.death and "Back" or (SET.BackKey .. "  Back"))     -- the key goes to the death first
     slideTo(-18)
@@ -1224,7 +1449,16 @@ local function watch()
         end
     else
         if mode == 3 then P.fall = P.fall + 1 else P.fall = 0 end
-        if z < P.dest.z - 1500 or P.fall > 30 then
+        if (z < P.dest.z - 1500 or P.fall > 30) and (P.again or 0) < 2 then
+            -- far trips: the game let go before the ground there had loaded (12-14, a molar at the Croquet Court took three
+            -- presses). It is loading now, so straight back up instead of home
+            P.again = (P.again or 0) + 1
+            log(string.format("fell to z %.0f, the ground wasn't there yet: once more (%d)", z, P.again))
+            pcall(function() p.CharacterMovement:StopMovementImmediately() end)
+            move(pc, p, P.dest.x, P.dest.y, P.dest.z, P.dest.yaw)
+            P.phase, P.t, P.fall = "hold", 0, 0
+        elseif z < P.dest.z - 1500 or P.fall > 30 then
+            pcall(function() p.CharacterMovement:StopMovementImmediately() end)
             bad(string.format("falling: z %.0f, %d ticks", z, P.fall))
         elseif P.t >= 15 then
             S.pending = nil
@@ -1236,7 +1470,9 @@ local function watch()
             elseif P.isBack then
                 toast((P.dest.n and ("Back at " .. P.dest.n) or "Back where you were") .. ".  " .. SET.BackKey .. " swaps again.", COL.good, 4)
             else
-                if P.dest.water then
+                if P.dest.tip then                 -- something you can't see from here
+                    toast("You're at " .. (P.dest.n or "the spot you copied") .. ".  " .. P.dest.tip, COL.accent, 10)
+                elseif P.dest.water then
                     toast("You're at " .. (P.dest.n or "the spot you copied") .. ", under water: suit on?  " .. SET.BackKey .. " takes you back.", COL.accent, 6)
                 else
                     toast("You're at " .. (P.dest.n or "the spot you copied") .. ".  " .. SET.BackKey .. " takes you back.", COL.good, 4)
@@ -1328,7 +1564,7 @@ local function lifeTick()
                 if spot then keepDeath(spot); S.tellDeath = true end
             end
             S.me, S.meName, S.trail, S.dead = p, name, {}, nil
-            S.askAt, S.bags, S.sawEmpty, S.flags, S.spawner = S.tick + 50, {}, {}, nil, nil
+            S.askAt, S.bags, S.sawEmpty, S.sawNone, S.flags, S.spawner = S.tick + 50, {}, {}, {}, nil, nil
             useWorld()
             if S.ui and not alive(S.ui.list) then S.ui = nil end
         end
@@ -1446,6 +1682,20 @@ local function toggleTick(r)
     status((FOUND.foundBy(r.p) and "Found: " or "Back in the list: ") .. nameOf(r.p), COL.muted)
 end
 
+local function toggleFav(it)
+    local p, k = it.p, placeKey(it.p)
+    local on = not S.isFav[k]
+    if on then table.insert(S.favs, 1, p); S.isFav[k] = true
+    else
+        for i, q in ipairs(S.favs) do if q == p then table.remove(S.favs, i); break end end
+        S.isFav[k] = nil
+    end
+    local kept = saveFavs()
+    refresh(S.lastText)
+    if not S.wasFilt then S.sel = 0; paint() end               -- it moved: nothing is picked
+    status((on and "In your Favorites: " or "Out of your Favorites: ") .. nameOf(p) .. (kept and "" or ". For this session: the file couldn't be written."), on and COL.good or COL.muted)
+end
+
 local function toggleAuto()
     local on = not FOUND.autoOn()
     local kept = FOUND.keepSetting("AutoFound", on and "on" or "off")
@@ -1453,8 +1703,59 @@ local function toggleAuto()
     S.fresh = 0
     setText(S.ui.autoMark, on and "✓" or "")
     refresh(S.lastText)
+    showMatch()                                        -- "switch it on first" is out of date now
     status((on and "What you've collected goes to Found by itself." or "Only what you tick yourself is in Found now.")
         .. (kept and "" or " For this session: settings.txt couldn't be written."), COL.muted)
+end
+
+-- "Match my save". The first press only says what it would take away. The second does it, if the answer is still the same
+-- (asked again then), and not within 0.8 s: a double click isn't a yes
+local function matchSave()
+    if FOUND.checkFound() then refresh(S.lastText) end
+    S.fresh = 0
+    local ids, words = FOUND.wrongTicks()
+    if not ids then S.arm = nil; showMatch(words, COL.bad); return end
+    if #ids == 0 then S.arm = nil; showMatch("Nothing to change: nothing you ticked is still out there, as far as the game can tell.", COL.good); return end
+    local key = table.concat(ids, ",")
+    if not (S.arm and S.arm.key == key) then
+        S.arm = { key = key, n = #ids, at = S.tick }
+        showMatch(#ids .. (#ids == 1 and " thing you ticked is" or " things you ticked are") .. " still out there: " .. words
+            .. ". Press again and " .. (#ids == 1 and "it goes" or "they go") .. " back in the list.", COL.accent)
+        return
+    end
+    if S.tick - S.arm.at < 8 then return end
+    S.arm = nil
+    local before = S.matched
+    local ok = keepMatched(ids)                        -- the way back first: without it nothing is touched
+    if ok then
+        for _, id in ipairs(ids) do S.ticks[id] = nil end
+        ok = saveTicks()
+        if not ok then
+            for _, id in ipairs(ids) do S.ticks[id] = true end
+            keepMatched(before)
+        end
+    end
+    if not ok then showMatch("The mod's folder can't be written to, so nothing was changed.", COL.bad); return end
+    log("matched with the save: " .. ticksWord(#ids) .. " taken away (" .. words .. "), kept in matched-" .. S.worldKey .. ".txt")
+    refresh(S.lastText)
+    showMatch(ticksWord(#ids) .. " removed. " .. (#ids == 1 and "It's" or "They're") .. " back in the list.", COL.good)
+end
+
+local function bringBack()
+    local ids, put = S.matched, {}
+    if not ids then return end
+    for _, id in ipairs(ids) do
+        if S.ticks[id] == nil then S.ticks[id] = true; put[#put + 1] = id end        -- what you've done since stays as it is
+    end
+    if not saveTicks() then
+        for _, id in ipairs(put) do S.ticks[id] = nil end
+        showMatch("The mod's folder can't be written to, so nothing was changed.", COL.bad)
+        return
+    end
+    keepMatched(nil)
+    log("brought back " .. ticksWord(#put))
+    refresh(S.lastText)
+    showMatch(ticksWord(#put) .. (#put == 1 and " is" or " are") .. " back, as before.", COL.good)
 end
 
 local function fold(open)
@@ -1475,7 +1776,7 @@ local function go()
         if not t then status(err, COL.bad); return end
         t.n = nearestName(t.x, t.y, t.z) or "the spot you copied"
         for _, q in ipairs(PLACES.places or {}) do
-            if q.water and math.abs(q.x - t.x) < 2 and math.abs(q.y - t.y) < 2 then t.water = true; break end
+            if math.abs(q.x - t.x) < 2 and math.abs(q.y - t.y) < 2 then t.water, t.tip = t.water or q.water, t.tip or q.tip end
         end
         closePanel()
         teleport(t)
@@ -1492,7 +1793,7 @@ local function go()
         return
     end
     closePanel()
-    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = nameOf(it.p), water = it.p.water })
+    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = nameOf(it.p), water = it.p.water, tip = it.p.tip })
 end
 
 local function step(d)
@@ -1512,6 +1813,9 @@ end
 
 local function click()
     if not (S.open and S.ui) then return end
+    if hov(S.ui.matchBtn) then matchSave(); return end
+    disarm()                                           -- a click anywhere else is a no
+    if S.matched and hov(S.ui.undoBtn) then bringBack(); return end
     if hov(S.ui.saveBtn) then saveHere(); return end
     if S.death and hov(S.ui.deathBtn) then goToDeath(); return end
     if hov(S.ui.backBtn) then goBack(); return end
@@ -1525,6 +1829,8 @@ local function click()
                 refresh(S.lastText)
             elseif r.tick and hov(r.tick) then
                 toggleTick(it)
+            elseif r.star and hov(r.star) then
+                toggleFav(it)
             elseif r.del and hov(r.del) then
                 deleteSaved(it.p)
             else
@@ -1543,7 +1849,12 @@ local function tick()
     lifeTick()
     tellDeath()
     if S.askAt and S.tick >= S.askAt and not S.pending then S.askAt = nil; FOUND.checkFound() end
-    if alive(S.me) then FOUND.nearLoot(S.me) end
+    if alive(S.me) then FOUND.nearLoot(S.me); FOUND.nearMolar(S.me) end
+    if S.gone then
+        toast("Nothing left here: " .. nameOf(S.gone) .. " is in Found now.", COL.good, 6)
+        if S.open then refresh(S.lastText) end
+        S.gone = nil
+    end
     if S.toastLeft > 0 then
         S.toastLeft = S.toastLeft - 1
         if S.toastLeft == 0 and S.toast then pcall(function() S.toast.w:SetVisibility(1) end) end
@@ -1553,6 +1864,7 @@ local function tick()
         local s = boxText()
         if s ~= S.lastText then
             S.lastText = s
+            disarm()
             refresh(s)
             if s:match("^%s*/?[Tt][Pp][%s]") then
                 local t, err = parseTp(s)
@@ -1574,12 +1886,13 @@ local function tick()
             end
         end
         if h ~= S.hovered then S.hovered = h; paint() end
-        for _, b in ipairs({ S.ui.saveBtn, S.ui.backBtn, S.ui.deathBtn }) do
+        for _, b in ipairs({ S.ui.saveBtn, S.ui.backBtn, S.ui.deathBtn, S.ui.matchBtn, S.ui.undoBtn }) do
             local c = hov(b) and COL.btnHover or COL.btn
             if S.ui.btnC[b] ~= c then S.ui.btnC[b] = c; pcall(function() b:SetBrushColor(c) end) end
         end
         local b, c = S.ui.autoBtn, hov(S.ui.autoBtn) and COL.hover or COL.clear
         if (S.ui.btnC[b] or COL.clear) ~= c then S.ui.btnC[b] = c; pcall(function() b:SetBrushColor(c) end) end
+        if S.arm and S.tick - S.arm.at > 300 then disarm() end         -- half a minute without a yes
         -- something picked up since (a friend's find in co-op, a chest emptied just before): the open list follows
         if S.tick % 20 == 0 and FOUND.checkFound() then
             S.fresh = 0
@@ -1663,7 +1976,7 @@ end
 GOMG_TP = { uiTest = uiTest, S = S, teleport = teleport, back = goBack, open = openPanel, close = closePanel, go = go, step = step,
             toast = toast, parseTp = parseTp, pawnOf = pawnOf, move = move, movementMode = movementMode, saveHere = saveHere,
             buildList = buildList, toggleTick = toggleTick, sections = sections, makeSome = makeSome, placeKey = placeKey, goToDeath = goToDeath,
-            filter = refresh, log = log, found = FOUND, toggleAuto = toggleAuto, version = VERSION, places = PLACES, findFont = findFont }
+            filter = refresh, log = log, found = FOUND, toggleFav = toggleFav, toggleAuto = toggleAuto, matchSave = matchSave, bringBack = bringBack, version = VERSION, places = PLACES, findFont = findFont }
 pcall(require, "dev")
 
 log(string.format("%s loaded: %d places, %d of mine; %s opens the panel, %s goes back", VERSION,

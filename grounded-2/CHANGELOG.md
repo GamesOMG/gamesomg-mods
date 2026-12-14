@@ -1,5 +1,27 @@
 # Changelog: GamesOMG Teleport for Grounded 2
 
+## 0.4.1
+- **Favorites.** Every place has a star. Click it and the place moves up to Favorites, right under My places, in every world. Click it
+  again and it goes back.
+- **Match my save**, a button at the bottom of the panel. Ticked something you never picked up? It finds the things you ticked
+  that are still lying out there and puts them back in the list. The first press says how many and which, the second does
+  it, and **Bring back** undoes it, also after a restart.
+- It leaves alone what the game can't tell: Eggs, Toenails, Weak Spots, chests, remains, Gunked-Up Doors, and places you travel to.
+- **The Toe Biter egg is in the Eggs list.** Its row says Papa Toe Biter is there too.
+- **New group: O.G.R.R. bugs.** Every one of them drops a Buffin' Gland for your buggy. Most only turn up once the story gets there.
+- **New group: Rare resources**, the ones with only a handful of spots in the whole yard: Lingonberries, Cattails, Key Limes, Charcoal
+  and the Supreme Quartzite, Marble and Bismuth.
+- The Moldy Milk Molar at 48 N / 51 E hangs in mid-air. Its row says so, and you land on top of it now, not on the
+  ground far below.
+- The one at 40 N / 31 E sits on a ledge over the greenhouse glass. You landed behind the glass; now you land on the ledge.
+- The Mega Milk Molar in the trash-can top is under the flyer you land on. It says so once you're there.
+- **Fixed:** a molar with nothing left at its spot could stay in the list, because the game itself never counted it. Stand there for a
+  few seconds and it goes to Found. One you broke and left the core of stays in the list: the core is still there.
+- **Fixed:** on a far trip you could fall because the ground there hadn't loaded yet, and end up back where you started. It tries
+  again by itself now.
+- **Fixed:** with more than nine tenths of the yard's one-time things taken, uniques, shards, rocks and receivers would have come
+  back into the list.
+
 ## 0.4.0
 - **Die, and F8 takes you back to where it happened.** Once you're up again a line at the top says so, and the panel has the same
   button on top. It sets you down beside your pack, not on it. Where there's no floor near it, on the last ground you stood on.
