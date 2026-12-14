@@ -50,6 +50,11 @@ namespace GamesOMG.LordOfUndeadTeleport
         public Teleporter(ManualLogSource log) { this.log = log; }
 
         public bool HasBack => back.HasValue;
+        public string BackKey = "F10";
+
+        /// <summary>A different world is loaded: where you stood in the last one is no way back in this one (seen 2026-12-13: F10 in a
+        /// new world went to the spot left in the old one).</summary>
+        public void OtherWorld() { back = null; backLabel = LastLabel = null; }
 
         public static GamePlayer FindPlayer()
         {
@@ -170,20 +175,12 @@ namespace GamesOMG.LordOfUndeadTeleport
             return true;
         }
 
-        /// <summary>Why you can't be moved right now, or null.</summary>
         public static bool Dead(GamePlayer p)
         {
             try { return p != null && p.Stats != null && p.Stats.IsDead(); } catch (Exception) { return false; }
         }
 
-        public static string Blocked(GamePlayer p)
-        {
-            if (p == null) return "Load a world first.";
-            if (Dead(p)) return "You're dead. Nothing moved.";
-            try { if (p.Movement != null && !p.Movement.EnabledMove) return "The game has your movement locked right now (a menu or an action). Nothing moved."; }
-            catch (Exception) { }
-            return null;
-        }
+        public static string Blocked(GamePlayer p) => Refusal.Why(p);
 
         public string Go(GamePlayer p, Vector3 land, string label)
         {
@@ -201,7 +198,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             log.LogInfo("teleported " + Fmt(from) + " -> " + Fmt(land) + (label != null ? " (" + label + ")" : "") +
                         (moved > 0 ? ", " + moved + " of your squad with you" : ""));
             return (label != null ? label : "There") + (moved > 0 ? ". " + moved + " of your squad came along." : ".") +
-                   " F10 takes you back.";
+                   " " + BackKey + " takes you back.";
         }
 
         /// <summary>F10: back to where you stood before the last teleport; press it again to swap back.</summary>
@@ -221,7 +218,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             StartWatch(from, to);
             Squad(squad, to);
             log.LogInfo("back " + Fmt(from) + " -> " + Fmt(to));
-            return "Back" + (name != null ? " at " + name : " where you were") + ". F10 again swaps back.";
+            return "Back" + (name != null ? " at " + name : " where you were") + ". " + BackKey + " again swaps back.";
         }
 
         void StartWatch(Vector3 from, Vector3 land)

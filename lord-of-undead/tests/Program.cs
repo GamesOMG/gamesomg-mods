@@ -151,7 +151,7 @@ Check(trying.All(x => x.Spots.All(s => { double d = Math.Sqrt((s.X - x.P.PX) * (
 Check(three.Where(x => x.Plan == "planned").Count() >= 4 && three.Where(x => x.Plan == "planned").All(x => places.Any(p => p.Id == x.P.Id && p.Target.ToString() == x.P.Target.ToString())), "the control pins stand on the landings the list carries today");
 
 // the F7 box and the found list, through the shipped Behaviour.cs and Panel.cs (PanelTests.cs)
-PanelTests.Run(Check, places, args.Length > 1 && args[0] == "--picture" ? args[1] : args.Length > 0 && args[0] == "--points" ? args[0] : null);
+PanelTests.Run(Check, places, args.Length > 1 && args[0] == "--picture" ? args[1] : args.Length > 0 && (args[0] == "--points" || args[0] == "--no-names") ? args[0] : null);
 
 Console.WriteLine((fails == 0 ? "PASS" : "FAIL") + ": " + (checks - fails) + " of " + checks + " checks, " + places.Count + " places");
 return fails == 0 ? 0 : 1;

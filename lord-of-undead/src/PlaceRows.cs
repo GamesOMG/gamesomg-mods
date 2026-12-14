@@ -26,6 +26,40 @@ namespace GamesOMG.LordOfUndeadTeleport
         public bool Picks => P != null || Folds;           // the arrow keys stop here
     }
 
+    // A place's name is never cut. One that fits its line stays on it; one that doesn't gives its "near" a line of its own, and a
+    // name too wide even so goes on over the next line, at a space.
+    internal static class NameLines
+    {
+        public static List<string> Of(string name, string near, Func<string, float> wide, float room)
+        {
+            var lines = new List<string>();
+            string whole = near == null ? name : name + " · near " + near;
+            if (wide(whole) <= room) { lines.Add(whole); return lines; }
+            Break(name, wide, room, lines);
+            if (near != null) Break("near " + near, wide, room, lines);
+            return lines;
+        }
+
+        static void Break(string text, Func<string, float> wide, float room, List<string> lines)
+        {
+            string line = "";
+            foreach (var word in text.Split(' '))
+            {
+                string more = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && wide(more) > room) { lines.Add(line); more = word; }
+                line = more;
+                while (line.Length > 1 && wide(line) > room)      // one word wider than the box: on over the next line all the same
+                {
+                    int n = line.Length - 1;
+                    while (n > 1 && wide(line.Substring(0, n)) > room) n--;
+                    lines.Add(line.Substring(0, n));
+                    line = line.Substring(n);
+                }
+            }
+            lines.Add(line);
+        }
+    }
+
     internal sealed class PlaceRows
     {
         sealed class LayerOf { public string Key, Name, Group; public readonly List<Place> Places = new List<Place>(); }

@@ -18,6 +18,7 @@
     <Compile Include="$(Src)/PlaceRows.cs" />
     <Compile Include="$(Src)/Ticks.cs" />
     <Compile Include="$(Src)/World.cs" />
+    <Compile Include="$(Src)/Refusal.cs" />
     <Compile Include="$(Src)/Panel.cs" />
     <Compile Include="$(Src)/Behaviour.cs" />
     <Compile Include="Fakes.cs" />

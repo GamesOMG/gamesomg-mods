@@ -16,6 +16,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         Teleporter tp;
         Panel panel;
         Ticks ticks;
+        string world;                     // the loaded one, as far as the game says (World.cs)
         string toast;
         bool toastBad;
         float toastUntil;
@@ -36,7 +37,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         void Start()
         {
             var o = Owner;
-            tp = new Teleporter(o.Log) { BringSquad = o.BringSquad.Value, SquadRadius = o.SquadRadius.Value };
+            tp = new Teleporter(o.Log) { BringSquad = o.BringSquad.Value, SquadRadius = o.SquadRadius.Value, BackKey = o.BackKeyCode.ToString() };
             var names = new System.Collections.Generic.Dictionary<string, string>();
             foreach (var pl in o.PlaceList) names[pl.Id] = pl.Title;
             ticks = new Ticks(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "GamesOMGTeleport"), names);
@@ -91,6 +92,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             var p = Teleporter.FindPlayer();
             string blocked = Teleporter.Blocked(p);
             if (blocked != null) { Say(blocked, true); return; }
+            UseWorld();                       // the Return spot set here is this world's
             if (!tp.Resolve(p, t, out var land, out var why, floorOk: Places.At(Owner.PlaceList, t) != null))
             {
                 if (!panel.Open) OpenPanel(t.ToString());   // the line stays in the box, the reason under it
@@ -105,6 +107,7 @@ namespace GamesOMG.LordOfUndeadTeleport
 
         void GoBack()
         {
+            UseWorld();
             var p = Teleporter.FindPlayer();
             bool no = !tp.HasBack || Teleporter.Blocked(p) != null;
             Say(tp.Back(p), no);
@@ -127,6 +130,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         void UseWorld()
         {
             string key = World.Loaded(out string name, out string how);
+            if (key != null) { if (world != null && key != world) tp.OtherWorld(); world = key; }
             if (!ticks.Use(key, name)) return;
             panel.Reset();
             Owner.Log.LogInfo("found list: " + how + "; " + ticks.Count + " ticked, " + ticks.FilePath);

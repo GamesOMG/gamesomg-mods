@@ -19,6 +19,10 @@ console spawns items and switches god mode on, nothing more). As far as we can f
 [Releases](https://github.com/GamesOMG/gamesomg-mods/releases) (tag `lord-of-undead-teleport-v<version>`). Step-by-step
 install and use guide: [gamesomg.com/lord-of-undead-teleport-mod/](https://gamesomg.com/lord-of-undead-teleport-mod/).
 
+**Tested in game (0.2.1):** on build 27226147 (Update #7), 2026-12-13, solo, in English: installed over 0.2.0 with its settings and ticks
+kept, long names in a search and in the Found drawer, a place and back, the Return spot staying in its own world, no trip while a chest or
+the Summoning Altar is open, not even while bandits are at you, and trips with the bag and the map open.
+
 **Tested in game (0.2.0):** on build 27226147 (Update #7), 2026-12-13, solo, in English: installed over 0.1.0, the headings, the search, ticking
 with Tab and with a click, the Found drawer, the ticks after a restart, each world with its own, a `/tp` line, F10, minions coming
 along, Copy where I stand, Esc without the game's pause menu, and the three new places (the Ponds, the Spider queen's lair cave, the Low
@@ -86,10 +90,12 @@ restart the game. The game itself uses F1 to F4 and F8 (photo mode), so leave th
 - **Your squad comes along.** Minions following you (your current squad) within 40 m land beside you, each where the
   game itself would put them. Minions on guard at your base or out on patrol stay put. `BringSquad = false` in the
   config turns it off.
-- **Not while the game has your movement locked** (a menu, an action), or while you're dead: it says so and moves nothing.
+- **Not while a chest, a workbench or your base's window is open**, while the game has your movement locked (the pause menu, a blow that
+  staggers you), or while you're dead: it says so and moves nothing. Your bag, the map and the other windows can stay open.
 - **The box takes the keyboard and mouse while it's open,** so typing "wood" never walks you forward. Close it and the
   game has them back. Die with it open and it closes by itself, so you can hold Space.
-- It's a teleport and nothing else: no items, no unlocks, no cheats, and achievements are untouched. It makes no network
+- It's a teleport and nothing else: no items, no unlocks, no cheats. Achievements stay the game's own: it still hands out the one for
+  entering the swamps when you land there. It makes no network
   calls and reads your clipboard only when you press F7 (or Ctrl+V in its box), and never keeps it.
 
 ## Uninstall

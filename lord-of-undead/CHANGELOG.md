@@ -1,5 +1,18 @@
 # Changelog: GamesOMG Teleport for Lord of Undead
 
+## 0.2.1 (2026-12-14)
+- **No more cut-off names.** A name too wide for its line goes on over a second one, in the list, a search and the Found drawer, and the
+  layer, region and distance under it are whole again.
+- **Fixed:** load another world without closing the game, and F10 went to a spot you had left in the first one. A Return spot now stays in
+  its own world.
+- The messages name the Return key you set, not always F10.
+- No trip while a chest, a workbench or your base's window is open: it says "Close the game's window first". Your bag, the map and the
+  others can stay open.
+- Your settings and ticks carry over as they are.
+- **Played on build 27226147 (Update #7), 2026-12-13**, solo, in English: installed over 0.2.0, its settings and ticks kept; long names in
+  a search and in the Found drawer; a place and back; a second world, where F10 has nothing to go back to until you teleport there; a chest
+  and the Summoning Altar stopping a trip, the bag and the map not. Not seen in the game: the base's window stopping one.
+
 ## 0.2.0 (2026-12-13)
 - **The whole list, without typing.** F7 opens on the map's own headings, each with its found / all count. Open one with a click or
   Enter. Typing still searches, Enter still goes, and the search no longer stops at 200 places.

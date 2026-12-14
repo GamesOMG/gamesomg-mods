@@ -60,7 +60,26 @@ namespace UnityEngine
         public GUIStyle(GUIStyle o) { }
         public int fontSize; public FontStyle fontStyle; public bool wordWrap, richText; public TextAnchor alignment;
         public GUIStyleState normal = new GUIStyleState(); public RectOffset padding = new RectOffset(0, 0, 0, 0);
-        public Vector2 CalcSize(GUIContent c) => new Vector2(c.text.Length * fontSize * 0.5f, fontSize * 1.15f);    // about Arial Bold
+        public Vector2 CalcSize(GUIContent c) => new Vector2(Arial.Width(c.text, fontSize, fontStyle == FontStyle.Bold), fontSize * 1.15f);
+    }
+    // how wide the letters of the box's font are, 2048 to the em, from the space to ~
+    public static class Arial
+    {
+        static readonly int[] Plain = {
+            569,569,727,1139,1139,1821,1366,391,682,682,797,1196,569,682,569,569,1139,1139,1139,1139,1139,1139,1139,1139,1139,1139,569,569,1196,1196,1196,1139,
+            2079,1366,1366,1479,1479,1366,1251,1593,1479,569,1024,1366,1139,1706,1479,1593,1366,1593,1479,1366,1251,1479,1366,1933,1366,1366,1251,569,569,569,961,1139,
+            682,1139,1139,1024,1139,1139,569,1139,1139,455,455,1024,455,1706,1139,1139,1139,1139,682,1024,569,1139,1024,1479,1024,1024,1024,684,532,684,1196 };
+        static readonly int[] Bold = {
+            569,682,971,1139,1139,1821,1479,487,682,682,797,1196,569,682,569,569,1139,1139,1139,1139,1139,1139,1139,1139,1139,1139,682,682,1196,1196,1196,1251,
+            1997,1479,1479,1479,1479,1366,1251,1593,1479,569,1139,1479,1251,1706,1479,1593,1366,1593,1479,1366,1251,1479,1366,1933,1366,1366,1251,682,569,682,1196,1139,
+            682,1139,1251,1139,1251,1139,682,1251,1251,569,569,1139,569,1821,1251,1251,1251,1251,797,1139,682,1251,1139,1593,1139,1139,1024,797,573,797,1196 };
+        // each letter rounded up to a whole pixel, as a hinted font may draw it: never narrower than the game's
+        public static float Width(string s, int size, bool bold)
+        {
+            double w = 0;
+            foreach (char c in s ?? "") w += Math.Ceiling((c >= 32 && c < 127 ? (bold ? Bold : Plain)[c - 32] : c == '·' ? 682 : 2048) * size / 2048.0);
+            return (float)w;
+        }
     }
     public class GUISkin { public GUIStyle label = new GUIStyle(), box = new GUIStyle(); }
     public class GUIContent { public string text; public GUIContent(string t) { text = t; } }
@@ -103,7 +122,27 @@ namespace UnityEngine.InputSystem
     }
 }
 
-namespace _Project.Scripts.Player { public class Player : UnityEngine.MonoBehaviour { public bool Dead; } }
+// the game's states (read offline, build 27226147), and the bag with a chest's pane beside it
+public enum GameState
+{
+    None = 0, InGame = 1, Inventory = 2, CraftingMenu = 3, BuildingMenu = 4, SkillTree = 5, Pause = 6, HotbarSkills = 8, CharacterStats = 9, Settings = 10,
+    PlayerBaseInfo = 11, DeathScreen = 12, Map = 13, RadialMenu = 14, CompleteDemo = 15, Codex = 16, CompleteEarlyAccess = 17,
+}
+public enum CharacterWindowPage { Inventory = 0, HotbarSkills = 1, Stats = 2, SkillTree = 3 }
+public class BaseWindow { public T TryCast<T>() where T : class => this as T; }
+public class CharacterWindow : BaseWindow
+{
+    public GameManager Game; public readonly _Project.Scripts.UI.InventoryWindow Bag = new _Project.Scripts.UI.InventoryWindow();
+    public BaseWindow TrGetOpenedPage(CharacterWindowPage page) => page == CharacterWindowPage.Inventory && Game.GameState == GameState.Inventory ? Bag : null;
+}
+public class GameManager { public GameState GameState = GameState.InGame; public CharacterWindow CharacterWindow; public GameManager() { CharacterWindow = new CharacterWindow { Game = this }; } }
+namespace _Project.Scripts.UI { public class InventoryWindow : BaseWindow { public bool Chest; public bool IsAnyChestOpen() => Chest; } }
+
+namespace _Project.Scripts.Player
+{
+    public class Walking { public bool EnabledMove = true; }
+    public class Player : UnityEngine.MonoBehaviour { public bool Dead; public GameManager GameManager = new GameManager(); public Walking Movement = new Walking(); }
+}
 
 namespace Megame
 {
@@ -142,17 +181,19 @@ namespace GamesOMG.LordOfUndeadTeleport
         public static GamePlayer Player;
         public static readonly List<string> Trips = new List<string>();
         public static string Refuse;
-        public bool BringSquad; public float SquadRadius;
+        public bool BringSquad; public float SquadRadius; public string BackKey;
+        public static int Left;                             // how often a Return spot was dropped because another world came in
+        public void OtherWorld() { Left++; }
         public Teleporter(Log log) { }
         public static GamePlayer FindPlayer() => Player;
         public static bool Dead(GamePlayer p) => p != null && p.Dead;
-        public static string Blocked(GamePlayer p) => p == null ? "Load a world first." : p.Dead ? "You're dead. Nothing moved." : null;
+        public static string Blocked(GamePlayer p) => Refusal.Why(p);
         public static bool CanGoBack = true;
         public bool HasBack => CanGoBack;
         public bool Resolve(GamePlayer p, TpTarget t, out Vector3 land, out string why, bool floorOk = false)
         { land = new Vector3(t.X, t.Y ?? 0f, t.Z); why = Refuse; return Refuse == null; }
-        public string Go(GamePlayer p, Vector3 land, string label) { Trips.Add(label); p.transform.position = land; return label + ". F10 takes you back."; }
-        public string Back(GamePlayer p) { if (Blocked(p) != null) return Blocked(p); Trips.Add("back"); return "Back where you were. F10 again swaps back."; }
+        public string Go(GamePlayer p, Vector3 land, string label) { Trips.Add(label); p.transform.position = land; return label + ". " + BackKey + " takes you back."; }
+        public string Back(GamePlayer p) { if (Blocked(p) != null) return Blocked(p); Trips.Add("back"); return "Back where you were. " + BackKey + " again swaps back."; }
         public string Watch(GamePlayer p) => null;
     }
     internal static class EscGuard

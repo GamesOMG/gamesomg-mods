@@ -7,6 +7,7 @@
 // `top` down, and nothing else. The tick, the fold marks and the box lines are pictures made here, so no font has to carry
 // them. What you did last is in the two lines over the text box, never between the box and the list: the rows must not
 // move under the mouse while you tick.
+// 0.2.1: a name too wide for its line goes on over a second one (NameLines), so a row can be higher than the others.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -15,7 +16,7 @@ namespace GamesOMG.LordOfUndeadTeleport
 {
     internal sealed class Panel
     {
-        const float CaptionH = 24f, HeadH = 27f, PlaceH = 44f, TickW = 32f;
+        const float CaptionH = 24f, HeadH = 27f, PlaceH = 44f, NameH = 19f, TickW = 32f;
         public bool Open { get; private set; }
         public string Text = "";
         public string Status { get; private set; }
@@ -27,6 +28,8 @@ namespace GamesOMG.LordOfUndeadTeleport
         readonly List<float> heights = new List<float>();
         int drawer = -1;                   // the Found heading's row
         float room = 600f;                 // how high the list is, from the last drawing
+        float inner = 444f;                // how wide it is
+        readonly Dictionary<string, List<string>> names = new Dictionary<string, List<string>>();      // a name's lines, at this size
         readonly PlaceRows list;
         readonly Ticks ticks;
         KeyCode held = KeyCode.None;
@@ -46,6 +49,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         /// <summary>The rows as they stand (tests read them).</summary>
         internal IReadOnlyList<Row> Rows { get { Refresh(); return rows; } }
         internal int Top => top;
+        internal float Height(int i) { Refresh(); return heights[i]; }
 
         // opened again, the list is where you left it: the place you went to is still the picked row, ready to be ticked
         public void Show(string text = null)
@@ -154,7 +158,19 @@ namespace GamesOMG.LordOfUndeadTeleport
             box.padding = new RectOffset((int)(10 * scale), (int)(10 * scale), 0, 0);
         }
 
-        float HeightOf(Row r) => (r.Kind == RowKind.Place ? PlaceH : r.Kind == RowKind.Caption ? CaptionH : HeadH) * scale;
+        float HeightOf(Row r) => (r.Kind == RowKind.Place ? PlaceH + (Name(r).Count - 1) * NameH : r.Kind == RowKind.Caption ? CaptionH : HeadH) * scale;
+
+        float Inset(Row r) => r.InDrawer && r.Kind != RowKind.Drawer ? 12 * scale : 0f;
+        float NameRoom(Row r) => inner - Inset(r) - TickW * scale - 8 * scale;
+
+        // the lines a place's name takes here. Before the first drawing there is no font to measure with: one line, asked again then
+        List<string> Name(Row r)
+        {
+            string key = r.InDrawer ? r.P.Id + "+" : r.P.Id;
+            if (names.TryGetValue(key, out var l)) return l;
+            if (row == null) return new List<string> { r.Label };
+            return names[key] = NameLines.Of(r.P.Name, r.Label.Length > r.P.Name.Length ? r.P.Near : null, t => row.CalcSize(new GUIContent(t)).x, NameRoom(r));
+        }
 
         void Refresh()
         {
@@ -282,6 +298,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             float w = Mathf.Min(480f * scale, Screen.width * 0.9f), h = Screen.height, x0 = Screen.width - w, pad = 18f * scale;
             Tex(new Rect(x0, 0, w, h), bg);
             float x = x0 + pad, iw = w - 2 * pad, y = pad - 4 * scale;
+            if (Math.Abs(iw - inner) > 0.5f) { inner = iw; names.Clear(); rows = null; }      // another screen size: other letters, other line ends
             GUI.Label(new Rect(x, y, iw, 32 * scale), "GamesOMG Teleport", title); y += 33 * scale;
             if (Status != null && !StatusBad && Time.unscaledTime > statusUntil) Status = null;
             if (Status != null) GUI.Label(new Rect(x, y, iw, 40 * scale), Status, StatusBad ? statusBad : status);
@@ -360,7 +377,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         bool DrawRow(int i, float x, float y, float iw, Vector3? me, bool click, Event e, ref bool onTick)
         {
             var r = rows[i];
-            float rh = heights[i] - 2 * scale, inset = r.InDrawer && r.Kind != RowKind.Drawer ? 12 * scale : 0f;
+            float rh = heights[i] - 2 * scale, inset = Inset(r);
             var at = new Rect(x - 6 * scale, y, iw + 4 * scale, rh);
             if (i == Selected && r.Picks) Tex(at, rowSel);
             bool hit = click && at.Contains(e.mousePosition);
@@ -368,14 +385,12 @@ namespace GamesOMG.LordOfUndeadTeleport
             else if (r.P != null)
             {
                 Tex(new Rect(x + inset, y + 4 * scale, 18 * scale, 18 * scale), r.InDrawer ? tickOn : tickOff);
-                float tx = x + inset + TickW * scale, tw = iw - inset - TickW * scale - 8 * scale;
-                // a name too wide for its line gives its "near" to the line under it
-                bool split = r.Label.Length > r.P.Name.Length && row.CalcSize(new GUIContent(r.Label)).x > tw;
-                GUI.Label(new Rect(tx, y + 1 * scale, tw, 22 * scale), split ? r.P.Name : r.Label, row);
+                float tx = x + inset + TickW * scale, tw = NameRoom(r), ty = y + 1 * scale;
+                foreach (var part in Name(r)) { GUI.Label(new Rect(tx, ty, tw, 22 * scale), part, row); ty += NameH * scale; }
                 // under its own heading the layer's name would say it twice
-                string sub = string.Join(" · ", Parts(split ? "near " + r.P.Near : null, Text.Trim().Length > 0 ? r.P.LayerName : null, r.P.Region,
+                string sub = string.Join(" · ", Parts(Text.Trim().Length > 0 ? r.P.LayerName : null, r.P.Region,
                     me.HasValue ? Places.Away(me.Value.x, me.Value.z, r.P.X, r.P.Z) : null));
-                GUI.Label(new Rect(tx, y + 21 * scale, tw, 20 * scale), sub, rowSub);
+                GUI.Label(new Rect(tx, ty + 1 * scale, tw, 20 * scale), sub, rowSub);
                 if (hit) onTick = e.mousePosition.x < tx - 4 * scale;
             }
             else

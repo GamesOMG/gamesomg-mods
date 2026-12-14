@@ -21,8 +21,9 @@ namespace GamesOMG.LordOfUndeadTeleport
         void Call(string m) => typeof(Behaviour).GetMethod(m, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(B, null);
 
         // a game start: a fresh plugin on the same config folder
-        public Rig(List<Place> places)
+        public Rig(List<Place> places, KeyCode back = KeyCode.F10)
         {
+            Owner.BackKeyCode = back;
             Owner.PlaceList = places;
             Behaviour.Owner = Owner;
             GUIUtility.systemCopyBuffer = ""; Teleporter.Trips.Clear(); Teleporter.Refuse = null; EscGuard.Held = 0; EscGuard.BoxOpen = false;
@@ -92,8 +93,11 @@ namespace GamesOMG.LordOfUndeadTeleport
                 List(check, places);
                 Found(check, places, made);
                 Keys(check, places);
+                Windows(check, places);
+                if (picture != "--no-names") Names(check, places, made);      // plant.py: the long part, for the breaks it has nothing to say about
                 Files(check, places, made);
-                if (picture == "--points") Points(places, made); else if (picture != null) Picture(places, picture, made);
+                Return(check, places, made);
+                if (picture == "--points") Points(places, made); else if (picture != null && picture != "--no-names") Picture(places, picture, made);
             }
             finally { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); }       // our own folder, made above
         }
@@ -139,8 +143,8 @@ namespace GamesOMG.LordOfUndeadTeleport
                     var log = g.Paint();
                     float s = Rig.Scale, foot = log.First(d => d.Text != null && d.Text.StartsWith("Back (")).R.y - 8 * s, start = log.First(d => d.Kind == "box").R.y + 41 * s;
                     var drawn = log.Where(d => d.Kind == "label" && names.Contains(d.Text) && d.Style.fontStyle == FontStyle.Bold && d.R.y > start - 1 && d.R.height < 23 * s).ToList();
-                    int fits = 0; float y = start;
-                    foreach (var r in g.Rows.Skip(g.P.Top)) { y += (r.P != null ? 44 : r.Kind == RowKind.Caption ? 24 : 27) * s; if (y > foot + 0.1f) break; if (r.P != null) fits++; }
+                    int fits = 0; float y = start; var all = g.Rows;
+                    for (int i = g.P.Top; i < all.Count; i++) { y += g.P.Height(i); if (y > foot + 0.1f) break; if (all[i].P != null) fits++; }
                     fit &= drawn.Count > 8 && drawn.Count < 40 && drawn.All(d => d.R.y + d.R.height <= foot);
                     full &= fits == drawn.Count;
                     boxed &= Rig.Boxes(log).Count == drawn.Count;
@@ -235,12 +239,47 @@ namespace GamesOMG.LordOfUndeadTeleport
             check(g.Rows.Count(r => r.P != null) == places.Count(p => p.Region == "Swamp") && g.Rows.Count > 300, "a search shows every match, however many (" + g.Rows.Count + ")");
             var longest = places.OrderByDescending(p => p.Title.Length).First();
             g.Key(KeyCode.Delete); g.Text(longest.Name.Split(',')[0]);
-            check(longest.Title.Length > 55 && g.Find(longest.Title) == null && g.Find(longest.Name) != null && g.Paint().Any(d => d.Text != null && d.Text.StartsWith("near " + longest.Near + " · ")), "a name too wide for the box gives its \"near\" to the line under it: " + longest.Title);
+            check(longest.Title.Length > 55 && g.Find(longest.Title) == null && g.Find(longest.Name) != null && g.Find("near " + longest.Near) is Drawn near && near.Style == g.Find(longest.Name).Style, "a name too wide for its line goes on over a second one: " + longest.Title);
             check(Faint(g) == null, "a search: every word is readable, on the picked row too: " + Faint(g));
             g.Key(KeyCode.Delete); g.Text("zzzz");
             check(g.Paint().Any(d => d.Text == "No place matches."), "nothing matches: the box says so");
             Teleporter.Trips.Clear(); g.Key(KeyCode.Return);
             check(Teleporter.Trips.Count == 0 && g.P.StatusBad && g.P.Status != null && g.P.Status.Contains("zzzz"), "nothing matches: Enter goes nowhere and says why");
+        }
+
+        // a chest, a workbench or the base's window is open: no trip of any kind, and the words say what to do. The others don't mind
+        static void Windows(Action<bool, string> check, List<Place> places)
+        {
+            const string Close = "Close the game's window first. Nothing moved.";
+            World(23, "windows", new DateTime(2026, 12, 14, 1, 2, 3, DateTimeKind.Utc));
+            var g = new Rig(places); var game = Teleporter.Player.GameManager;
+            string Try()                                     // the Return key, a copied line, a place in the box: how many went, and what was said
+            {
+                Teleporter.Trips.Clear(); var said = new List<string>();
+                string Line() => g.Paint().Where(d => d.Text != null && (d.Text.Contains("Nothing moved.") || d.Text.Contains("takes you back.") || d.Text.Contains("swaps back."))).Select(d => d.Text.Replace("GamesOMG Teleport: ", "")).FirstOrDefault();
+                g.Key(KeyCode.F10); said.Add(Line());
+                GUIUtility.systemCopyBuffer = "/tp 1651 10 996"; Teleporter.Player.transform.position = new Vector3(0, 0, 0); g.Key(KeyCode.F7); GUIUtility.systemCopyBuffer = ""; said.Add(Line());
+                g.Open(); g.Key(KeyCode.Delete); g.Text("copper mine"); g.Key(KeyCode.Return); said.Add(g.P.Open ? g.P.Status : Line());
+                if (g.P.Open) g.Key(KeyCode.F7);
+                return Teleporter.Trips.Count + ": " + string.Join(" / ", said.Distinct());
+            }
+            // the game locks your movement in these by itself; the end of a stagger lifts that, so each is tried free as well
+            foreach (GameState s in Enum.GetValues(typeof(GameState)))
+            {
+                game.GameState = s; string got = Try();
+                if (s == GameState.CraftingMenu || s == GameState.PlayerBaseInfo) check(got == "0: " + Close, "a window that belongs to a place (" + s + "): no trip, stagger or not, and the words say so: " + got);
+                else check(got.StartsWith("3: ") && !got.Contains(Close), "nothing that belongs to a place is open (" + s + "): all three trips go: " + got);
+            }
+            game.GameState = GameState.Inventory; game.CharacterWindow.Bag.Chest = true; string chest = Try();
+            check(chest == "0: " + Close, "a chest open beside the bag: no trip, stagger or not: " + chest);
+            Teleporter.Player.Movement.EnabledMove = false; chest = Try(); check(chest == "0: " + Close, "a chest, and the game's own lock on: the same words: " + chest);
+            game.GameState = GameState.SkillTree; Teleporter.Player.Movement.EnabledMove = true; chest = Try(); check(chest.StartsWith("3: "), "another page of the same window, the chest shut behind it: the trips go: " + chest);
+            game.CharacterWindow.Bag.Chest = false; game.GameState = GameState.Pause; Teleporter.Player.Movement.EnabledMove = false; string held = Try();
+            check(held.StartsWith("0: The game has your movement locked right now"), "paused or staggered: the words from before: " + held);
+            Teleporter.Player.Movement.EnabledMove = true; game.GameState = GameState.CraftingMenu; Teleporter.Player.Dead = true; g.Key(KeyCode.F10);
+            check(g.Paint().Any(d => d.Text != null && d.Text.Contains("You're dead. Nothing moved.")), "dead: that is what it says, not the window"); Teleporter.Player.Dead = false;
+            Teleporter.Player.GameManager = null; string blind = Try();
+            check(blind.StartsWith("3: "), "a game that can't be asked: the trips go, as before: " + blind);
         }
 
         static void Keys(Action<bool, string> check, List<Place> places)
@@ -368,6 +407,104 @@ namespace GamesOMG.LordOfUndeadTeleport
         {
             var hl = g.Paint().Where(d => d.Kind == "tex" && d.Tex.W == 1 && d.R.height > 20 && d.R.height < 60 && d.R.width > 300).ToList();
             return hl.Count == 1 && g.Paint().Any(d => d.Kind == "label" && d.Text == g.Rows[g.P.Selected].Label && Math.Abs(d.R.y - hl[0].R.y) < 3);
+        }
+
+        // every name there is, whole, wherever it can be shown: the list, a search (the layer's name is under it then), the drawer
+        // (12 further in), on every kind of screen, from as far away as the distance gets long
+        static void Names(Action<bool, string> check, List<Place> places, DateTime made)
+        {
+            // two worlds: nothing ticked in the one, everything in the other
+            World(5, "names, all found", made.AddDays(3));
+            var g = new Rig(places);
+            g.Open();
+            File.WriteAllLines(g.T.FilePath, new[] { Ticks.Head }.Concat(places.Select(p => p.Id)));
+            Teleporter.Player.transform.position = new Vector3(-900, 0, -900);
+            string cut = null, under = null, over = null, high = null; int two = 0, seen = 0;
+            var layers = places.Select(p => p.LayerName).Distinct().ToList();
+
+            void Page(string where)
+            {
+                var log = g.Paint(); var rows = g.Rows; float s = Rig.Scale;
+                float y = log.First(d => d.Kind == "box").R.y + 41 * s, foot = log.First(d => d.Text != null && d.Text.StartsWith("Back")).R.y - 8 * s;
+                for (int i = g.P.Top; i < rows.Count && y + g.P.Height(i) <= foot + 0.1f; y += g.P.Height(i), i++)
+                {
+                    if (rows[i].P == null) continue;
+                    string who = where + ": " + rows[i].Label;
+                    var mine = log.Where(d => d.Kind == "label" && d.R.y >= y - 0.1f && d.R.y < y + g.P.Height(i) - 0.1f && d.Style.alignment == TextAnchor.UpperLeft).ToList();
+                    var name = mine.Where(d => d.Style.fontStyle == FontStyle.Bold).ToList(); var sub = mine.Where(d => d.Style.fontStyle != FontStyle.Bold).ToList();
+                    float Wide(Drawn d) => Arial.Width(d.Text, d.Style.fontSize, d.Style.fontStyle == FontStyle.Bold);
+                    seen++;
+                    if (string.Join(" ", name.Select(d => d.Text)) != rows[i].Label.Replace(name.Count > 1 ? " · near " : "\0", " near ") || name.Any(d => Wide(d) > d.R.width)) cut ??= who;
+                    if (sub.Count != 1 || Wide(sub[0]) > sub[0].R.width || !sub[0].Text.Contains(" km ")) under ??= who + " (" + string.Join(" | ", sub.Select(d => d.Text)) + ")";
+                    var lines = name.Concat(sub).OrderBy(d => d.R.y).ToList();
+                    for (int k = 0; k < lines.Count; k++)
+                        if (lines[k].R.y + lines[k].Style.fontSize * 1.15f > (k + 1 < lines.Count ? lines[k + 1].R.y : y + g.P.Height(i)) + 0.1f) over ??= who;
+                    bool fits = Arial.Width(rows[i].Label, name.Count > 0 ? name[0].Style.fontSize : 1, true) <= (name.Count > 0 ? name[0].R.width : 0);
+                    if (fits != (name.Count == 1) || fits != (Math.Abs(g.P.Height(i) - 44 * s) < 0.1f)) high ??= who;
+                    if (name.Count > 1) two++;
+                }
+            }
+            void All(string where)
+            {
+                for (int k = 0; k < 400; k++)
+                {
+                    Page(where);
+                    int was = g.P.Top;
+                    for (int w = 0; w < 4; w++) g.Wheel(1);
+                    if (g.P.Top == was) break;
+                }
+            }
+
+            foreach (var (w, h) in new[] { (1920, 1080), (500, 1080), (1280, 720), (800, 600), (2560, 1440), (3840, 2160) })
+            {
+                Screen.width = w; Screen.height = h;
+                g.Open(); g.P.Reset();
+                foreach (bool ticked in new[] { false, true })
+                {
+                    World(ticked ? 5 : 4, "names", made.AddDays(3));
+                    g.T.Use("another"); g.Again();
+                    foreach (var l in layers) { g.Key(KeyCode.Delete); g.Text(l); All(w + "x" + h + (ticked ? ", a search in the drawer" : ", a search")); }
+                    g.Key(KeyCode.Delete);
+                }
+            }
+            Screen.width = 1920; Screen.height = 1080;
+            World(4, "names", made.AddDays(3));
+            g.Again(); g.P.Reset();
+            foreach (var l in layers) { for (int k = 0; k < 900 && g.Find(l) == null; k++) g.Wheel(1); g.ClickOn(l); }
+            for (int k = 0; k < 700; k++) g.Wheel(-1);
+            All("the list");
+            check(cut == null && seen > places.Count * 10, "no name is cut, in the list, a search or the drawer, on any screen (" + seen + " rows looked at): " + cut);
+            check(under == null, "the line under a name is whole too, the distance with it: " + under);
+            check(over == null, "no line of a row runs into the next: " + over);
+            check(high == null && two > 0, "only a name too wide for its line takes a second one (" + two + " did): " + high);
+            float Five(string t) => t.Length * 5;
+            check(NameLines.Of("Enraged Berserker Spirit", "Troll pyramid", Five, 100).SequenceEqual(new[] { "Enraged Berserker", "Spirit", "near Troll pyramid" }), "a name too wide even by itself goes on at a space");
+            check(string.Concat(NameLines.Of("Donaudampfschifffahrtsgesellschaft", null, Five, 60)) == "Donaudampfschifffahrtsgesellschaft" && NameLines.Of("Donaudampfschifffahrtsgesellschaft", null, Five, 60).All(t => Five(t) <= 60), "one word wider than the box goes on too");
+        }
+
+        // the Return spot belongs to its world (seen in the game 13 Dec 2026: F10 in a second world went to the first one's spot), and
+        // the words name the key you set
+        static void Return(Action<bool, string> check, List<Place> places, DateTime made)
+        {
+            World(21, "one", made);
+            var g = new Rig(places); Teleporter.Left = 0;
+            GUIUtility.systemCopyBuffer = "/tp 1651 10 996"; g.Key(KeyCode.F7); GUIUtility.systemCopyBuffer = "";
+            g.Key(KeyCode.F10); World(21, "renamed", made); g.Key(KeyCode.F10); UnityEngine.Object.Scene.Clear(); g.Key(KeyCode.F10);
+            check(Teleporter.Trips.Count == 4 && Teleporter.Left == 0, "the same world: the Return spot stays (" + Teleporter.Trips.Count + " trips, dropped " + Teleporter.Left + ")");
+            World(22, "two", made); g.Key(KeyCode.F10);
+            check(Teleporter.Left == 1, "another world: the Return spot of the last one is dropped before F10 goes anywhere (" + Teleporter.Left + ")");
+            World(21, "renamed", made); g.Open();
+            check(Teleporter.Left == 2, "and before the box offers it"); g.Key(KeyCode.F7);
+
+            g = new Rig(places); Teleporter.Left = 0;           // the box never opened in the first world, only a copied line
+            GUIUtility.systemCopyBuffer = "/tp 1651 10 996"; g.Key(KeyCode.F7); GUIUtility.systemCopyBuffer = "";
+            World(22, "two", made); g.Key(KeyCode.F10);
+            check(Teleporter.Left == 1, "another world after a copied line alone: the Return spot is dropped too (" + Teleporter.Left + ")");
+
+            g = new Rig(places, KeyCode.F9);
+            GUIUtility.systemCopyBuffer = "/tp 1651 10 996"; g.Key(KeyCode.F7); GUIUtility.systemCopyBuffer = "";
+            check(g.Paint().Any(d => d.Text != null && d.Text.EndsWith("F9 takes you back.")), "a teleport names the Return key you set");
+            g.Key(KeyCode.F9); check(g.Paint().Any(d => d.Text != null && d.Text.EndsWith("F9 again swaps back.")), "and so does going back");
         }
 
         static void Files(Action<bool, string> check, List<Place> places, DateTime made)

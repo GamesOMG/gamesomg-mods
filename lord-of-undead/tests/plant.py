@@ -34,7 +34,7 @@ PLANTS = [
     (P, 'if (drawer >= end)\n', 'if (drawer >= end && end < 0)\n', 'the list is longer than the screen: the Found heading still shows'),
     (R, 'if (f > 0) rows.Insert(head', 'rows.Insert(head', 'the drawer opened: the same heading, only that one'),
     (R, 'foreach (var p in l.Places)\n                {\n                    if (!ticked(p.Id)) continue;', 'for (int z = l.Places.Count - 1; z >= 0; z--)\n                {\n                    var p = l.Places[z]; if (!ticked(p.Id)) continue;', 'found places keep their original order'),
-    (P, 'r.Label, row);', 'r.Label, r.InDrawer ? rowSub : row);', 'a found place is drawn like any other'),
+    (P, 'part, row); ty', 'part, r.InDrawer ? rowSub : row); ty', 'a found place is drawn like any other'),
     (P, 'r.InDrawer ? tickOn : tickOff', 'tickOff', 'its box has the tick in it'),
     (T, 'bool on = !ids.Remove(id);', 'bool on = true;', 'unticked: back in the list at its old place'),
     (R, 'if (f == l.Places.Count) continue;', '', 'every camp ticked: its heading is gone'),
@@ -71,11 +71,34 @@ PLANTS = [
     (B, 'if (panel.Open && p == null) ClosePanel();', '', 'left the world with the box open'),
     # seen in the game, 13 Dec 2026
     (P, 'st.normal.textColor = Ask(c);', 'st.normal.textColor = c;', 'every word is readable on the screen'),
-    (P, 'r.Label.Length > r.P.Name.Length && row.CalcSize', 'false && row.CalcSize', 'a name too wide for the box'),
     (B, 'if (isDead && !wasDead && panel.Open) ClosePanel();', '', 'you died with the box open'),
     (B, 'if (isDead && !wasDead && panel.Open) ClosePanel();', 'if (isDead && panel.Open) ClosePanel();', 'dead: F7 still opens the list'),
     (B, 'Say(tp.Back(p), no);', 'Say(tp.Back(p));', 'nowhere to go back to'),
     (L, 'string dist = m >= 1000 ?', 'string dist = d >= 1000 ?', 'just short of a kilometre'),
+    # names, never cut (0.2.1)
+    (R, 'if (wide(whole) <= room) {', 'if (true) {', 'no name is cut'),
+    (R, 'if (near != null) Break("near " + near, wide, room, lines);', '', 'no name is cut'),
+    (P, 'PlaceH + (Name(r).Count - 1) * NameH', 'PlaceH', 'no line of a row runs into the next'),
+    (P, 'inner = iw; names.Clear(); rows = null; }', 'inner = iw; }', 'no name is cut'),
+    (P, 'Parts(Text.Trim().Length > 0 ? r.P.LayerName : null, r.P.Region,', 'Parts(Text.Trim().Length > 0 ? r.P.LayerName : null, "near " + r.P.Near, r.P.Region,', 'the line under a name is whole too'),
+    (R, 'if (line.Length > 0 && wide(more) > room)', 'if (false)', 'a name too wide even by itself goes on at a space'),
+    (R, 'while (line.Length > 1 && wide(line) > room)', 'while (false)', 'one word wider than the box'),
+    # the Return spot and its key
+    (B, 'if (world != null && key != world) tp.OtherWorld(); ', '', 'another world: the Return spot'),
+    (B, 'if (world != null && key != world) tp.OtherWorld(); ', 'if (world != null) tp.OtherWorld(); ', 'the same world: the Return spot stays'),
+    (B, '            UseWorld();                       // the Return', '            // the Return', 'another world after a copied line alone'),
+    (B, 'void GoBack()\n        {\n            UseWorld();', 'void GoBack()\n        {', 'another world: the Return spot'),
+    (B, ', BackKey = o.BackKeyCode.ToString() };', ', BackKey = "F10" };', 'a teleport names the Return key you set'),
+    # a window that belongs to a place is open
+    ('Refusal.cs', 'if (Window(p)) return "Close', 'if (false) return "Close', 'a window that belongs to a place (CraftingMenu)'),
+    ('Refusal.cs', ' || state == global::GameState.PlayerBaseInfo', '', 'a window that belongs to a place (PlayerBaseInfo)'),
+    ('Refusal.cs', 'state == global::GameState.CraftingMenu || ', '', 'a window that belongs to a place (CraftingMenu)'),
+    ('Refusal.cs', 'if (state != global::GameState.Inventory || game', 'if (state == global::GameState.Map) return true; if (state != global::GameState.Inventory || game', 'nothing that belongs to a place is open (Map)'),
+    ('Refusal.cs', 'return bag != null && bag.IsAnyChestOpen();', 'return bag != null;', 'nothing that belongs to a place is open (Inventory)'),
+    ('Refusal.cs', 'return bag != null && bag.IsAnyChestOpen();', 'return false;', 'a chest open beside the bag'),
+    ('Refusal.cs', 'p.Movement != null && !p.Movement.EnabledMove', 'false', 'paused or staggered'),
+    ('Refusal.cs', '            if (Teleporter.Dead(p)) return "You\'re dead. Nothing moved.";\n', '', 'dead: that is what it says'),
+    ('Refusal.cs', 'if (game == null) return false;', 'if (game == null) return true;', "a game that can't be asked"),
     # the file
     (T, '"found-" + world + ".txt"', '"found-all.txt"', 'another world has its own list'),
     (T, '(made != null ? "-" + made : "")', '""', "a new world in a deleted world's slot"),
@@ -91,7 +114,8 @@ PLANTS = [
 ]
 
 
-WORKERS = 4
+WORKERS = 8
+NAMES = ('no name is cut', 'the line under a name', 'no line of a row', 'only a name too wide', 'a name too wide even', 'one word wider')     # the checks of PanelTests.Names
 
 
 def copy(tmp):
@@ -99,12 +123,12 @@ def copy(tmp):
         shutil.copytree(os.path.join(MOD, d), os.path.join(tmp, d), ignore=shutil.ignore_patterns('bin', 'obj'))
 
 
-def run(tmp):
+def run(tmp, names=True):
     quiet = {'capture_output': True, 'text': True, 'encoding': 'utf-8', 'errors': 'replace', 'creationflags': 0x4000 if os.name == 'nt' else 0}   # below normal priority
     b = subprocess.run(['dotnet', 'build', os.path.join(tmp, 'tests'), '-v', 'q', '--nologo', '-nodeReuse:false', '-p:UseSharedCompilation=true'], **quiet)
     if b.returncode:
         return b.returncode, b.stdout + b.stderr
-    r = subprocess.run([os.path.join(tmp, 'tests', 'bin', 'Debug', 'net8.0', 'Tests.exe')], env=dict(os.environ, TMP=tmp, TEMP=tmp), **quiet)
+    r = subprocess.run([os.path.join(tmp, 'tests', 'bin', 'Debug', 'net8.0', 'Tests.exe')] + ([] if names else ['--no-names']), env=dict(os.environ, TMP=tmp, TEMP=tmp), **quiet)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -118,7 +142,7 @@ def plant(tmp, case):
         return 'STALE    %s: the line to break is there %d times: %s' % (name, text.count(old), old[:70])
     try:
         open(path, 'w', encoding='utf-8', newline='').write(text.replace(old, new))
-        code, out = run(tmp)
+        code, out = run(tmp, want.startswith(NAMES))
     finally:
         open(path, 'w', encoding='utf-8', newline='').write(good)
     fails = [l[5:] for l in out.splitlines() if l.startswith('FAIL ')]
