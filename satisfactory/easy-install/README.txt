@@ -7,7 +7,8 @@ INSTALL
    Bought it on the Epic Games Store? Library, the three dots on Satisfactory, Manage, then the folder icon beside
    Installation.
 2. Open this zip, press Ctrl+A and drag it all onto an empty spot in the game folder's window, not onto a folder in it.
-   Windows asks for permission: Continue. Windows asks to replace files: you already have SML, choose Skip.
+   Windows asks for permission: Continue. Windows asks to replace files: choose Replace. That is how you update.
+   (Run other mods with a newer SML than {SML_VERSION}? Take the -Windows.zip instead, see below.)
    You now have FactoryGame\Mods\SML and FactoryGame\Mods\GamesOMGTeleport.
 3. Start the game, load a world, press F9. F10 takes you back, and after a death back to your crate.
 
