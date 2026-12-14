@@ -19,9 +19,6 @@ console spawns items and switches god mode on, nothing more). As far as we can f
 [Releases](https://github.com/GamesOMG/gamesomg-mods/releases) (tag `lord-of-undead-teleport-v<version>`). Step-by-step
 install and use guide: [gamesomg.com/lord-of-undead-teleport-mod/](https://gamesomg.com/lord-of-undead-teleport-mod/).
 
-**0.2.0 is not released yet.** The version you can download is 0.1.0: it has the search, not the list, the ticks or the Found
-drawer.
-
 **Tested in game (0.2.0):** on build 27226147 (Update #7), 2026-12-13, solo, in English: installed over 0.1.0, the headings, the search, ticking
 with Tab and with a click, the Found drawer, the ticks after a restart, each world with its own, a `/tp` line, F10, minions coming
 along, Copy where I stand, Esc without the game's pause menu, and the three new places (the Ponds, the Spider queen's lair cave, the Low
