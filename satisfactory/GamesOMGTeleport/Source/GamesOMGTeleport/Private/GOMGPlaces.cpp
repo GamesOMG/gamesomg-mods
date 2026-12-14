@@ -1,5 +1,7 @@
 #include "GOMGPlaces.h"
 
+#include "GOMGRowText.h"
+
 #include "Resources/FGItemDescriptor.h"
 #include "Resources/FGResourceNode.h"
 #include "FGSchematic.h"
@@ -17,7 +19,7 @@ namespace
 	struct FGroupLabel { const TCHAR* English; const TCHAR* Namespace; const TCHAR* Key; };
 	const FGroupLabel GROUP_LABEL[] = {
 		{ TEXT("Alien artifacts"), TEXT("MAM_Data"), TEXT("Categories/AlienTechnology") },          // "Alien Technology"
-		{ TEXT("Hard drives & tapes"), TEXT("MAM_Data"), TEXT("Categories/HardDrive") },             // "Hard Drives"
+		{ TEXT("Hard Drives & loot"), TEXT("MAM_Data"), TEXT("Categories/HardDrive") },              // "Hard Drives"
 		{ TEXT("Power Slugs"), TEXT("MAM_Data"), TEXT("Categories/PowerSlugs") },                     // "Power Slugs"
 		{ TEXT("Resource nodes"), TEXT("Map_UI"), TEXT("MapMenu/Filter/Categories/Resources") },     // the in-game map's "Resources"
 		{ TEXT("Resource wells"), nullptr, nullptr },
@@ -125,6 +127,14 @@ namespace GOMGPlaces
 	bool HasNoLanding(int32 Index) { return GOMG_PLACES[Index].LandKind == 2; }
 	FVector LandingOf(int32 Index) { const FGOMGPlaceDef& P = GOMG_PLACES[Index]; return FVector(P.LX, P.LY, P.LZ); }
 	EGOMGTick TickOf(int32 Index) { return GOMG_CATS[GOMG_PLACES[Index].Cat].Tick; }
+	bool IsStack(int32 Index) { return TickOf(Index) == EGOMGTick::Taken; }
+	bool IsNamed(int32 Index) { return TickOf(Index) == EGOMGTick::Taken || TickOf(Index) == EGOMGTick::Schematic; }
+
+	const char* StackActor(int32 Index)
+	{
+		const int32 A = GOMG_PLACES[Index].Aux0;
+		return IsStack(Index) && A >= 0 && A < (int32)UE_ARRAY_COUNT(GOMG_ACTORS) ? GOMG_ACTORS[A] : nullptr;
+	}
 
 	FText GameText(const TCHAR* Namespace, const TCHAR* Key, const TCHAR* English, const TCHAR* WrongIn)
 	{
@@ -151,6 +161,8 @@ namespace GOMGPlaces
 		const FGOMGCatDef& C = GOMG_CATS[CatIndex];
 		if (FCString::Strcmp(C.Key, TEXT("tapes")) == 0) return FText::FromString(TEXT("Boombox tapes & cosmetics"));
 		if (FCString::Strcmp(C.Key, TEXT("start")) == 0) return GroupName(5);
+		// the map's "Item stacks"; the game's nearest word for them in another language is its "Parts"
+		if (FCString::Strcmp(C.Key, TEXT("items")) == 0) return GameText(TEXT("Codex_UI"), TEXT("Recipes/Categories/Parts"), TEXT("Item stacks"));
 		if (UClass* Cls = LoadClassCached(C.NameClass))
 		{
 			const FText Name = UFGItemDescriptor::GetItemName(Cls);
@@ -169,7 +181,18 @@ namespace GOMGPlaces
 	UClass* PathClass(int32 PathIndex)
 	{
 		if (PathIndex < 0 || PathIndex >= (int32)UE_ARRAY_COUNT(GOMG_PATHS)) return nullptr;
-		return LoadClassCached(GOMG_PATHS[PathIndex]);
+		return LoadClassCached(GOMG_PATHS[PathIndex].Class);
+	}
+
+	FText PathName(int32 PathIndex, bool bSchematic)
+	{
+		if (PathIndex < 0 || PathIndex >= (int32)UE_ARRAY_COUNT(GOMG_PATHS)) return FText();
+		if (UClass* Cls = PathClass(PathIndex))
+		{
+			const FText Name = bSchematic ? UFGSchematic::GetSchematicDisplayName(Cls) : UFGItemDescriptor::GetItemName(Cls);
+			if (!Name.ToString().TrimStartAndEnd().IsEmpty()) return Name;
+		}
+		return FText::FromString(GOMG_PATHS[PathIndex].English);
 	}
 
 	FText PlaceDetail(int32 Index)
@@ -178,12 +201,8 @@ namespace GOMGPlaces
 		const FString Key = GOMG_CATS[P.Cat].Key;
 		if (Key == TEXT("pod"))
 		{
-			if (P.Aux0 == 1)
-			{
-				UClass* Item = PathClass(P.Aux1);
-				return FText::Format(FText::FromString(TEXT("{0} × {1}")), FText::AsNumber(P.Aux2),
-					Item ? UFGItemDescriptor::GetItemName(Item) : FText::FromString(TEXT("?")));
-			}
+			// one cost, never two: a pod's cost has one type (EFGDropPodUnlockCostType)
+			if (P.Aux0 == 1) return FText::Format(FText::FromString(TEXT("{0} × {1}")), FText::AsNumber(P.Aux2), PathName(P.Aux1, false));
 			if (P.Aux0 == 2)
 			{
 				FNumberFormattingOptions O; O.MaximumFractionalDigits = 1;
@@ -191,11 +210,8 @@ namespace GOMGPlaces
 			}
 			return FText::FromString(TEXT("Opens free"));
 		}
-		if (Key == TEXT("tapes"))
-		{
-			UClass* Sch = PathClass(P.Aux1);
-			return Sch ? UFGSchematic::GetSchematicDisplayName(Sch) : FText();
-		}
+		if (Key == TEXT("tapes")) return PathName(P.Aux1, true);
+		if (Key == TEXT("items")) return FText::Format(FText::FromString(TEXT("{0} × {1}")), FText::AsNumber(P.Aux2), PathName(P.Aux1, false));
 		if (GOMG_CATS[P.Cat].Group == 3) return Purity(P.Aux0);   // nodes + geysers
 		if (GOMG_CATS[P.Cat].Group == 4)                            // wells: the core; its nodes by purity
 		{
@@ -212,8 +228,8 @@ namespace GOMGPlaces
 	FText PlaceSearchText(int32 Index)
 	{
 		const FGOMGPlaceDef& P = GOMG_PLACES[Index];
-		const FString S = (CatName(P.Cat).ToString() + TEXT(" ") + RegionName(P.Region).ToString() + TEXT(" ")
-			+ PlaceDetail(Index).ToString() + TEXT(" ") + IdOf(Index)).ToLower();
+		const FString S = GOMGRows::Lower(CatName(P.Cat).ToString() + TEXT(" ") + RegionName(P.Region).ToString() + TEXT(" ")
+			+ PlaceDetail(Index).ToString() + TEXT(" ") + IdOf(Index));
 		return FText::FromString(S);
 	}
 

@@ -1,8 +1,31 @@
 # Changelog: GamesOMG Teleport for Satisfactory
 
-## Next (not released yet)
-- **1.1.1 tested in game on 1.2.5.2, FICSMAS (Steam build 27064678)**, the only game update since 1.2.5.1: no new version needed.
+## 1.2.0 (2026-12-13)
+Played in the game on 13 Dec 2026 (1.2.5.2, build 523335): solo, and as a guest on a dedicated server. No item stack has a
+landing yet.
+- **A hard drive says what it needs, whole.** 1.1 put the need and the distance on one line and cut what didn't fit, need first:
+  "5 × Modular Frame · 1.2 km" came out as "1.2 km". The need now has its own line under the region, wrapped when your language
+  needs the room, and nothing is cut off it. If something has to give way it's the distance. The hard drive with no landing says
+  what it needs too.
+- The same for the rest: a tape's region and a well's nodes are there in full, and in Nearest or a search every row says which
+  layer it's from.
+- **Item stacks.** The loose parts and gear lying around the crash sites are a layer of their own under Hard Drives & loot (the
+  map's name for that heading): "30 × Computer", the region, how far. Search "computer" or "heavy modular frame". Off in Nearest
+  until you tick the layer. A stack you've picked up goes to Found by itself.
+- **Back to where you died.** Die, respawn, and a line says "Press F10 to go back to where you died" (or the key you set). The
+  same button is first in the F9 list. It puts you beside the crate with your things, not on it; no crate, and it's the spot
+  itself, or the last safe ground when there's nothing to stand on. It's kept with the world until you've been back or died
+  again. Your Return spot is the one you had before you died. In co-op it's your own death only.
+- **A teleport waits while the game is paused.** In single player the world doesn't load around you in the pause menu, so a trip
+  that started or finished there could set you down inside a hill. The two keys do nothing in that menu now, and a trip you
+  pause goes on when you do.
+- **Search takes your words in any order:** "hard drive modular frame" finds every hard drive that wants one. It no longer minds
+  capitals in Russian, Greek and every other alphabet (1.1 only knew A to Z), and the list starts at the nearest match.
+- The line under "Places", the headings and the Return button's line are there in full: nothing ends in "…" because a name is long.
 - **The new GamesOMG logo.** The header's mark is the G Emblem the site has worn since 11-22, not the old gear.
+- Your ticks, notes, saved places and settings from 1.1.1 carry over: the file is the same version and every place keeps its id.
+  Everyone on a server updates together: a server on another version can't tick your list.
+- 1.1.1 works on 1.2.5.2, FICSMAS (Steam build 27064678), the only game update since 1.2.5.1.
 
 ## 1.1.1
 Fixes from the first in-game runs of 1.1.0.

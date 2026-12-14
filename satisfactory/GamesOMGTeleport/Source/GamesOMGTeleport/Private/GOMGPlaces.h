@@ -10,6 +10,8 @@ enum class EGOMGTick : uint8
 	Pickup,     // the game's destroyed-pickup set, by mItemPickupGuid (slugs, Somersloops, Mercer Spheres)
 	DropPod,    // the game's looted-drop-pod set, by mDropPodGuid (hard drives)
 	Schematic,  // the schematic the pickup unlocks is bought (boombox tapes, the cosmetic helmet)
+	Taken,      // the save's list of actors taken from each level, by the actor's name (item stacks: the game leaves them out
+	            // of its destroyed-pickup set)
 };
 
 struct FGOMGCatDef
@@ -24,6 +26,12 @@ struct FGOMGRegionDef
 {
 	const TCHAR* English;
 	const TCHAR* AreaClass;   // a map-area class; its display name is the game's region name
+};
+
+struct FGOMGPathDef
+{
+	const TCHAR* Class;       // an item or schematic class; its name is the game's, in the player's language
+	const TCHAR* English;     // what it's called when the class can't be had: never a blank or a "?"
 };
 
 struct FGOMGPlaceDef
@@ -55,6 +63,8 @@ namespace GOMGPlaces
 	bool HasNoLanding(int32 Index);
 	FVector LandingOf(int32 Index);
 	EGOMGTick TickOf(int32 Index);
+	bool IsStack(int32 Index);          // a loose item stack (the "items" layer)
+	const char* StackActor(int32 Index); // the stack's actor name, as the save's taken list writes it; null for anything else
 
 	// names (game thread)
 	/** One of the game's own strings (string-table namespace + key) in the player's language; English players get ours, and
@@ -63,8 +73,12 @@ namespace GOMGPlaces
 	FText GroupName(int32 Group);
 	FText CatName(int32 CatIndex);
 	FText RegionName(int32 Region);
-	FText PlaceDetail(int32 Index);     // the muted second line: unlock cost, purity, well nodes; may be empty
+	/** A row is named for the region it's in; these are named for the thing itself: a tape ("Huntdown Boombox Tape"), an item
+	 *  stack ("89 × Aluminum Casing"). Their region goes on the line under it */
+	bool IsNamed(int32 Index);
+	FText PlaceDetail(int32 Index);     // what matters about it: unlock cost, purity, well nodes, the tape, the stack; may be empty
 	FText PlaceSearchText(int32 Index); // what search matches against, lower-cased
 	UClass* PathClass(int32 PathIndex);
+	FText PathName(int32 PathIndex, bool bSchematic);   // the game's name for it, else the English one
 	void WarmNames();                   // resolve every class once (called when the panel first opens)
 }

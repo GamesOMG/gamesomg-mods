@@ -3,7 +3,8 @@
 // the same, there is no way to save a spot. The drop downs do not look the same ... Planet Crafter one should be the model"):
 // rebuilt on the Planet Crafter mod's Panel.cs, top to bottom:
 //   header           gear-G mark · Places · this session's name · Settings · Close
-//   main actions     From clipboard · Save here; Return to <the spot you left>
+//   main actions     Go back to where you died (while there's a death you haven't been back to); From clipboard · Save here;
+//                    Return to <the spot you left>
 //   navigation       My places | Map places
 //   search, filters  search (or a /tp line) · Hide found · Sort (Nearest / A–Z)
 //   rows             My places: Favourites, My places, Recently travelled. Map places: Nearest (from the layers you tick),
@@ -49,7 +50,7 @@ public:
 
 	void SetPanelOpen(bool bOpen);
 	void Rebuild();
-	void ShowToast(const FText& Message, bool bBad);
+	void ShowToast(const FText& Message, bool bBad, float Seconds = 0);   // 0: as long as any message
 	void ShowStatus(const FText& Message, bool bBad);
 	void MoveFocus(int32 Delta);
 	void Enter();
@@ -120,7 +121,7 @@ private:
 	FGOMGSpot* SelSpot() const;
 	bool IsOpen(const FString& Key, bool bDefault) const;
 	void Flip(const FString& Key);
-	FString Meta(const FVector& Target, const FVector& Me, bool bHaveMe, const FString& Lead, FString& Tail) const;
+	FString HowFar(const FVector& Target, const FVector& Me, bool bHaveMe, FString& Height) const;   // "1.2 km"; Height: "40 m above you", or empty
 	FText CountText(int32 NFound, int32 Total) const;
 	void SetLook();
 

@@ -2,6 +2,7 @@
 
 #include "GOMGClient.h"
 #include "GOMGPlaces.h"
+#include "GOMGRowText.h"
 #include "GOMGTheme.h"
 #include "GamesOMGTeleportModule.h"
 
@@ -28,9 +29,8 @@ using namespace GOMGTheme;
 namespace
 {
 	// Planet Crafter's compact sizes at 1080p (Theme.Build): rows 32, buttons 32 (42 with a second line), tabs 30, fields 30
-	constexpr float RowH = 32, ButtonH = 32, ButtonSubH = 42, TabH = 30, FieldH = 30, FoldH = 30, PanelW = 360, InnerW = 328;
+	constexpr float RowH = 32, RowTopH = 28, ButtonH = 32, ButtonSubH = 42, TabH = 30, FieldH = 30, FoldH = 30, PanelW = 360, InnerW = GOMGRows::InnerW;
 	constexpr int32 NearestMax = 10, LayerFirst = 15, LayerMore = 25, FindMax = 60;
-	const TCHAR* const Sep = TEXT(" · ");
 
 	FText Tx(const TCHAR* S) { return FText::FromString(S); }
 	FText Tx(const FString& S) { return FText::FromString(S); }
@@ -38,25 +38,7 @@ namespace
 
 	FSimpleDelegate Do(TFunction<void()> F) { return FSimpleDelegate::CreateLambda([F = MoveTemp(F)]() { if (F) F(); }); }
 
-	FString Join(const FString& A, const FString& B) { return A.IsEmpty() ? B : B.IsEmpty() ? A : A + Sep + B; }
-
-	FString Distance(double Cm)
-	{
-		const double M = Cm / 100.0;
-		return M < 1000.0 ? FString::Printf(TEXT("%d m"), FMath::RoundToInt(M)) : FString::Printf(TEXT("%.1f km"), M / 1000.0);
-	}
-
-	// the model's RowMeta: the whole line if it fits; else without the tail (the height); then the leading parts go one at a
-	// time; the last part (the distance) always stays
-	FString Fit(const FString& Lead, const FString& Tail, float Max, const FSlateFontInfo& F)
-	{
-		const FString Full = Join(Lead, Tail);
-		if (Measure(Full, F) <= Max || Lead.IsEmpty()) return Full;
-		FString Ln = Lead;
-		int32 Cut;
-		while (Measure(Ln, F) > Max && (Cut = Ln.Find(Sep)) != INDEX_NONE) Ln = Ln.Mid(Cut + FCString::Strlen(Sep));
-		return Ln;
-	}
+	using GOMGRows::Join;
 
 	FString UrlPart(const FString& In)
 	{
@@ -71,15 +53,26 @@ namespace
 		return Out;
 	}
 
-	bool IsTapes(int32 Place) { return FCString::Strcmp(GOMGPlaces::Cat(GOMGPlaces::Get(Place).Cat).Key, TEXT("tapes")) == 0; }
+	bool IsPod(int32 Place) { return GOMGPlaces::TickOf(Place) == EGOMGTick::DropPod; }
 
-	// a place's name in the list: the region it's in (a tape: the tape's name)
+	// a place's name in the list: the region it's in (a tape, an item stack: what it is)
 	FString PlaceName(int32 i)
 	{
 		const FGOMGPlaceDef& P = GOMGPlaces::Get(i);
-		if (IsTapes(i)) return GOMGPlaces::PlaceDetail(i).ToString();
+		if (GOMGPlaces::IsNamed(i)) return GOMGPlaces::PlaceDetail(i).ToString();
 		const FText Region = GOMGPlaces::RegionName(P.Region);
 		return (Region.IsEmpty() ? GOMGPlaces::CatName(P.Cat) : Region).ToString();
+	}
+
+	// what its row must say besides the name: what a pod needs, a node's purity, a tape's or a stack's region; with the layer first
+	// in a list that mixes layers (Nearest, a search). Never cut (GOMGRowText.h)
+	FString PlaceWords(int32 i, bool bMixed)
+	{
+		const FGOMGPlaceDef& P = GOMGPlaces::Get(i);
+		const bool bNamed = GOMGPlaces::IsNamed(i);
+		FString W = bNamed ? GOMGPlaces::RegionName(P.Region).ToString() : GOMGPlaces::PlaceDetail(i).ToString();
+		if (bMixed && !bNamed) W = Join(GOMGPlaces::CatName(P.Cat).ToString(), W);
+		return GOMGPlaces::HasNoLanding(i) ? Join(W, TEXT("no checked landing yet")) : W;
 	}
 
 	FVector PlaceFeet(int32 i) { return GOMGPlaces::HasCheckedLanding(i) ? GOMGPlaces::LandingOf(i) : GOMGPlaces::LocationOf(i); }
@@ -424,7 +417,7 @@ TSharedRef<SWidget> SGOMGRoot::MakeHeader()
 				[ Txt(TAttribute<FText>::CreateLambda([this]() { return Tx(View == EView::Settings ? TEXT("Settings") : TEXT("Places")); }), 19, true, Ink) ]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					SNew(STextBlock).Font(Font(12.5f)).ColorAndOpacity(Muted).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+					SNew(STextBlock).Font(Font(12.5f)).ColorAndOpacity(Muted).AutoWrapText(true)   // a long session name takes a second line: the count isn't cut
 					.Text_Lambda([this]()
 					{
 						const FString Session = GOMGClient::SessionLabel();
@@ -453,6 +446,17 @@ TSharedRef<SWidget> SGOMGRoot::MakeHeader()
 TSharedRef<SWidget> SGOMGRoot::MakePlaces()
 {
 	return SNew(SVerticalBox)
+		// you died, and haven't been back: first thing in the list, what the Return key does now
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SBox).Padding(FMargin(0, 0, 0, 8))
+			.Visibility_Lambda([]() { return GOMGClient::HasDeath() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+			[
+				ButtonDyn(TAttribute<FText>::CreateLambda([]() { return Fmt(TEXT("Go back to where you died ({0})"), GOMGClient::BackKey().GetDisplayName()); }),
+					(uint8)EGOMGIcon::Return, 1, []() { GOMGClient::GoToDeath(); },
+					TAttribute<bool>::CreateLambda([]() { return !GOMGClient::IsBusy(); }))
+			]
+		]
 		// main actions
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -477,8 +481,9 @@ TSharedRef<SWidget> SGOMGRoot::MakePlaces()
 				TAttribute<bool>::CreateLambda([]() { return GOMGClient::HasBack(); }),
 				TAttribute<FText>::CreateLambda([]()
 				{
-					return GOMGClient::HasBack() ? Fmt(TEXT("Swaps between two spots, not a history. Key: {0}"), GOMGClient::BackKey().GetDisplayName())
-						: Tx(TEXT("Nothing yet: a teleport here remembers where you stood."));
+					if (!GOMGClient::HasBack()) return Tx(TEXT("Nothing yet: your first teleport sets it."));
+					if (GOMGClient::HasDeath()) return Tx(TEXT("Swaps between two spots, not a history."));   // the key goes to where you died now
+					return Fmt(TEXT("Swaps between two spots, not a history. Key: {0}"), GOMGClient::BackKey().GetDisplayName());
 				}))
 		]
 		+ SVerticalBox::Slot().AutoHeight()[ Gap(12) ]
@@ -504,8 +509,8 @@ TSharedRef<SWidget> SGOMGRoot::MakePlaces()
 				{
 					const FString S = T.ToString().TrimStartAndEnd();
 					const FString Was = Filter;
-					Filter = GOMGClient::IsLine(S) ? FString() : S.ToLower();   // a line is not a search
-					if (Filter != Was) { FocusKey.Reset(); Rebuild(); }
+					Filter = GOMGClient::IsLine(S) ? FString() : GOMGRows::Lower(S);   // a line is not a search
+					if (Filter != Was) { FocusKey.Reset(); Rebuild(); if (List.IsValid()) List->ScrollToTop(); }   // the nearest match first, not where the old list was scrolled to
 				})
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(6, 0, 0, 0))
@@ -664,13 +669,13 @@ void SGOMGRoot::PrefillLine(const FString& TpLine)
 	Rebuild();
 }
 
-void SGOMGRoot::ShowToast(const FText& Message, bool bBad)
+void SGOMGRoot::ShowToast(const FText& Message, bool bBad, float Seconds)
 {
 	ToastText->SetText(Message);
 	ToastText->SetColorAndOpacity(bBad ? BadText : Ink);
 	ToastBox->SetVisibility(EVisibility::HitTestInvisible);
 	if (ToastTimer.IsValid()) UnRegisterActiveTimer(ToastTimer.ToSharedRef());
-	ToastTimer = RegisterActiveTimer(bBad ? 6.f : 4.f, FWidgetActiveTimerDelegate::CreateLambda([this](double, float)
+	ToastTimer = RegisterActiveTimer(Seconds > 0 ? Seconds : bBad ? 6.f : 4.f, FWidgetActiveTimerDelegate::CreateLambda([this](double, float)
 	{
 		ToastBox->SetVisibility(EVisibility::Collapsed);
 		ToastTimer.Reset();
@@ -713,6 +718,7 @@ void SGOMGRoot::SetTab(ETab T)
 	FocusKey.Reset();
 	CancelNote();
 	Rebuild();
+	if (List.IsValid()) List->ScrollToTop();
 }
 
 FGOMGSpot* SGOMGRoot::SpotOf(const FGOMGRow& R) const
@@ -737,16 +743,16 @@ TSharedPtr<FGOMGRow> SGOMGRoot::Focused() const
 	return nullptr;
 }
 
-FString SGOMGRoot::Meta(const FVector& Target, const FVector& Me, bool bMe, const FString& Lead, FString& Tail) const
+FString SGOMGRoot::HowFar(const FVector& Target, const FVector& Me, bool bMe, FString& Height) const
 {
-	Tail.Reset();
-	if (!bMe) return Lead;
+	Height.Reset();
+	if (!bMe) return FString();
 	const double Flat = FVector::Dist2D(Target, Me);
 	const double Dy = (Target.Z - Me.Z) / 100.0;
 	// the model's RowMeta.ShowsHeight: only when the place is mostly straight up or down from you
 	if (FMath::Abs(Dy) >= 20.0 && FMath::Abs(Dy) >= Flat / 100.0 * .5)
-		Tail = FString::Printf(TEXT("%d m %s you"), FMath::RoundToInt(FMath::Abs(Dy)), Dy > 0 ? TEXT("above") : TEXT("below"));
-	return Join(Lead, Distance(Flat));
+		Height = FString::Printf(TEXT("%d m %s you"), FMath::RoundToInt(FMath::Abs(Dy)), Dy > 0 ? TEXT("above") : TEXT("below"));
+	return GOMGRows::Distance(Flat);
 }
 
 // ══ the rows ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -782,7 +788,7 @@ void SGOMGRoot::BuildMine(const FVector& Me, bool bMe)
 {
 	FGOMGWorld& W = GOMGClient::World();
 	const bool bByName = GOMGStore::Settings().bByName;
-	auto Matches = [this](const FGOMGSpot& S) { return Filter.IsEmpty() || S.Name.ToLower().Contains(Filter); };
+	auto Matches = [this](const FGOMGSpot& S) { return GOMGRows::Matches(GOMGRows::Lower(S.Name), Filter); };
 	auto Sorted = [&](TArray<FGOMGSpot>& L, bool bSort)
 	{
 		TArray<int32> Out;
@@ -880,7 +886,7 @@ void SGOMGRoot::BuildMap(const FVector& Me, bool bMe)
 		// a search: one flat list of matches across every layer, nearest first; the found ones in the drawer, open
 		TArray<int32> Hits, FHits;
 		for (int32 i = 0; i < N; ++i)
-			if (SearchCache[i].Contains(Filter)) (Found[i] ? FHits : Hits).Add(i);
+			if (GOMGRows::Matches(SearchCache[i], Filter)) (Found[i] ? FHits : Hits).Add(i);
 		Sort(Hits, S.bByName);
 		const int32 Total = Hits.Num();
 		for (int32 k = 0; k < FMath::Min(Total, FindMax); ++k) Place(Hits[k], 0, false, TEXT("s:"));
@@ -1069,16 +1075,19 @@ TSharedRef<SWidget> SGOMGRoot::FoldRow(const TSharedPtr<FGOMGRow>& Row)
 	}
 	Ln->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0, 0, 8, 0))
 		[ Img(GOMGTheme::Icon(Row->bOpen ? EGOMGIcon::ChevronDown : EGOMGIcon::ChevronRight), 14, FSlateColor(Muted)) ];
+	// the heading wraps in what its count leaves it ("Boombox tapes & cosmetics" beside "1/4 found"): nothing is cut
+	const bool bTickBox = Row->Kind == FGOMGRow::EKind::Layer && !Row->bInFound;
+	const float LabelW = InnerW - GOMGRows::ScrollW - (8 + Indent) - (bTickBox ? 30 : 0) - 22 - 18 - Measure(Count.ToString(), Font(12)) * GOMGRows::Slack;
 	Ln->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)
 		[
 			SNew(STextBlock).Text(bStrong ? Label.ToUpper() : Label).Font(Font(bStrong ? 11.5f : 14.5f, bStrong))
-			.ColorAndOpacity(bStrong ? Muted : Ink).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+			.ColorAndOpacity(bStrong ? Muted : Ink).WrapTextAt(LabelW).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
 		];
 	Ln->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8, 0, 10, 0))[ Txt(Count, 12, false, Muted) ];
 	TSharedRef<SWidget> Fold = SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).HeightOverride(FoldH)
+			SNew(SBox).MinDesiredHeight(FoldH)
 			[
 				SNew(SGOMGHit).Normal(None()).Hover(Plate(Alpha(Raised, .7f), 8))
 				.OnClick(Do([this, Row]() { Later([this, Row]() { FocusKey = Row->Key; Toggle(Row); }); }))
@@ -1093,7 +1102,8 @@ TSharedRef<SWidget> SGOMGRoot::FoldRow(const TSharedPtr<FGOMGRow>& Row)
 	return Fold;
 }
 
-// one place: [found box, or star / clock / dot] name · meta [+]. Click teleports (or selects: Settings), right-click selects.
+// one place: [found box, or star / clock / dot] name · how far [+], and under the name what the row must say (GOMGRowText.h: the
+// need of a hard drive is never cut). Click teleports (or selects: Settings), right-click selects.
 // A noted row shows its note under the name in yellow, with a yellow edge, so it stands out while you scroll.
 TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 {
@@ -1111,27 +1121,15 @@ TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 	const float Indent = Row->Depth >= 3 ? 42 : Row->Depth == 2 ? 30 : Row->Depth == 1 ? 12 : 0;
 	const FString Key = Row->Key;
 
-	FString Name, Lead, Tail, MetaLine;
-	FVector Target;
-	if (bPlace)
-	{
-		const FGOMGPlaceDef& P = GOMGPlaces::Get(i);
-		Name = PlaceName(i);
-		Target = PlaceFeet(i);
-		FString Detail = IsTapes(i) ? GOMGPlaces::RegionName(P.Region).ToString() : GOMGPlaces::PlaceDetail(i).ToString();
-		if (Row->Depth < 2 && !IsTapes(i)) Lead = Join(GOMGPlaces::CatName(P.Cat).ToString(), Detail); else Lead = Detail;
-		Lead = bCanGo ? Meta(Target, MeFeet, bHaveMe, Lead, Tail) : FString(TEXT("no checked landing yet"));
-	}
-	else
-	{
-		Name = Spot->Name;
-		Target = Spot->Feet;
-		Lead = Meta(Target, MeFeet, bHaveMe, FString(), Tail);
-	}
-	// the meta line takes at most 55 % of what's left beside the lead mark, losing the height first, then the layer
-	const float Room = InnerW - 12 /* the list's scroll bar */ - (bNoteable ? 30 : 0) - (10 + Indent + 28);
-	MetaLine = Fit(Lead, Tail, Room * .55f, Font(12));
-	const FString FullMeta = Join(Lead, Tail);
+	const FString Name = bPlace ? PlaceName(i) : Spot->Name;
+	const FString Words = bPlace ? PlaceWords(i, Row->Depth < 2) : FString();
+	FString Height;
+	const FString Dist = HowFar(bPlace ? PlaceFeet(i) : Spot->Feet, MeFeet, bHaveMe, Height);
+	const float LeadW = bPlace ? 6 + Indent + 28 : 10 + Indent + 26;   // the mark and what's around it, as laid out below
+	const FSlateFontInfo NameFont = Font(15), SmallFont = Font(12);
+	const GOMGRows::FLook Look = GOMGRows::Lay(Name, Words, bPlace && (IsPod(i) || GOMGPlaces::IsNamed(i)), Dist, Height, LeadW, bNoteable,
+		[&NameFont](const FString& S) { return Measure(S, NameFont); }, [&SmallFont](const FString& S) { return Measure(S, SmallFont); });
+	const FString FullMeta = Join(Words, Join(Dist, Height));
 
 	// the lead mark
 	TSharedRef<SWidget> LeadMark = SNullWidget::NullWidget;
@@ -1156,17 +1154,19 @@ TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 		LeadMark = SNew(SBox).WidthOverride(16).HeightOverride(16).HAlign(HAlign_Center).VAlign(VAlign_Center)
 			[ SNew(SBox).WidthOverride(9).HeightOverride(9)[ SNew(SImage).Image(Plate(Orange, 4.5f)) ] ];
 
-	// the main line: lead, name, meta, the + for a note
+	// a map place's name wraps in its room (a tape's or a stack's name is what the row is about); your own place names keep to one line
+	TSharedRef<STextBlock> NameText = bPlace
+		? (SNew(STextBlock).Text(Tx(Name)).Font(NameFont).ColorAndOpacity(bCanGo ? Ink : Muted).WrapTextAt(Look.NameW).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping))
+		: (SNew(STextBlock).Text(Tx(Name)).Font(NameFont).ColorAndOpacity(Ink).OverflowPolicy(ETextOverflowPolicy::Ellipsis));
+
+	// the main line: lead, name, how far, the + for a note
 	TSharedRef<SHorizontalBox> Main = SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(LeadPad, 0, bPlace ? 2 : 10, 0))[ LeadMark ]
-		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-		[
-			SNew(STextBlock).Text(Tx(Name)).Font(Font(15)).ColorAndOpacity(bCanGo ? Ink : Muted).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(12, 0, 4, 0))
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[ NameText ]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(GOMGRows::SideGapL, 0, GOMGRows::SideGapR, 0))
 		[
 			SNew(SOverlay)
-			+ SOverlay::Slot().VAlign(VAlign_Center)[ Txt(Tx(MetaLine), 12, false, Muted) ]
+			+ SOverlay::Slot().VAlign(VAlign_Center)[ Txt(Tx(Look.Side), 12, false, Muted) ]
 			// the focused row says what Enter does
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0, 3, 0, 0))
 			[
@@ -1196,20 +1196,31 @@ TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 			];
 	}
 
+	// under the name, whole: wrapped in its width, so a long language takes a second line and loses nothing
+	const bool bUnder = !Look.Under.IsEmpty();
+	TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MinDesiredHeight(bUnder ? RowTopH : RowH)[ Main ] ];
+	if (bUnder)
+		Lines->AddSlot().AutoHeight().Padding(FMargin(LeadW, 0, GOMGRows::UnderR, 6))
+			[
+				SNew(STextBlock).Text(Tx(Look.Under)).Font(SmallFont).ColorAndOpacity(Muted).WrapTextAt(Look.UnderW)
+				.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+			];
+
 	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SOverlay)
 			+ SOverlay::Slot()
 			[
-				SNew(SBox).HeightOverride(RowH)
+				SNew(SBox).MinDesiredHeight(RowH)
 				[
 					SNew(SGOMGHit).ToolTipText(Tx(FullMeta))
 					.Normal(None()).Hover_Lambda([this, Row]() { return (Sel == ESel::Place && Row->Kind == FGOMGRow::EKind::Place && SelIndex == Row->Index)
 						|| (Sel == ESel::Spot && Row->Kind == FGOMGRow::EKind::Spot && SelIndex == Row->Index && bSelRecent == Row->bRecent) ? None() : Plate(Alpha(Raised, .8f), 8); })
 					.OnClick(Do([this, Row]() { Later([this, Row]() { FocusKey = Row->Key; Activate(Row); }); }))
 					.OnRightClick(Do([this, Row]() { Later([this, Row]() { FocusKey = Row->Key; Select(Row); }); }))
-					[ Main ]
+					[ Lines ]
 				]
 			]
 			+ SOverlay::Slot()
@@ -1337,7 +1348,7 @@ void SGOMGRoot::RebuildSelected()
 		const int32 i = SelIndex;
 		Name = PlaceName(i);
 		const FGOMGPlaceDef& P = GOMGPlaces::Get(i);
-		Detail = Join(GOMGPlaces::CatName(P.Cat).ToString(), IsTapes(i) ? GOMGPlaces::RegionName(P.Region).ToString() : GOMGPlaces::PlaceDetail(i).ToString());
+		Detail = Join(GOMGPlaces::CatName(P.Cat).ToString(), GOMGPlaces::IsNamed(i) ? GOMGPlaces::RegionName(P.Region).ToString() : GOMGPlaces::PlaceDetail(i).ToString());
 		bCanGo = !GOMGPlaces::HasNoLanding(i);
 		if (!GOMGClient::IsGameFound(i))
 			Act(GOMGClient::IsFound(i) ? TEXT("Unmark") : TEXT("Mark found"), EGOMGIcon::Found, [this]() { DoFound(); });
@@ -1841,6 +1852,7 @@ void SGOMGRoot::RebuildSettings()
 		const FText P = S.PanelKey.GetDisplayName(), B = S.BackKey.GetDisplayName();
 		Head(TEXT("Your keys"));
 		Para(Fmt(TEXT("{0} opens Places, {1} returns to where you were. In Places: ↑ ↓ move, Enter teleports, Esc goes back, right-click selects a place."), P, B), 13.5f, Ink);
+		Para(Fmt(TEXT("After a death, {0} first takes you back to where you died, beside your crate. Once you've been there it's Return again."), B), 13.5f, Ink);
 		Head(TEXT("How it works"));
 		Para(Fmt(TEXT("On the GamesOMG map, press Copy teleport on a pin, come back and press {0}: the line waits in the search box, press Enter. Or pick any place here. You land beside it, after a check for a floor and room to stand."), P), 13.5f, Ink);
 		Head(TEXT("Good to know"));
@@ -1849,7 +1861,7 @@ void SGOMGRoot::RebuildSettings()
 		Para(Tx(TEXT("Your places, notes and found marks are kept per world, in the file below.")));
 		Para(Tx(TEXT("In multiplayer the host or server needs the mod too. It moves only you.")));
 		Head(TEXT("About"));
-		Para(Fmt(TEXT("GamesOMG Teleport {0} · tested on game build CL 520140"), Tx(FGamesOMGTeleportModule::VersionString())));
+		Para(Fmt(TEXT("GamesOMG Teleport {0} · tested on game build CL 523335"), Tx(FGamesOMGTeleportModule::VersionString())));
 		Para(Fmt(TEXT("Places file: {0}"), Tx(FPaths::ConvertRelativePathToFull(GOMGStore::Path()))));
 		Box->AddSlot().AutoHeight().Padding(FMargin(0, 4, 0, 8))[ Button(Tx(TEXT("Open the GamesOMG map")), (uint8)EGOMGIcon::Map, 0, []() { GOMGClient::OpenUrl(GOMGClient::MapUrl()); }) ];
 		Para(Tx(TEXT("Free, from gamesomg.com. Not made or endorsed by Coffee Stain Studios.")));

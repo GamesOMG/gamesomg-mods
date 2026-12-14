@@ -18,6 +18,7 @@ namespace GOMGClient
 	// from the server
 	void OnTeleportState(UGOMGTeleportRCO* Rco, int32 RequestId, EGOMGResult Result, const FVector& Where);
 	void OnFound(uint32 ListHash, const TArray<uint8>& Bits);
+	void OnDeath(const FVector& Spot, const FVector& Things, bool bNew);
 
 	// from the panel
 	void TogglePanel();
@@ -27,6 +28,9 @@ namespace GOMGClient
 	void GoToSpot(const FGOMGSpot& Spot);
 	void GoBack();
 	bool HasBack();
+	void GoToDeath();                       // beside the crate with your things, or where you died when there is none
+	bool HasDeath();                        // you died in this world and haven't been back
+	void ReturnKey();                       // what the Return key does: back to where you died while there's one, else Return
 	bool IsBusy();
 	bool SubmitLine(const FString& Line);   // a "/tp x y z" line (in-game map metres) or a place id; false if it's neither
 	bool IsLine(const FString& Text);
@@ -39,7 +43,7 @@ namespace GOMGClient
 	FKey BackKey();
 	bool PlayerLocation(FVector& Out);      // the character's centre
 	bool PlayerFeet(FVector& Out, float& Yaw);
-	void Toast(const FText& Message, bool bBad = false);
+	void Toast(const FText& Message, bool bBad = false, float Seconds = 0);
 	FText LastStatus();
 	bool IsServerMissingMod();
 

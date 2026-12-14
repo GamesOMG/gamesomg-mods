@@ -58,3 +58,8 @@ void UGOMGTeleportRCO::Client_Found_Implementation(uint32 ListHash, const TArray
 {
 	GOMGClient::OnFound(ListHash, Bits);
 }
+
+void UGOMGTeleportRCO::Client_Death_Implementation(FVector Spot, FVector Things, bool bNew)
+{
+	GOMGClient::OnDeath(Spot, Things, bNew);
+}

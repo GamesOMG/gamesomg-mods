@@ -6,6 +6,8 @@
 // 1.1.1: every write also leaves places.v2.json, a copy 1.0.0 never touches. 1.0.0 reads a version-2 file but writes back
 // only its keys, ticks and Return, so going back to it dropped your own places; when places.json comes back at version 1
 // and places.v2.json is there, what 1.0.0 couldn't keep is taken from it (GOMGStore::TakeBack).
+// 1.2.0: a world also keeps "death", where you last died, until you've gone back there or died again. The file is still
+// version 2: 1.1 reads it and doesn't know the field, so a trip back to 1.1 only forgets the death.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -31,6 +33,9 @@ struct FGOMGWorld
 	TArray<FGOMGSpot> Saved;
 	TArray<FGOMGSpot> Recent;             // newest first
 	TMap<FString, FString> Notes;         // a map place's note, by its id
+	bool bDied = false;                   // you died here and haven't been back since
+	FVector DeathSpot = FVector::ZeroVector;    // feet, where you died
+	FVector DeathThings = FVector::ZeroVector;  // where the game left your things: the crate, else the last safe ground it saw you on
 };
 
 struct FGOMGSettings
@@ -73,6 +78,17 @@ namespace GOMGStore
 	/** The last few teleports, newest first; one within 3 m of another, or with the same name, replaces it */
 	void AddRecent(FGOMGWorld& W, const FString& Name, const FVector& Feet, float Yaw);
 	FString SetNote(FGOMGWorld& W, const FString& Pin, const FString& Note);   // "" deletes it; returns what is kept
+
+	/** What a trip was for: a place, Return's own, or back to where you died */
+	enum class ETrip : uint8 { Place, Return, Death };
+	/** You've landed. A place: Return is the spot you left, and the trip goes on Recently travelled. Return: it swaps. Where you
+	 *  died: the death is done with, and Return stays the spot it was before you died */
+	void Arrived(FGOMGWorld& W, ETrip Trip, const FVector& Left, float LeftYaw, const FString& LeftName, const FString& Name, const FVector& Feet, float Yaw);
+	/** You died: it replaces the death before it. False (nothing changes) when the numbers aren't a place in the world */
+	bool Died(FGOMGWorld& W, const FVector& Spot, const FVector& Things);
+	void ForgetDeath(FGOMGWorld& W);
+	/** Standing within 10 m of the crate or the spot: you've gone back, however you got there */
+	bool AtDeath(const FGOMGWorld& W, const FVector& Feet);
 	bool SameName(const FString& A, const FString& B);
 
 	/** 1.0.0's "collapsed" fold keys as 1.1's "flipped" ones: only the headings you turned, each to the same open or closed */

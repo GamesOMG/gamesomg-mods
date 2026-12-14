@@ -40,6 +40,7 @@ namespace
 		FVector OriginFeet = FVector::ZeroVector;
 		float OriginYaw = 0;
 		bool bIsBack = false;
+		bool bToDeath = false;
 		bool bHolding = false;
 		bool bStreamDoneSent = false;
 		bool bIgnoringInput = false;
@@ -47,6 +48,8 @@ namespace
 	};
 	FPending GPending;
 	int32 GNextId = 1;
+	double GDownAt = 0;         // the last moment you weren't on your feet (dead, between bodies, not in yet)
+	bool GDeathTold = false;    // the line about your death has been on screen since you got up
 
 	UWorld* GameWorld()
 	{
@@ -144,6 +147,8 @@ namespace
 		GHasGameFound = false;
 		GGameFound.Reset();
 		GServerMissing = false;
+		GDownAt = FPlatformTime::Seconds();
+		GDeathTold = false;
 	}
 
 	void RequestFound(bool bForce)
@@ -161,6 +166,29 @@ namespace
 			if (AFGPlayerController* PC = LocalPC()) PC->SetIgnoreMoveInput(false);
 			GPending.bIgnoringInput = false;
 		}
+	}
+
+	/** A world that remembers your death: once you're up (respawned, or just loaded in) and the area has streamed in, one line
+	 *  says how to get back there. Being there already, however you came, is having gone back */
+	void WatchOwnDeath()
+	{
+		const double T = FPlatformTime::Seconds();
+		AFGPlayerController* PC = LocalPC();
+		AFGCharacterPlayer* Ch = LocalCharacter();
+		if (!PC || !Ch || !Ch->IsAliveAndWell() || PC->IsRespawning()) { GDownAt = T; GDeathTold = false; return; }
+		// two seconds on your feet: a guest can hear of his death a moment before his own body shows it
+		if (T - GDownAt < 2.0 || GPending.Id) return;
+		FGOMGWorld& W = GOMGClient::World();
+		if (!W.bDied || !GOMGServer::LevelStreamingDone(PC)) return;
+		if (GOMGStore::AtDeath(W, FeetOf(Ch)))
+		{
+			GOMGStore::ForgetDeath(W);
+			GOMGClient::Persist();
+			return;
+		}
+		if (GDeathTold) return;
+		GDeathTold = true;
+		GOMGClient::Toast(FText::Format(FText::FromString(TEXT("Press {0} to go back to where you died")), GOMGStore::Settings().BackKey.GetDisplayName()), false, 12.f);
 	}
 
 	void Send(const FVector& Target, const FVector* Hint, uint8 Flags, const FText& Label)
@@ -191,9 +219,10 @@ namespace
 		GPending.OriginFeet = FeetOf(Ch);
 		GPending.OriginYaw = Ch->GetActorRotation().Yaw;
 		GPending.bIsBack = (Flags & GOMGFlags::IsBack) != 0;
+		GPending.bToDeath = (Flags & GOMGFlags::ToDeath) != 0;
 		GPending.Sent = FPlatformTime::Seconds();
 		const int32 Id = GPending.Id;
-		Rco->Server_Teleport(Target, Hint ? *Hint : FVector::ZeroVector, Flags | (Hint ? GOMGFlags::HasHint : 0), GPending.Id);
+		Rco->Server_Teleport(Target, Hint ? *Hint : FVector::ZeroVector, Flags | (Hint && !GPending.bToDeath ? GOMGFlags::HasHint : 0), GPending.Id);
 		if (GPending.Id != Id) return;   // solo / host: refused at once, and already said why
 		if (GOMGStore::Settings().bCloseAfterTeleport) GOMGClient::ClosePanel();
 		GOMGClient::Toast(FText::Format(FText::FromString(TEXT("Going to {0}…")), Label));
@@ -232,15 +261,16 @@ namespace
 				if (K == EKeys::PageUp) { GRoot->MoveFocus(-10); return true; }
 				if (K == EKeys::PageDown) { GRoot->MoveFocus(+10); return true; }
 				if (K == EKeys::Enter && !E.IsRepeat()) { GRoot->Enter(); return true; }
-				if (K == S.BackKey && !E.IsRepeat()) { GOMGClient::GoBack(); return true; }
+				if (K == S.BackKey && !E.IsRepeat()) { GOMGClient::ReturnKey(); return true; }
 				return false;   // typing goes to the text box
 			}
 			if (E.IsRepeat()) return false;
+			if (const UWorld* W = GameWorld(); W && W->IsPaused()) return false;   // the pause menu: nothing streams, so no trips from there
 			// someone typing in chat or a sign: F-keys aren't typed, but don't steal them from a text box anyway
 			const TSharedPtr<SWidget> Focus = App.GetKeyboardFocusedWidget();
 			if (Focus.IsValid() && (Focus->GetType() == FName(TEXT("SEditableText")) || Focus->GetType() == FName(TEXT("SMultiLineEditableText")))) return false;
 			if (K == S.PanelKey) { GOMGClient::TogglePanel(); return true; }
-			if (K == S.BackKey) { GOMGClient::GoBack(); return true; }
+			if (K == S.BackKey) { GOMGClient::ReturnKey(); return true; }
 			return false;
 		}
 	};
@@ -269,6 +299,9 @@ namespace GOMGClient
 		if (!LocalPC()) return;
 		EnsureRoot();
 		if (GPanelOpen) RequestFound(false);
+		WatchOwnDeath();
+
+		if (GPending.Id && GameWorld()->IsPaused()) GPending.Sent = FPlatformTime::Seconds();   // the trip waits with the game: not lost
 
 		// waiting at the destination: tell the server when OUR copy of the world has streamed in too
 		if (GPending.Id && GPending.bHolding && !GPending.bStreamDoneSent)
@@ -296,6 +329,8 @@ namespace GOMGClient
 		if (Result == EGOMGResult::Holding)
 		{
 			GPending.bHolding = true;
+			GPending.bStreamDoneSent = false;                // a second hold, at the next spot to try: wait for that one too
+			GPending.Sent = FPlatformTime::Seconds();
 			if (PC && !GPending.bIgnoringInput) { PC->SetIgnoreMoveInput(true); GPending.bIgnoringInput = true; }
 			if (Ch && !Ch->HasAuthority())
 			{
@@ -313,18 +348,18 @@ namespace GOMGClient
 		case EGOMGResult::Ok:
 		{
 			FGOMGWorld& W = World();
-			// Return swaps: the spot you left, named for what stood there (the model's "Return to Iron Ore, Grass Fields")
-			W.bHasBack = true; W.Back = Done.OriginFeet; W.BackYaw = Done.OriginYaw;
-			W.BackName = NameNear(Done.OriginFeet, 3000.0);
-			if (!Done.bIsBack)
-			{
-				// Recently travelled: where the server stood you (it reports the capsule's centre, 4 cm over the floor)
-				const float HalfH = Ch ? Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
-				GOMGStore::AddRecent(W, Done.Label.ToString(), Where - FVector(0, 0, HalfH + 4.f), Ch ? Ch->GetActorRotation().Yaw : 0.f);
-			}
+			// Return swaps: the spot you left, named for what stood there (the model's "Return to Iron Ore, Grass Fields").
+			// Recently travelled: where the server stood you (it reports the capsule's centre, 4 cm over the floor). A trip to
+			// where you died does neither: Return is still the spot it was before you died
+			const float HalfH = Ch ? Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+			GOMGStore::Arrived(W, Done.bToDeath ? GOMGStore::ETrip::Death : Done.bIsBack ? GOMGStore::ETrip::Return : GOMGStore::ETrip::Place,
+				Done.OriginFeet, Done.OriginYaw, NameNear(Done.OriginFeet, 3000.0), Done.Label.ToString(), Where - FVector(0, 0, HalfH + 4.f),
+				Ch ? Ch->GetActorRotation().Yaw : 0.f);
 			Persist();
-			// the key by its name ("Press F10 again"): "Press Return" read as the Enter key
-			Toast(Done.bIsBack ? FText::Format(FText::FromString(TEXT("Back where you were. Press {0} again to swap back.")), GOMGStore::Settings().BackKey.GetDisplayName())
+			// the key by its name ("Press F10 again"): "Press Return" read as the Enter key. While a death waits, that key goes there
+			if (Done.bToDeath) Toast(FText::FromString(TEXT("You're back where you died.")));
+			else if (Done.bIsBack && W.bDied) Toast(FText::FromString(TEXT("Back where you were.")));
+			else Toast(Done.bIsBack ? FText::Format(FText::FromString(TEXT("Back where you were. Press {0} again to swap back.")), GOMGStore::Settings().BackKey.GetDisplayName())
 				: FText::Format(FText::FromString(TEXT("You're at {0}.")), Done.Label));
 			if (GRoot.IsValid()) { GRoot->OnTeleported(); GRoot->Rebuild(); }
 			break;
@@ -354,6 +389,16 @@ namespace GOMGClient
 		GGameFound = MoveTemp(Now);
 		GHasGameFound = true;
 		if (GRoot.IsValid() && bChanged) GRoot->Rebuild();   // the 8 s re-ask while open rebuilds only when something changed
+	}
+
+	void OnDeath(const FVector& Spot, const FVector& Things, bool bNew)
+	{
+		FGOMGWorld& W = World();
+		if (bNew) { GDownAt = FPlatformTime::Seconds(); GDeathTold = false; }
+		else if (!W.bDied) return;   // the crate's spot, for a death you've already been back to
+		if (!GOMGStore::Died(W, Spot, Things)) return;
+		Persist();
+		if (GRoot.IsValid() && GPanelOpen) GRoot->Rebuild();
 	}
 
 	void TogglePanel()
@@ -389,7 +434,8 @@ namespace GOMGClient
 		const FGOMGPlaceDef& P = GOMGPlaces::Get(Index);
 		const FText Region = GOMGPlaces::RegionName(P.Region);
 		const FText Cat = GOMGPlaces::CatName(P.Cat);
-		if (FCString::Strcmp(GOMGPlaces::Cat(P.Cat).Key, TEXT("tapes")) == 0) return GOMGPlaces::PlaceDetail(Index);
+		if (GOMGPlaces::IsStack(Index)) return Region.IsEmpty() ? GOMGPlaces::PlaceDetail(Index) : FText::Format(FText::FromString(TEXT("{0}, {1}")), GOMGPlaces::PlaceDetail(Index), Region);
+		if (GOMGPlaces::IsNamed(Index)) return GOMGPlaces::PlaceDetail(Index);
 		return Region.IsEmpty() ? Cat : FText::Format(FText::FromString(TEXT("{0}, {1}")), Cat, Region);
 	}
 
@@ -405,8 +451,7 @@ namespace GOMGClient
 		const bool bHint = GOMGPlaces::HasCheckedLanding(Index);
 		const FVector Hint = GOMGPlaces::LandingOf(Index);
 		// nodes, wells and starts are places you stand on; collectibles you stand beside
-		const bool bStandOn = GOMGPlaces::Cat(GOMGPlaces::Get(Index).Cat).Group >= 3;
-		Send(Target, bHint ? &Hint : nullptr, bStandOn ? GOMGFlags::ExactFirst : 0, PlaceLabel(Index));
+		Send(Target, bHint ? &Hint : nullptr, GOMGServer::FlagsFor(Index), PlaceLabel(Index));
 	}
 
 	void GoToSpot(const FGOMGSpot& Spot)
@@ -423,6 +468,17 @@ namespace GOMGClient
 			W.BackName.IsEmpty() ? FText::FromString(TEXT("where you were")) : FText::FromString(W.BackName));
 	}
 
+	void GoToDeath()
+	{
+		const FGOMGWorld& W = World();
+		if (!W.bDied) return;
+		const FVector Things = W.DeathThings;
+		Send(W.DeathSpot, &Things, GOMGFlags::ToDeath, FText::FromString(TEXT("where you died")));
+	}
+
+	void ReturnKey() { if (HasDeath()) GoToDeath(); else GoBack(); }
+
+	bool HasDeath() { return World().bDied; }
 	bool HasBack() { return World().bHasBack; }
 	bool IsBusy() { return GPending.Id != 0; }
 
@@ -509,14 +565,14 @@ namespace GOMGClient
 		return true;
 	}
 
-	void Toast(const FText& Message, bool bBad)
+	void Toast(const FText& Message, bool bBad, float Seconds)
 	{
 		GStatus = Message;
 		UE_LOG(LogGamesOMGTeleport, Log, TEXT("%s%s"), bBad ? TEXT("[refused] ") : TEXT(""), *Message.ToString());
 		if (!GRoot.IsValid()) return;
 		// the model's footer line while the panel is open; a line at the top of the screen when it isn't
 		if (GPanelOpen) GRoot->ShowStatus(Message, bBad);
-		else GRoot->ShowToast(Message, bBad);
+		else GRoot->ShowToast(Message, bBad, Seconds);
 	}
 
 	FText LastStatus() { return GStatus; }
@@ -541,6 +597,7 @@ namespace GOMGClient
 		BestD = RadiusCm;
 		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
 		{
+			if (GOMGPlaces::IsStack(i)) continue;   // a spot is named for something that stays: not for a stack you'll pick up
 			const double D = FVector::Dist2D(GOMGPlaces::LocationOf(i), Feet);
 			if (D <= BestD && FMath::Abs(GOMGPlaces::LocationOf(i).Z - Feet.Z) < RadiusCm) { Near = i; BestD = D; }
 		}
@@ -558,6 +615,7 @@ namespace GOMGClient
 		double BestD = 6000.0;
 		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
 		{
+			if (GOMGPlaces::IsStack(i)) continue;
 			const double D = FVector::Dist2D(GOMGPlaces::LocationOf(i), Feet);
 			if (D <= BestD) { Near = i; BestD = D; }
 		}

@@ -14,6 +14,10 @@ namespace GOMGServer
 	void ClientStreamingDone(UGOMGTeleportRCO* Rco, int32 RequestId);
 	void ComputeFound(UWorld* World, TArray<uint8>& OutBits);
 
+	/** How to look for a landing at a place: nodes, wells and starts on the spot itself, collectibles beside it, an item stack
+	 *  never on it */
+	uint8 FlagsFor(int32 Place);
+
 	/** The landing search: a spot to stand on beside Target, at Target's height. Never from the sky unless FromSky. */
 	bool FindLanding(UWorld* World, ACharacter* Character, const FVector& Target, const FVector* Hint, uint8 Flags, FVector& OutFeet,
 		FString* OutWhy = nullptr);

@@ -22,6 +22,29 @@ namespace
 
 	double Round1(double V) { return FMath::RoundToDouble(V * 10.0) / 10.0; }
 
+	// a spot the world can hold (it is about 8 km across); a damaged file's numbers may be anything
+	bool IsPlace(const FVector& V) { return !V.ContainsNaN() && FMath::Abs(V.X) < 1e6 && FMath::Abs(V.Y) < 1e6 && FMath::Abs(V.Z) < 1e6; }
+
+	TSharedRef<FJsonObject> PointJson(const FVector& V)
+	{
+		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+		O->SetNumberField(TEXT("x"), Round1(V.X));
+		O->SetNumberField(TEXT("y"), Round1(V.Y));
+		O->SetNumberField(TEXT("z"), Round1(V.Z));
+		return O;
+	}
+
+	bool ReadPoint(const TSharedPtr<FJsonObject>& In, const TCHAR* Field, FVector& Out)
+	{
+		const TSharedPtr<FJsonObject>* O;
+		double X, Y, Z;
+		if (!In->TryGetObjectField(Field, O) || !(*O)->TryGetNumberField(TEXT("x"), X) || !(*O)->TryGetNumberField(TEXT("y"), Y) || !(*O)->TryGetNumberField(TEXT("z"), Z)) return false;
+		const FVector V(X, Y, Z);
+		if (!IsPlace(V)) return false;
+		Out = V;
+		return true;
+	}
+
 	TSharedRef<FJsonObject> SpotJson(const FGOMGSpot& S)
 	{
 		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
@@ -224,6 +247,37 @@ namespace GOMGStore
 		return Note;
 	}
 
+	void Arrived(FGOMGWorld& W, ETrip Trip, const FVector& Left, float LeftYaw, const FString& LeftName, const FString& Name, const FVector& Feet, float Yaw)
+	{
+		if (Trip == ETrip::Death) { ForgetDeath(W); return; }
+		W.bHasBack = true;
+		W.Back = Left;
+		W.BackYaw = LeftYaw;
+		W.BackName = LeftName;
+		if (Trip == ETrip::Place) AddRecent(W, Name, Feet, Yaw);
+	}
+
+	bool Died(FGOMGWorld& W, const FVector& Spot, const FVector& Things)
+	{
+		if (!IsPlace(Spot)) return false;
+		W.bDied = true;
+		W.DeathSpot = Spot;
+		W.DeathThings = IsPlace(Things) ? Things : Spot;
+		return true;
+	}
+
+	void ForgetDeath(FGOMGWorld& W)
+	{
+		W.bDied = false;
+		W.DeathSpot = FVector::ZeroVector;
+		W.DeathThings = FVector::ZeroVector;
+	}
+
+	bool AtDeath(const FGOMGWorld& W, const FVector& Feet)
+	{
+		return W.bDied && (FVector::Dist(W.DeathSpot, Feet) < 1000.0 || FVector::Dist(W.DeathThings, Feet) < 1000.0);
+	}
+
 	FString ToJson()
 	{
 		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
@@ -254,7 +308,7 @@ namespace GOMGStore
 		for (const FString& Key : Keys)
 		{
 			const FGOMGWorld& W = GWorlds[Key];
-			if (W.Found.Num() == 0 && !W.bHasBack && W.Saved.Num() == 0 && W.Recent.Num() == 0 && W.Notes.Num() == 0) continue;
+			if (W.Found.Num() == 0 && !W.bHasBack && W.Saved.Num() == 0 && W.Recent.Num() == 0 && W.Notes.Num() == 0 && !W.bDied) continue;
 			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
 			O->SetArrayField(TEXT("found"), SortedSet(W.Found));
 			if (W.bHasBack)
@@ -280,6 +334,13 @@ namespace GOMGStore
 				Pins.Sort();
 				for (const FString& Pin : Pins) N->SetStringField(Pin, W.Notes[Pin]);
 				O->SetObjectField(TEXT("notes"), N);
+			}
+			if (W.bDied)
+			{
+				TSharedRef<FJsonObject> D = MakeShared<FJsonObject>();
+				D->SetObjectField(TEXT("spot"), PointJson(W.DeathSpot));
+				D->SetObjectField(TEXT("things"), PointJson(W.DeathThings));
+				O->SetObjectField(TEXT("death"), D);
 			}
 			Worlds->SetObjectField(Key, O);
 		}
@@ -356,6 +417,11 @@ namespace GOMGStore
 				const TSharedPtr<FJsonObject>* N;
 				if ((*WO)->TryGetObjectField(TEXT("notes"), N))
 					for (const auto& NP : (*N)->Values) { FString T; if (NP.Value.IsValid() && NP.Value->TryGetString(T)) SetNote(W, NP.Key, T); }
+				// where you died: a spot that won't read is no death at all
+				const TSharedPtr<FJsonObject>* D;
+				FVector Spot, Things;
+				if ((*WO)->TryGetObjectField(TEXT("death"), D) && ReadPoint(*D, TEXT("spot"), Spot))
+					Died(W, Spot, ReadPoint(*D, TEXT("things"), Things) ? Things : Spot);
 			}
 		}
 		return true;

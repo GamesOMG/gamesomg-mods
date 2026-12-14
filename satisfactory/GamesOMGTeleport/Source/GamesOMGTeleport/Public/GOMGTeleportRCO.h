@@ -25,6 +25,9 @@ namespace GOMGFlags
 	static constexpr uint8 ExactFirst = 2;  // the target itself is a landing spot (a pasted line, Back): try it before the ring
 	static constexpr uint8 FromSky = 4;     // the line had "~" for the height: take the top surface
 	static constexpr uint8 IsBack = 8;
+	static constexpr uint8 Beside = 16;     // beside it, never on it or on another stack (item stacks, the crate you dropped)
+	static constexpr uint8 ToDeath = 32;    // back to where you died: Target is the spot, Hint where the game left your things
+	static constexpr uint8 Wide = 64;       // the survey's second look, for places nothing near will do: farther out, deeper down
 }
 
 UCLASS(NotBlueprintable)
@@ -49,6 +52,11 @@ public:
 
 	UFUNCTION(Client, Reliable)
 	void Client_Found(uint32 ListHash, const TArray<uint8>& Bits);
+
+	/** You died: where, and the last safe ground the game saw you on. Sent again once you respawn (bNew false), with the
+	 *  crate's own spot when the game left one */
+	UFUNCTION(Client, Reliable)
+	void Client_Death(FVector Spot, FVector Things, bool bNew);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

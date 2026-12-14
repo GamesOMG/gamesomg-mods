@@ -13,9 +13,12 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FGCharacterPlayer.h"
+#include "FGCrate.h"
 #include "FGDropPod.h"
 #include "FGItemPickup.h"
+#include "FGObjectReference.h"
 #include "FGPlayerController.h"
+#include "FGSaveSession.h"
 #include "FGScannableSubsystem.h"
 #include "FGSchematicManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -31,6 +34,12 @@ namespace
 	// how a teleport runs on the server
 	enum class EJobState : uint8 { Holding, Done };
 
+	struct FStop
+	{
+		FVector At = FVector::ZeroVector;
+		uint8 Flags = 0;
+	};
+
 	struct FJob
 	{
 		TWeakObjectPtr<UGOMGTeleportRCO> Rco;
@@ -45,17 +54,34 @@ namespace
 		double Started = 0;
 		bool bClientDone = false;
 		bool bSurvey = false;
+		TArray<FStop> More;   // where to look next when there's no landing at Target (the trip back to where you died)
 		EJobState State = EJobState::Holding;
 	};
 
 	TArray<FJob> GJobs;
+
+	// ── deaths ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+	// What the game does: a death leaves the body possessed until you respawn. Respawning (AFGPlayerController::StartRespawn)
+	// drops what you lose in an AFGCrate of type CT_DeathCrate, on the last safe ground it saw you on (GetLastSafePlayerPosition:
+	// walkable ground within 50 m under you, not over water), or puts it in a death crate already within 10 m, and destroys the body. No crate when you keep everything or carried nothing. A crate has no clock: it
+	// is in the save and goes when it's emptied.
+	struct FDeathWatch
+	{
+		TWeakObjectPtr<AFGPlayerController> PC;
+		TWeakObjectPtr<AFGCharacterPlayer> Dead;
+		FVector Spot = FVector::ZeroVector;     // feet
+		FVector Things = FVector::ZeroVector;   // the last safe ground
+	};
+	TArray<FDeathWatch> GDeaths;
 
 	// ── the landing survey (a solo world; Saved/GamesOMGTeleport/survey.on turns it on) ──────────────────────────────────────
 	struct FSurvey
 	{
 		bool bActive = false;
 		bool bLoaded = false;
+		bool bMissing = false;                       // survey.on says "missing": only the places with no checked landing
 		TMap<FString, TOptional<FVector>> Results;   // place id → feet, or unset = no landing
+		TMap<FString, FString> How;                  // place id → "ring", "next to <id>" (a landing already stood on) or "wide"
 		int32 SinceSave = 0;
 		int32 Current = INDEX_NONE;
 		double StartedAt = 0;
@@ -115,6 +141,90 @@ namespace
 	}
 
 	FVector ClampToWorldZ(const FVector& V) { return FVector(V.X, V.Y, FMath::Clamp(V.Z, -100000.0, 400000.0)); }
+
+	/** The item stacks around a spot: a crash site has them lying metres apart, so beside one can be on top of the next */
+	TArray<FVector> StacksNear(const FVector& At, double Radius)
+	{
+		TArray<FVector> Out;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+			if (GOMGPlaces::IsStack(i) && FVector::Dist2D(GOMGPlaces::LocationOf(i), At) < Radius) Out.Add(GOMGPlaces::LocationOf(i));
+		return Out;
+	}
+
+	bool OnAStack(const TArray<FVector>& Stacks, const FVector& Feet)
+	{
+		for (const FVector& S : Stacks) if (FVector::Dist2D(S, Feet) < 90.0 && FMath::Abs(S.Z - Feet.Z) < 150.0) return true;
+		return false;
+	}
+
+	/** The crate your things are in: the nearest death crate within 12 m of where the game puts one (it joins a death crate up to
+	 *  10 m off), or of where you died and up to 60 m under it (it looks 50 m down for ground) */
+	const AFGCrate* FindDeathCrate(UWorld* W, const FVector& Things, const FVector& Spot)
+	{
+		const AFGCrate* Best = nullptr;
+		double BestD = 1200.0;
+		if (!W) return nullptr;
+		for (TActorIterator<AFGCrate> It(W); It; ++It)
+		{
+			if (It->GetCrateType() != EFGCrateType::CT_DeathCrate) continue;
+			const FVector L = It->GetActorLocation();
+			for (const FVector& At : { Things, Spot })
+			{
+				const double D = FVector::Dist2D(L, At);
+				if (D < BestD && L.Z < At.Z + 1200.0 && L.Z > At.Z - 6000.0) { Best = *It; BestD = D; }
+			}
+		}
+		return Best;
+	}
+
+	void TellDeath(AFGPlayerController* PC, const FVector& Spot, const FVector& Things, bool bNew)
+	{
+		if (UGOMGTeleportRCO* Rco = PC ? PC->GetRemoteCallObjectOfClass<UGOMGTeleportRCO>() : nullptr) Rco->Client_Death(Spot, Things, bNew);
+	}
+
+	/** Ten times a second, on whoever runs the game: has someone died, and has he got up again? Each player hears only of his own */
+	void WatchDeaths()
+	{
+		if (!GEngine) return;
+		for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+		{
+			UWorld* W = Ctx.World();
+			if (!W || (Ctx.WorldType != EWorldType::Game && Ctx.WorldType != EWorldType::PIE) || W->GetNetMode() == NM_Client) continue;
+			for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+			{
+				AFGPlayerController* PC = Cast<AFGPlayerController>(It->Get());
+				AFGCharacterPlayer* Ch = PC ? Cast<AFGCharacterPlayer>(PC->GetPawn()) : nullptr;
+				if (!Ch || Ch->IsAliveAndWell()) continue;
+				if (GDeaths.ContainsByPredicate([Ch](const FDeathWatch& D) { return D.Dead.Get() == Ch; })) continue;
+				FDeathWatch D;
+				D.PC = PC;
+				D.Dead = Ch;
+				D.Spot = Ch->GetActorLocation() - FVector(0, 0, Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+				const FVector Safe = Ch->GetLastSafePlayerPosition();
+				D.Things = Safe.IsNearlyZero() ? D.Spot : Safe;
+				GDeaths.Add(D);
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("death: at %s, last safe ground %s"), *D.Spot.ToCompactString(), *D.Things.ToCompactString());
+				TellDeath(PC, D.Spot, D.Things, true);
+			}
+		}
+		for (int32 i = GDeaths.Num() - 1; i >= 0; --i)
+		{
+			const FDeathWatch D = GDeaths[i];
+			AFGPlayerController* PC = D.PC.Get();
+			if (!PC) { GDeaths.RemoveAt(i); continue; }   // left the game while dead: his own file has the spot
+			AFGCharacterPlayer* Ch = Cast<AFGCharacterPlayer>(PC->GetPawn());
+			if (!Ch) continue;                            // between bodies
+			if (!Ch->IsAliveAndWell()) { if (Ch != D.Dead.Get()) GDeaths.RemoveAt(i); continue; }
+			if (Ch != D.Dead.Get())
+			{
+				// on his feet again, so the crate is out by now
+				const AFGCrate* Crate = FindDeathCrate(Ch->GetWorld(), D.Things, D.Spot);
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("death: respawned; %s"), Crate ? *(TEXT("crate at ") + Crate->GetActorLocation().ToCompactString()) : TEXT("no crate"));
+				if (Crate) TellDeath(PC, D.Spot, Crate->GetActorLocation(), false);
+			}
+			GDeaths.RemoveAt(i);
+		}
+	}
 }
 
 namespace GOMGServer
@@ -150,7 +260,11 @@ namespace GOMGServer
 		FVector Target = TargetIn;
 		FVector Feet, Normal;
 		constexpr float MinWalkableZ = 0.70f;   // about 45 degrees
-		constexpr double MaxDrop = 800.0;      // a landing more than 8 m under the place is a different level (a cave below it)
+		const bool bWide = (Flags & GOMGFlags::Wide) != 0;
+		// a landing more than 8 m under the place is a different level (a cave below it). The survey's second look goes 60 m down:
+		// the finds nothing near will do sit on rock arches and in treetops, 24 m up and more, and the ground you see them from is a
+		// candidate somebody looks at first
+		const double MaxDrop = bWide ? 6000.0 : 800.0;
 
 		// "~": the top surface at X, Y, then search around that as usual
 		if (Flags & GOMGFlags::FromSky)
@@ -170,16 +284,18 @@ namespace GOMGServer
 		// 2. rings beside the place. The trace starts just above the place's own height, never from the sky, so a place in a cave
 		//    or under a factory lands on that floor, not on the roof above it.
 		//    A collectible: stand beside it (from 2.5 m out); only if nothing beside it will do, on its own spot (a slug on a
-		//    ledge). Nodes, wells, starts and pasted lines: the spot itself first.
-		const bool bExact = (Flags & GOMGFlags::ExactFirst) != 0;
-		const float Radii[] = { 0.f, 150.f, 250.f, 400.f, 600.f, 900.f, 1200.f, 1600.f };
-		const int32 NumRadii = UE_ARRAY_COUNT(Radii);
-		TArray<int32, TInlineAllocator<10>> Order;
+		//    ledge). Nodes, wells, starts and pasted lines: the spot itself first. An item stack and your crate: beside it,
+		//    1.5 m off at the closest, never on it or on another stack.
+		const bool bExact = (Flags & GOMGFlags::ExactFirst) != 0, bBeside = (Flags & GOMGFlags::Beside) != 0;
+		const float Radii[] = { 0.f, 150.f, 250.f, 400.f, 600.f, 900.f, 1200.f, 1600.f, 2000.f, 2500.f, 3000.f };
+		const int32 NumRadii = bWide ? UE_ARRAY_COUNT(Radii) : 8;   // 16 m out; the survey's second look goes to 30
+		TArray<int32, TInlineAllocator<12>> Order;
 		for (int32 Ring = bExact ? 0 : 2; Ring < NumRadii; ++Ring) Order.Add(Ring);
-		if (!bExact) { Order.Add(0); Order.Add(1); }
+		if (!bExact) { if (!bBeside) Order.Add(0); Order.Add(1); }
+		const TArray<FVector> Stacks = bBeside ? StacksNear(Target, Radii[NumRadii - 1] + 100.0) : TArray<FVector>();
 		const double StartZ = Target.Z + 250.0;
 		bool bHaveFallback = false;
-		FVector Fallback;
+		FVector Fallback = FVector::ZeroVector;
 		int32 NoHit = 0, Steep = 0, Drop = 0, NoRoom = 0, Blind = 0;
 		for (const int32 Ring : Order)
 		{
@@ -192,6 +308,7 @@ namespace GOMGServer
 				if (!FloorAt(W, Ch, X, Y, StartZ, Target.Z - MaxDrop - 100.0, Feet, Normal)) { ++NoHit; continue; }
 				if (Normal.Z < MinWalkableZ) { ++Steep; continue; }
 				if (Target.Z - Feet.Z > MaxDrop) { ++Drop; continue; }
+				if (bBeside && OnAStack(Stacks, Feet)) { ++NoRoom; continue; }
 				if (!RoomToStand(W, Ch, Feet)) { ++NoRoom; continue; }
 				if (Sees(W, Ch, Feet, Target)) { OutFeet = Feet; return true; }
 				++Blind;
@@ -199,8 +316,14 @@ namespace GOMGServer
 			}
 		}
 		if (bHaveFallback) { OutFeet = Fallback; return true; }
-		if (OutWhy) *OutWhy = FString::Printf(TEXT("no floor %d, steep %d, >8 m down %d, no room %d, can't see it %d"), NoHit, Steep, Drop, NoRoom, Blind);
+		if (OutWhy) *OutWhy = FString::Printf(TEXT("no floor %d, steep %d, too far down %d, no room %d, can't see it %d"), NoHit, Steep, Drop, NoRoom, Blind);
 		return false;
+	}
+
+	uint8 FlagsFor(int32 Place)
+	{
+		if (GOMGPlaces::Cat(GOMGPlaces::Get(Place).Cat).Group >= 3) return GOMGFlags::ExactFirst;   // nodes, wells, starts: you stand on them
+		return GOMGPlaces::IsStack(Place) ? GOMGFlags::Beside : 0;
 	}
 
 	static void StartJob(AFGPlayerController* PC, UGOMGTeleportRCO* Rco, FVector Target, FVector Hint, uint8 Flags, int32 RequestId, bool bSurvey);
@@ -214,6 +337,23 @@ namespace GOMGServer
 	{
 		AFGCharacterPlayer* Ch = PC ? Cast<AFGCharacterPlayer>(PC->GetPawn()) : nullptr;
 		if (!PC || !Ch) { Reply(Rco, RequestId, EGOMGResult::NotNow, FVector::ZeroVector); return; }
+		TArray<FStop> More;
+		if (Flags & GOMGFlags::ToDeath)
+		{
+			// Target is where you died, Hint where the game left your things. The crate, when it's there: beside it. No crate: the
+			// spot itself, and when nothing there will do (a pit, the air), the last safe ground
+			if (const AFGCrate* Crate = FindDeathCrate(Ch->GetWorld(), Hint, Target))
+			{
+				Target = Crate->GetActorLocation();
+				Flags = GOMGFlags::ToDeath | GOMGFlags::Beside;
+			}
+			else
+			{
+				Flags = GOMGFlags::ToDeath | GOMGFlags::ExactFirst;
+				if (!IsInsideWorld(Target)) Target = Hint;
+				else if (IsInsideWorld(Hint)) More.Add(FStop{ Hint, Flags });
+			}
+		}
 		if (!IsInsideWorld(Target)) { Reply(Rco, RequestId, EGOMGResult::BadTarget, FVector::ZeroVector); return; }
 		if (Ch->IsDrivingVehicle() || !Ch->IsAliveAndWell() || Ch->IsRagdolled())
 		{
@@ -230,6 +370,7 @@ namespace GOMGServer
 		Job.Started = Now();
 		Job.bClientDone = PC->IsLocalController();   // solo / host: one world, one check
 		Job.bSurvey = bSurvey;
+		Job.More = MoveTemp(More);
 
 		// Hold the player at the destination while it streams in, on the server and (through the RCO) on the client.
 		UCharacterMovementComponent* Move = Ch->GetCharacterMovement();
@@ -264,6 +405,9 @@ namespace GOMGServer
 			L->SetArrayField(Pair.Key, A);
 		}
 		Root->SetObjectField(TEXT("landings"), L);
+		TSharedRef<FJsonObject> H = MakeShared<FJsonObject>();
+		for (const auto& Pair : GSurvey.How) H->SetStringField(Pair.Key, Pair.Value);
+		Root->SetObjectField(TEXT("how"), H);
 		FString Out;
 		FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Out));
 		FFileHelper::SaveStringToFile(Out, *(SurveyDir() / TEXT("survey.json")));
@@ -271,9 +415,72 @@ namespace GOMGServer
 		if (bFinal) UE_LOG(LogGamesOMGTeleport, Log, TEXT("survey: %d results written to %s"), GSurvey.Results.Num(), *(SurveyDir() / TEXT("survey.json")));
 	}
 
+	/** Still to do in this survey? */
+	static bool SurveyWants(int32 Place)
+	{
+		return !(GSurvey.bMissing && GOMGPlaces::HasCheckedLanding(Place)) && !GSurvey.Results.Contains(GOMGPlaces::IdOf(Place));
+	}
+
+	/** A landing the survey already stood on for another place, close enough to see this one from */
+	static bool FindNextTo(UWorld* W, const ACharacter* Ch, int32 Place, FVector& OutFeet, FString& OutId)
+	{
+		const FVector At = GOMGPlaces::LocationOf(Place);
+		const TArray<FVector> Stacks = StacksNear(At, 2600.0);
+		double BestD = 2500.0;
+		bool bFound = false;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			if (!GOMGPlaces::HasCheckedLanding(i)) continue;
+			const FVector L = GOMGPlaces::LandingOf(i);
+			const double D = FVector::Dist2D(L, At);
+			FVector Feet, Normal;
+			if (D < 150.0 || D >= BestD || FMath::Abs(L.Z - At.Z) > 800.0) continue;
+			if (!FloorAt(W, Ch, L.X, L.Y, L.Z + 120.0, L.Z - 400.0, Feet, Normal) || Normal.Z < 0.70f || OnAStack(Stacks, Feet)
+				|| !RoomToStand(W, Ch, Feet) || !Sees(W, Ch, Feet, At)) continue;
+			BestD = D; OutFeet = Feet; OutId = GOMGPlaces::IdOf(i); bFound = true;
+		}
+		return bFound;
+	}
+
+	/** What the game itself says is in every level pickup and what every pod asks for (survey-truth.json): the list is built
+	 *  from files, and the stacks' items are matched there by their mesh. check-survey.mjs holds one against the other */
+	static void SaveTruth(UWorld* W)
+	{
+		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>(), Pick = MakeShared<FJsonObject>(), Pods = MakeShared<FJsonObject>();
+		for (TActorIterator<AFGItemPickup> It(W); It; ++It)
+		{
+			if (!It->GetItemPickupGuid().IsValid()) continue;
+			const UClass* Item = It->GetPickupItemClass().Get();
+			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+			O->SetStringField(TEXT("actor"), It->GetName());
+			O->SetStringField(TEXT("item"), Item ? Item->GetPathName() : FString());
+			O->SetNumberField(TEXT("n"), It->GetNumItems());
+			Pick->SetObjectField(It->GetItemPickupGuid().ToString(EGuidFormats::Digits), O);
+		}
+		for (TActorIterator<AFGDropPod> It(W); It; ++It)
+		{
+			const FFGDropPodUnlockCost Cost = It->GetUnlockCost();
+			const UClass* Item = Cost.ItemCost.ItemClass.Get();
+			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+			O->SetNumberField(TEXT("type"), (int32)Cost.CostType);
+			O->SetStringField(TEXT("item"), Item ? Item->GetPathName() : FString());
+			O->SetNumberField(TEXT("n"), Cost.ItemCost.Amount);
+			O->SetNumberField(TEXT("mw"), Cost.PowerConsumption);
+			Pods->SetObjectField(It->GetDropPodGuid().ToString(EGuidFormats::Digits), O);
+		}
+		Root->SetObjectField(TEXT("pickups"), Pick);
+		Root->SetObjectField(TEXT("pods"), Pods);
+		FString Out;
+		FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Out));
+		FFileHelper::SaveStringToFile(Out, *(SurveyDir() / TEXT("survey-truth.json")));
+		UE_LOG(LogGamesOMGTeleport, Log, TEXT("survey: the game's own %d pickups and %d pods written to survey-truth.json"), Pick->Values.Num(), Pods->Values.Num());
+	}
+
 	static void LoadSurvey()
 	{
 		GSurvey.bLoaded = true;
+		FString Mode;
+		GSurvey.bMissing = FFileHelper::LoadFileToString(Mode, *(SurveyDir() / TEXT("survey.on"))) && Mode.Contains(TEXT("missing"));
 		FString Text;
 		if (!FFileHelper::LoadFileToString(Text, *(SurveyDir() / TEXT("survey.json")))) return;
 		TSharedPtr<FJsonObject> Root;
@@ -338,6 +545,7 @@ namespace GOMGServer
 			UE_LOG(LogGamesOMGTeleport, Log, TEXT("survey (server): started; stand-in capsule %.0f x %.0f, profile %s; server streaming %s"),
 				Cap->GetUnscaledCapsuleRadius(), Cap->GetUnscaledCapsuleHalfHeight(), *Cap->GetCollisionProfileName().ToString(),
 				bStreams ? TEXT("ON (waiting per hop)") : TEXT("off (whole world loaded)"));
+			if (!bStreams) SaveTruth(W);
 		}
 		ACharacter* Probe = GProbe.Get();
 
@@ -350,7 +558,7 @@ namespace GOMGServer
 				double BestD = TNumericLimits<double>::Max();
 				for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
 				{
-					if (GSurvey.Results.Contains(GOMGPlaces::IdOf(i))) continue;
+					if (!SurveyWants(i)) continue;
 					const double D = FVector::DistSquared(From, GOMGPlaces::LocationOf(i));
 					if (D < BestD) { BestD = D; GProbePlace = i; }
 				}
@@ -374,11 +582,19 @@ namespace GOMGServer
 				if ((!bReady || Now() - GProbeArrived < MinHoldSeconds) && Now() - GProbeArrived < MaxHoldSeconds) return;
 			}
 			const int32 i = GProbePlace;
-			const bool bStandOn = GOMGPlaces::Cat(GOMGPlaces::Get(i).Cat).Group >= 3;
+			const uint8 Flags = FlagsFor(i);
+			const FVector At = GOMGPlaces::LocationOf(i);
 			FVector Feet;
-			FString Why;
-			const bool bFound = FindLanding(W, Probe, GOMGPlaces::LocationOf(i), nullptr, bStandOn ? GOMGFlags::ExactFirst : 0, Feet, &Why);
+			FString Why, How = TEXT("ring"), Other;
+			bool bFound = FindLanding(W, Probe, At, nullptr, Flags, Feet, &Why);
+			// nothing near will do: a landing already stood on that sees it, then farther out and deeper down. Both are only
+			// candidates: check-survey.mjs lists them to be looked at in the game before the list takes one
+			if (!bFound && FindNextTo(W, Probe, i, Feet, Other)) { bFound = true; How = TEXT("next to ") + Other; }
+			if (!bFound && FindLanding(W, Probe, At, nullptr, Flags | GOMGFlags::Wide, Feet)) { bFound = true; How = TEXT("wide"); }
 			const FString Id = GOMGPlaces::IdOf(i);
+			if (bFound) GSurvey.How.Add(Id, How);
+			if (bFound && How != TEXT("ring")) UE_LOG(LogGamesOMGTeleport, Log, TEXT("survey %s (%s): %s, %s; the usual search: %s"), *Id,
+				GOMGPlaces::Cat(GOMGPlaces::Get(i).Cat).Key, *How, *Feet.ToCompactString(), *Why);
 			if (bFound) GSurvey.Results.Add(Id, Feet); else GSurvey.Results.Add(Id, TOptional<FVector>());
 			UE_LOG(LogGamesOMGTeleport, Verbose, TEXT("survey %s: %s"), *Id, bFound ? *Feet.ToCompactString() : TEXT("NO LANDING"));
 			if (!bFound) UE_LOG(LogGamesOMGTeleport, Log, TEXT("survey %s (%s) at %s: NO LANDING (%s)"), *Id, GOMGPlaces::Cat(GOMGPlaces::Get(i).Cat).Key,
@@ -420,7 +636,7 @@ namespace GOMGServer
 		double BestD = TNumericLimits<double>::Max();
 		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
 		{
-			if (GSurvey.Results.Contains(GOMGPlaces::IdOf(i))) continue;
+			if (!SurveyWants(i)) continue;
 			const double D = FVector::DistSquared(From, GOMGPlaces::LocationOf(i));
 			if (D < BestD) { BestD = D; Best = i; }
 		}
@@ -434,13 +650,13 @@ namespace GOMGServer
 			GSurvey.bActive = false;
 			return;
 		}
-		const bool bStandOn = GOMGPlaces::Cat(GOMGPlaces::Get(Best).Cat).Group >= 3;
-		StartJob(PC, nullptr, GOMGPlaces::LocationOf(Best), FVector::ZeroVector, bStandOn ? GOMGFlags::ExactFirst : 0, Best, true);
+		StartJob(PC, nullptr, GOMGPlaces::LocationOf(Best), FVector::ZeroVector, FlagsFor(Best), Best, true);
 	}
 
 	void Tick(float)
 	{
 		SurveyTick();
+		WatchDeaths();
 		const double T = Now();
 		for (FJob& J : GJobs)
 		{
@@ -449,6 +665,9 @@ namespace GOMGServer
 			AFGCharacterPlayer* Ch = J.Character.Get();
 			UGOMGTeleportRCO* Rco = J.Rco.Get();
 			if (!PC || !Ch || PC->GetPawn() != Ch) { J.State = EJobState::Done; continue; }   // left, died, respawned
+			// a paused world doesn't stream, and the game still calls it complete: the landing search then finds no ground there, or
+			// what lies under it (F10 in the pause menu set you down inside a hill, 13 Dec 2026). The trip goes on when the game does
+			if (Ch->GetWorld()->IsPaused()) { J.Started = T; continue; }
 			UCharacterMovementComponent* Move = Ch->GetCharacterMovement();
 			Move->Velocity = FVector::ZeroVector;
 
@@ -485,6 +704,21 @@ namespace GOMGServer
 					bTimedOut ? TEXT(" (stream wait timed out)") : TEXT(""));
 				Reply(Rco, J.RequestId, EGOMGResult::Ok, Dest);
 			}
+			else if (J.More.Num() > 0)
+			{
+				// nothing to stand on there: hold at the next spot, on your side too, and look again
+				const FStop Next = J.More[0];
+				J.More.RemoveAt(0);
+				J.Target = Next.At;
+				J.Flags = Next.Flags;
+				J.Started = T;
+				J.bClientDone = PC->IsLocalController();
+				const FVector HoldAt = ClampToWorldZ(J.Target + FVector(0, 0, HoldAbove));
+				Ch->TeleportTo(HoldAt, Ch->GetActorRotation(), false, true);
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: no landing there, holding at %s"), J.RequestId, *HoldAt.ToCompactString());
+				Reply(Rco, J.RequestId, EGOMGResult::Holding, HoldAt);
+				continue;
+			}
 			else
 			{
 				Ch->TeleportTo(J.OriginLocation, J.OriginRotation, false, true);
@@ -498,7 +732,7 @@ namespace GOMGServer
 		GJobs.RemoveAll([](const FJob& J) { return J.State == EJobState::Done; });
 	}
 
-	void Shutdown() { GJobs.Reset(); }
+	void Shutdown() { GJobs.Reset(); GDeaths.Reset(); }
 
 	void ComputeFound(UWorld* World, TArray<uint8>& OutBits)
 	{
@@ -517,6 +751,21 @@ namespace GOMGServer
 		TSet<FGuid> EmptyLoaded;
 		for (TActorIterator<AFGItemPickup> It(World); It; ++It)
 			if (It->IsPickedUp()) EmptyLoaded.Add(It->GetItemPickupGuid());
+		// item stacks never get into that set. What the save keeps of them is each level's list of actors taken from it, by name, loaded or not: "…PersistentLevel.<actor>"
+		TSet<FString> Taken;
+		auto AddTaken = [&Taken](const TArray<FObjectReferenceDisc>& List)
+		{
+			for (const FObjectReferenceDisc& R : List)
+			{
+				int32 Dot = INDEX_NONE;
+				if (R.PathName.FindLastChar(TEXT('.'), Dot)) Taken.Add(R.PathName.Mid(Dot + 1));
+			}
+		};
+		if (const UFGSaveSession* Save = UFGSaveSession::Get(World))
+		{
+			for (const auto& Level : Save->GetPerLevelDataMap()) if (Level.Value.IsValid()) AddTaken(Level.Value->DestroyedActors);
+			AddTaken(Save->GetUnresolvedWorldSaveData().DestroyedActors);
+		}
 
 		for (int32 i = 0; i < N; ++i)
 		{
@@ -529,6 +778,9 @@ namespace GOMGServer
 				bFound = (Destroyed && Destroyed->Contains(G)) || EmptyLoaded.Contains(G);
 				break;
 			}
+			case EGOMGTick::Taken:
+				bFound = Taken.Contains(FString(ANSI_TO_TCHAR(GOMGPlaces::StackActor(i)))) || EmptyLoaded.Contains(GOMGPlaces::GuidOf(i));
+				break;
 			case EGOMGTick::DropPod:
 				bFound = Scan && Scan->HasDropPodBeenLooted(GOMGPlaces::GuidOf(i));
 				break;

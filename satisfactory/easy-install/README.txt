@@ -9,11 +9,11 @@ INSTALL
 2. Open this zip, press Ctrl+A and drag it all onto an empty spot in the game folder's window, not onto a folder in it.
    Windows asks for permission: Continue. Windows asks to replace files: you already have SML, choose Skip.
    You now have FactoryGame\Mods\SML and FactoryGame\Mods\GamesOMGTeleport.
-3. Start the game, load a world, press F9. F10 takes you back.
+3. Start the game, load a world, press F9. F10 takes you back, and after a death back to your crate.
 
-Satisfactory Mod Manager can't install this mod yet, and you don't need it. Already run mods with it? It has put SML
-in FactoryGame\Mods\SML for you: take Satisfactory-GamesOMG-Teleport-{VERSION}-Windows.zip instead and unzip it into
-FactoryGame\Mods\GamesOMGTeleport, so your SML stays the version the manager chose.
+Run mods with Satisfactory Mod Manager? Search GamesOMG Teleport in it and click Install instead of using this zip.
+Put SML in yourself already? Take Satisfactory-GamesOMG-Teleport-{VERSION}-Windows.zip and unzip it into
+FactoryGame\Mods\GamesOMGTeleport, so your SML stays as it is.
 
 Remove it: delete FactoryGame\Mods\GamesOMGTeleport. Delete FactoryGame\Mods\SML too if you run no other mods.
 
