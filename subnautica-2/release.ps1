@@ -10,7 +10,7 @@
 #                                                       11-24). Written with / in its entry names (.NET ZipFile).
 #   SHA256SUMS.txt
 # Refuses: a UE4SS zip that isn't the v4.0.0 release (hash), a CHANGELOG with no section for the version, any file not on
-# the exact lists below (dev harness, survey files, logs, my places, ticks never ship); and, unless -Test, a provisional
+# the exact lists below (dev harness, survey files, logs never ship, nor a player's own files: settings.txt, my places, ticks, deaths); and, unless -Test, a provisional
 # places.lua, or a CHANGELOG section or a README that still says "not released".
 param(
     [string]$UE4SSZip = "D:\Research\grounded-2\tp-spike\UE4SS_v4.0.0.zip",
@@ -25,6 +25,7 @@ $v = $Matches[1]
 $cl = [IO.File]::ReadAllText((Join-Path $here "CHANGELOG.md"))
 if ($cl -notmatch "(?m)^## $([regex]::Escape($v))\b(.*)$") { throw "CHANGELOG.md has no section for $v" }
 if ($Matches[1] -match 'not released' -and -not $Test) { throw "CHANGELOG.md still says $v is not released (or build -Test for a sitting's zips)" }
+if ($cl -match "(?m)^## $([regex]::Escape($v)) \([^)]*XX\)") { Write-Host "NOTE: the CHANGELOG has no day for $v yet ($($Matches[0])). Set it before the commit that goes public; it is in no zip, so nothing is built again for it" }
 if ([IO.File]::ReadAllText((Join-Path $here "README.md")) -match 'not released yet' -and -not $Test) { throw "README.md still says this version is not released yet" }
 $places = [IO.File]::ReadAllText((Join-Path $mod "Scripts\places.lua"))
 if ($places -match 'PROVISIONAL' -and -not $Test) { throw "places.lua is the provisional UI-test list: build the real list from a survey first" }
@@ -58,7 +59,7 @@ $ini = $ini -replace '(?m)^EnableHotReloadSystem\s*=.*$', 'EnableHotReloadSystem
 [IO.File]::WriteAllText((Join-Path $ue "ue4ss\Mods\mods.txt"), "GamesOMGTeleport : 1`r`n`r`n; Built-in keybinds, do not move up!`r`nKeybinds : 0`r`n", (New-Object Text.ASCIIEncoding))
 
 # the mod: exactly these files
-$files = "enabled.txt", "settings.txt", "Scripts\main.lua", "Scripts\places.lua"
+$files = "enabled.txt", "Scripts\main.lua", "Scripts\places.lua"
 $modDst = Join-Path $ue "ue4ss\Mods\GamesOMGTeleport"
 foreach ($f in $files) {
     $d = Join-Path $modDst $f
@@ -74,13 +75,13 @@ Copy-Item $modDst $mo -Recurse
 
 # exact lists: anything else in a zip is a mistake
 function Listing($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } | Sort-Object }
-$modList = @("enabled.txt", "LICENSE", "README.md", "Scripts/main.lua", "Scripts/places.lua", "settings.txt", "UE4SS-LICENSE.txt") | ForEach-Object { "ue4ss/Mods/GamesOMGTeleport/$_" }
+$modList = @("enabled.txt", "LICENSE", "README.md", "Scripts/main.lua", "Scripts/places.lua", "UE4SS-LICENSE.txt") | ForEach-Object { "ue4ss/Mods/GamesOMGTeleport/$_" }
 $easyWant = @("dwmapi.dll", "ue4ss/LICENSE", "ue4ss/Mods/mods.txt", "ue4ss/UE4SS-settings.ini", "ue4ss/UE4SS.dll", "ue4ss/UE4SS_SDK_Backends/UE4SS.json", "ue4ss/Mods/shared/UEHelpers/UEHelpers.lua") + $modList | Sort-Object
 $easyGot = Listing $ue
 if (Compare-Object $easyWant $easyGot) { Compare-Object $easyWant $easyGot | Format-Table | Out-String | Write-Host; throw "Easy zip file list is not the expected one" }
 $moGot = Listing (Join-Path $stage "modonly")
 if (Compare-Object ($modList | ForEach-Object { "Subnautica2/Binaries/Win64/$_" } | Sort-Object) $moGot) { throw "Mod-only zip file list is not the expected one" }
-foreach ($f in $easyGot) { if ($f -match 'dev\.lua|survey|verify_targets|gomg_|my-places|ticks|\.log$') { throw "dev file in the zip: $f" } }
+foreach ($f in $easyGot) { if ($f -match 'dev\.lua|survey|verify_targets|gomg_|my-places|ticks|death-|/settings\.txt$|\.log$') { throw "dev file, or a player's own, in the zip: $f" } }
 $shipped = [IO.File]::ReadAllText((Join-Path $modDst "Scripts\main.lua"))
 if ($shipped -match 'require\("dev"\)' -and (Test-Path (Join-Path $modDst "Scripts\dev.lua"))) { throw "the dev harness is in the zip" }
 

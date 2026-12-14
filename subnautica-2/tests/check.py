@@ -41,7 +41,15 @@ def graveyard(x, y, z):
 
 def checks(files):
     bad = []
-    main, places, settings, changelog = files['main'], files['places'], files['settings'], files['changelog']
+    main, places, changelog = files['main'], files['places'], files['changelog']
+    # settings.txt is the player's: main.lua writes it when there is none, and it is in no zip (an update would go over his keys)
+    settings = re.search(r'(?s)local SETTINGS = \[\[\n(.*?)\]\]', main)
+    settings = settings.group(1) if settings else ''
+    usual = dict(re.findall(r'(\w+) = "(\w+)"', (re.search(r'(?m)^local SET = \{(.*)\}$', main) or [0, ''])[1]))
+    if not usual or dict(re.findall(r'(?m)^(\w+) = (\w+)$', settings)) != usual:
+        bad.append("the settings.txt main.lua writes doesn't hold the usual keys it runs on without one")
+    if 'settings.txt' in files['shipped']:
+        bad.append('a settings.txt in the mod folder: an update would put it over the one the player has')
     m = re.search(r'local VERSION = "([0-9.]+)"', main)
     if not m:
         bad.append('main.lua has no VERSION')
@@ -141,7 +149,7 @@ def checks(files):
 
 def load():
     return {'main': read(os.path.join(MOD, 'Scripts', 'main.lua')), 'places': read(os.path.join(MOD, 'Scripts', 'places.lua')),
-            'settings': read(os.path.join(MOD, 'settings.txt')), 'changelog': read(os.path.join(TOP, 'CHANGELOG.md')),
+            'shipped': sorted(os.listdir(MOD)), 'changelog': read(os.path.join(TOP, 'CHANGELOG.md')),
             'readme': read(os.path.join(TOP, 'README.md')), 'released': read(os.path.join(HERE, 'released-ids.txt'))}
 
 
@@ -189,7 +197,9 @@ if '--plant' in sys.argv:
         'a swim shorter than the straight line': lambda f: f.__setitem__('places', f['places'].replace('swim = 85', 'swim = 8')),
         'a mouth that is not described': lambda f: f.__setitem__('places', f['places'].replace('  hotx = {', '  other = {')),
         'a landing on the thing': on_thing,
-        'F8 as the back key': lambda f: f.__setitem__('settings', f['settings'].replace('BackKey = F9', 'BackKey = F8')),
+        'F8 as the back key': lambda f: f.__setitem__('main', f['main'].replace('BackKey = F9\n', 'BackKey = F8\n')),
+        'a settings.txt that would ship': lambda f: f.__setitem__('shipped', f['shipped'] + ['settings.txt']),
+        'a written settings.txt with other keys than the mod runs on': lambda f: f.__setitem__('main', f['main'].replace('PanelKey = F7\n', 'PanelKey = HOME\n')),
         'a network call': lambda f: f.__setitem__('main', f['main'] + '\nlocal u = "http://example.invalid"\n'),
         'a version with no changelog': lambda f: f.__setitem__('main', re.sub(r'local VERSION = "[0-9.]+"', 'local VERSION = "9.9.9"', f['main'])),
         'a place twice': lambda f: f.__setitem__('places', f['places'].replace(first, first + '\n' + first)),

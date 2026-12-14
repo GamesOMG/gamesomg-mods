@@ -1,5 +1,42 @@
 # Changelog: GamesOMG Teleport for Subnautica 2
 
+## 0.3.0 (2026-12-14)
+- **Back to where you died.** Die, get reprinted, and a line at the top says "Press F9 to go back to where you died" (or the key you
+  set). The same button sits on top of the list. It puts you beside the box with your things, not on it: on a spot you swam through
+  yourself shortly before. If that one is blocked or doesn't hold, the next one, down to the nearest safe landing in the list.
+- **It says what you're going back to.** How deep, how far, and how hot the water was. If 85 °C killed you, it will again: the line, the
+  button and the arrival all say so. It still takes you there. Your call.
+- Kept per save (`death-<save slot>.txt`) until you've been back, swum or teleported, or died again. Quitting doesn't lose it.
+- Teleport somewhere else first and the message says "F9 goes to where you died first". Back, in the panel, still takes you back.
+- Your Return spot isn't touched. Once you've been back, F9 is Return again, to the spot it had before you died.
+- Not a death: going down and getting helped up, and the game's own Unstuck. In co-op it's the host's own death only; a guest can't
+  teleport, so a guest isn't promised anything.
+- Dying within three seconds of a teleport could count as a landing that failed, and pull you out of the respawn. Not any more.
+- **Fixed: ticks in a world you had just started.** In 0.2.0 and before, they went into one file for all new worlds, `ticks.txt`. Load
+  that world again and they weren't there. Start another one and they were, in a world that hadn't found a thing. Now a new world starts
+  with none and keeps its own from the first minute, also under the name of a world you deleted.
+- **The ticks in that old file aren't lost.** Nobody can say which world they're from, so the mod doesn't guess. While there are any,
+  the Found drawer starts with a row: "12 ticks from a world that had no name yet. Put them here". Load the world they belong to and
+  click it. They join its list, and the old file is kept as `ticks-old.txt`.
+- **As a guest in somebody else's game your ticks have a list of their own**, `ticks-guest.txt`: one for all the games you join, there
+  by itself every time. They used to go into that same old file. Your own worlds never read it, and as a guest you never see a world's.
+  If the old ticks are from games you joined, click the row while you're a guest.
+- In the first moments of a world, before the game has said whose it is, the mod waits: no list is read and none is written.
+- If the game doesn't say which of your own saves it is, what you tick still goes into `ticks.txt`. The next visit starts empty, and
+  the same row brings them in.
+- **No trip while something has hold of you**, like the biobed you wake up on in a new world. Until now it could go, and when the bed let go
+  you were thrown far out of the sea and couldn't move any more until you restarted the game. Now it says to stand up first.
+- **No trip while one of the game's windows is open:** the PDA, a storage box, a fabricator, the pause menu. F9 went all the same, and in
+  the pause menu the mod called a landing good in a world that stood still. Now it says "Close the game's window first". A pause menu
+  opened on the way makes it wait.
+- Esc in the panel also opens the game's pause menu, as before, but that one had no cursor. It has now.
+- The mod's messages sit a little lower, so the game's depth number stays readable.
+- **An update keeps your `settings.txt`.** Until now every zip brought a new one, and the keys you had set were gone. No zip has it now:
+  the mod writes it, with the usual keys, when there is none, and never touches one that's there. Coming from 0.1.1 or 0.2.0, put the
+  new files over the old ones and your keys stay. (A mod manager that clears out the old version first may take its `settings.txt`
+  along this one last time.)
+- A key in `settings.txt` that doesn't exist falls back to F7 / F9, and the panel now names the key that works.
+
 ## 0.2.0 (2026-12-13)
 - **The list has the rest of the map in it.** New headings: Gateway spires, Axum glyphs, The Bloom (its cores and nodes, and the
   angel comb), Supplies (crates, lockers, first aid kits), Rare materials (Metal Salvage, Enamel Husks, Collector Curio and the

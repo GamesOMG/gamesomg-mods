@@ -39,6 +39,7 @@ local function keyText(p)
     local M = mouth(p)
     return (title(p) .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " heat tolerance") or "")):lower()
 end
+ticks(1)                                           -- in the game the mod has long looked round before anybody presses a key
 local groupOf, byId = {}, {}
 for _, g in ipairs(PL.groups) do groupOf[g.id] = { label = g.label, list = {} } end
 for _, p in ipairs(PL.places) do byId[p.id] = p; table.insert(groupOf[p.g].list, p) end
@@ -351,6 +352,182 @@ elseif MODE == "ticks" then                        -- a fresh save: tick, untick
     for k, x in ipairs(S.vis) do if x.head and x.sec.parent then n = n + tonumber(texts(k)[3]) end end
     ok(n == #PL.places, "and counts them all (" .. n .. ")")
 
+elseif MODE == "shared" then                       -- ticks.txt as 0.2.0 left it: the ticks of every world that had just been started, in one list
+    local function read(n) local f = io.open(MODDIR .. "/" .. n); if not f then return nil end; local s = f:read("a"); f:close(); return s end
+    local function write(n, s) local f = io.open(MODDIR .. "/" .. n, "w"); f:write(s); f:close() end
+    local function set(s) local L, n = {}, 0; for l in (s or ""):gmatch("[^\n]+") do if L[l] then L.twice = true end; L[l] = true; n = n + 1 end; return L, n end
+    local lives, lost = 1, 0
+    local function start(slot, newSlot, guest)     -- the game started, and this world in it
+        T.keys, T.loops, T.log, T.slot, T.newSlot, T.auth = {}, {}, {}, slot, newSlot, not guest
+        lives = lives + 1; T.pc.bShowMouseCursor = false; T.unsure = false; T.pawn.path = "SN2PlayerCharacter_" .. lives; T.world = "GameMode_" .. lives; T.body()
+        assert(loadfile(MODDIR .. "/Scripts/main.lua"))(); G = GOMG_TP; S = G.S
+        ticks(5)
+    end
+    local function next_world(slot, newSlot, name)   -- by way of the main menu, the game still running
+        local body = T.pc.Pawn
+        T.pc.Pawn = T.object("BP_MainMenuPawn_C"); T.pc.Pawn.IsA = function() return false end; ticks(10)
+        T.slot, T.newSlot, T.world = slot, newSlot, name; T.body(); T.pc.Pawn = body; ticks(5)
+    end
+    local function drawer() for i, r in ipairs(S.vis) do if r.head and r.sec.drawer then return i, r end end end
+    local function row() for i, r in ipairs(S.vis) do if r.shared then return i end end end
+    local function panel() if not S.open then key("F7"); slide() end; local i, r = drawer(); if i and not r.open then clickRow(i) end end
+    local function shut() if S.open then key("F7"); slide() end end
+    local function found() local n = 0; for _ in pairs(S.ticks) do n = n + 1 end; return n end
+    local was = read("ticks.txt")
+    local ids, many = set(was)
+    local TEXT = many .. " ticks from a world that had no name yet. Put them here"
+
+    -- ── a save of your own: they don't come in by themselves ──
+    start("savegame_0")
+    local own = read("ticks-savegame_0.txt")
+    ok(found() == 3, "a loaded save has its own ticks only (" .. found() .. ")")
+    key("F7"); slide()
+    ok(row() == nil and drawer() == #S.vis and texts(drawer())[3] == "3", "the Found drawer counts the save's own, closed: no row yet")
+    clickRow(drawer())
+    ok(row() == drawer() + 1 and texts(row())[1] == TEXT, "opened: the row is its first: " .. tostring(row() and texts(row())[1]))
+    typed("beacon"); ok(row() == nil, "a search shows no such row"); typed("")
+    shut(); panel(); ok(row() ~= nil and read("ticks.txt") == was and read("ticks-savegame_0.txt") == own, "not clicked: nothing happens, the row stays")
+
+    -- ── a world you just started: empty, its own file, and nothing more goes into ticks.txt ──
+    start(nil, "savegame_5")
+    ok(S.worldKey == "savegame_5" and found() == 0, "a new world starts with no ticks (" .. found() .. ")")
+    panel(); ok(texts(drawer())[3] == "0" and row() ~= nil, "its drawer holds the row and nothing else")
+    typed("flashlight"); click(S.vis[S.sel].tick)
+    ok(select(2, set(read("ticks-savegame_5.txt"))) == 1 and read("ticks.txt") == was, "a tick there goes to its own file, ticks.txt is left alone")
+    shut(); T.pc.Pawn = T.object("BP_Other_C"); T.pc.Pawn.IsA = function() return false end; ticks(3); T.pc.Pawn = T.pawn; ticks(3)
+    ok(found() == 1, "out of your body for a moment: still there")
+    start("savegame_5"); ok(found() == 1, "and there when that save is loaded")
+    next_world(nil, "savegame_6", "GameMode_x1"); ok(S.worldKey == "savegame_6" and found() == 0, "the next new world starts with none again")
+    -- deleted, and its name given to another new world
+    local gone = read("ticks-savegame_5.txt")
+    next_world(nil, "savegame_5", "GameMode_x2")
+    ok(found() == 0 and read("ticks-savegame_5.txt") == nil and read("ticks-savegame_5-old.txt") == gone, "a new world under a deleted one's name: none of its ticks, and they are kept aside")
+    panel(); typed("flashlight"); click(S.vis[S.sel].tick); shut()
+    next_world(nil, "savegame_5", "GameMode_x3"); ok(found() == 0 and read("ticks-savegame_5-old2.txt") ~= nil and read("ticks-savegame_5-old.txt") == gone, "and once more, in the same sitting")
+
+    -- ── the game doesn't say which of your saves it is: empty too, what you tick there is kept, what was there stays ──
+    start(nil, nil)
+    ok(S.worldKey == "all" and found() == 0, "a world with no name starts with no ticks (" .. found() .. ")")
+    panel(); typed("flashlight"); local id = S.vis[S.sel].p.id; click(S.vis[S.sel].tick); typed("")
+    local now, n = set(read("ticks.txt")); ok(not ids[id] and now[id] and n == many + 1, "a tick there goes into ticks.txt, beside the old ones (" .. n .. ")")
+    ok(row() and texts(row())[1] == TEXT, "the row still speaks of the old ones: " .. tostring(row() and texts(row())[1]))
+    shut(); T.newSlot = "savegame_7"; ticks(60)
+    ok(S.worldKey == "savegame_7" and S.ticks[id] and found() == 1 and read("ticks-savegame_7.txt") == id .. "\n", "the game says its name after all: your tick goes with you")
+    ok(read("ticks.txt") == was, "and out of ticks.txt, where only the old ones stay")
+    start(nil, nil); panel(); clickRow(row())
+    ok(found() == many and row() == nil and read("ticks.txt") == was and read("ticks-old.txt") == nil, "put into a world with no name: there for the visit, the file stays")
+
+    -- ── a guest in somebody else's game: a list of his own, the same in every game he joins ──
+    local others = { "ticks.txt", "ticks-savegame_0.txt", "ticks-savegame_5.txt", "ticks-savegame_6.txt", "ticks-savegame_7.txt" }
+    local function same(L) for _, f in ipairs(others) do if read(f) ~= L[f] then return false, f end end return true end
+    local kept = {}; for _, f in ipairs(others) do kept[f] = read(f) end
+    write("death-guest.txt", "died\t-300000\t400000\t-9000\ngo\t-300300\t400000\t-9000\t0\t0\t0\tway\n")
+    start(nil, "savegame_0", true)
+    ok(S.worldKey == "guest" and found() == 0, "a guest is never taken for one of his own saves (" .. tostring(S.worldKey) .. ", " .. found() .. ")")
+    ok(S.death == nil, "and is promised no way back to a death"); os.remove(MODDIR .. "/death-guest.txt")
+    panel(); typed("flashlight"); click(S.vis[S.sel].tick); typed("")
+    ok(read("ticks-guest.txt") == id .. "\n" and same(kept), "his tick goes into his own list and no other file (" .. tostring((select(2, same(kept)))) .. ")")
+    ok(row() and texts(row())[1] == TEXT, "the row for the old ticks is there for him too")
+    start(nil, nil, true); ok(found() == 1 and S.ticks[id], "the next visit: there by itself"); key("F7"); slide()
+    ok(drawer() and texts(drawer())[3] == "1", "and counted"); shut()
+    next_world(nil, nil, "GameMode_g2"); ok(found() == 1, "and in the next game he joins")
+    T.auth = true; next_world("savegame_0", nil, "GameMode_g3"); ok(S.worldKey == "savegame_0" and found() == 3 and not S.ticks[id], "back in a world of his own: that world's ticks, none of those (" .. found() .. ")")
+    next_world(nil, "savegame_8", "GameMode_g4"); ok(found() == 0, "nor in a new one"); next_world(nil, nil, "GameMode_g5"); ok(S.worldKey == "all" and found() == 0, "nor in one with no name")
+    T.auth = false; next_world(nil, nil, "GameMode_g6"); ok(S.worldKey == "guest" and found() == 1, "and a guest again: his list again")
+    panel(); clickRow(row())
+    local mine, m = set(read("ticks-guest.txt")); lost = 0
+    for k in pairs(ids) do if not mine[k] then lost = lost + 1 end end
+    ok(lost == 0 and mine[id] and m == many + 1 and row() == nil, "his click puts the old ones into his list (" .. m .. ", " .. lost .. " lost)")
+    ok(read("ticks.txt") == nil and read("ticks-old.txt") == was, "and the old file is kept as ticks-old.txt")
+    ok(S.ui.status.str == many .. " ticks are in your list as a guest now. The old file is kept as ticks-old.txt.", "and it says where: " .. S.ui.status.str)
+    for _, f in ipairs(others) do if f ~= "ticks.txt" then ok(read(f) == kept[f], f .. " is as it was") end end
+    start(nil, nil, true); ok(found() == many + 1, "they are there at the next visit (" .. found() .. ")")
+
+    -- ── the first moments: nobody has said yet whose world it is. It waits, with the panel open too ──
+    write("ticks.txt", was); os.remove(MODDIR .. "/ticks-old.txt"); kept = {}; others[#others + 1] = "ticks-guest.txt"
+    for _, f in ipairs(others) do kept[f] = read(f) end
+    for _, guest in ipairs({ true, false }) do
+        start("savegame_0", nil, guest); T.unsure = true; next_world("savegame_0", nil, "GameMode_u" .. tostring(guest)); ticks(50)
+        ok(S.worldKey == nil and found() == 0, "not known yet: no list is read (" .. tostring(S.worldKey) .. ", " .. found() .. ")")
+        panel(); ok(S.open and drawer() == nil, "the panel opens, and shows nobody's ticks")
+        typed("flashlight"); click(S.vis[S.sel].tick)
+        ok(found() == 0 and same(kept), "a tick now goes nowhere"); ok(S.ui.status.str:find("whose world this is", 1, true), "and it says so: " .. S.ui.status.str)
+        typed(""); T.unsure = false; ticks(2)
+        local want = guest and many + 1 or 3
+        ok(S.worldKey == (guest and "guest" or "savegame_0") and found() == want and drawer() and texts(drawer())[3] == tostring(want), "then it knows, and the open panel shows " .. (guest and "the guest's list" or "the save's own") .. " (" .. found() .. ")")
+        ok(same(kept), "and nothing was written on the way"); shut()
+    end
+    -- F7 in the moment between two worlds, before the mod has looked at the new one
+    start("savegame_0"); local body = T.pc.Pawn
+    T.pc.Pawn = T.object("BP_MainMenuPawn_C"); T.pc.Pawn.IsA = function() return false end; ticks(10)
+    T.auth = false; T.slot = nil; T.pc.Pawn = body; key("F7"); ok(S.worldKey == nil and found() == 0, "a key pressed before that shows no ticks of the world you left"); ticks(2)
+    ok(S.worldKey == "guest" and found() == many + 1, "and the right ones a moment later"); slide(); shut()
+    os.remove(MODDIR .. "/ticks-guest.txt")
+
+    -- ── the click ──
+    start("savegame_0"); panel()
+    local good = S.tickFile
+    S.tickFile = MODDIR .. "/no such folder/ticks.txt"; clickRow(row())
+    ok(found() == 3 and row() ~= nil and read("ticks.txt") == was, "a list that can't be written: nothing moves, the row stays")
+    ok(S.ui.status.str:find("nothing moved", 1, true), "and it says so: " .. S.ui.status.str)
+    S.tickFile = good
+    clickRow(row())
+    local all, sum = set(read("ticks-savegame_0.txt"))
+    lost = 0
+    for k in pairs(ids) do if not (all[k] and S.ticks[k]) then lost = lost + 1 end end
+    for k in pairs((set(own))) do if not all[k] then lost = lost + 1 end end
+    ok(lost == 0 and sum == many + 1 and not all.twice and found() == sum, "one click: in this save's list, merged, none lost, none twice (" .. sum .. ", " .. lost .. " lost)")
+    ok(read("ticks.txt") == nil and read("ticks-old.txt") == was, "the shared file is kept as ticks-old.txt")
+    ok(row() == nil and texts(drawer())[3] == tostring(sum), "the row is gone, the drawer counts them: " .. texts(drawer())[3])
+    ok(S.ui.status.str == many .. " ticks are in this world's list now, 2 of them already were. The old file is kept as ticks-old.txt.", "and it says so: " .. S.ui.status.str)
+    start("savegame_0"); panel(); ok(found() == sum and row() == nil, "started again: still there, no row")
+    start("savegame_1"); key("F7"); slide(); ok(found() == 0 and drawer() == nil, "another save has none of them, and no drawer")
+    -- nothing in it, one in it, and a backup that is there already
+    write("ticks.txt", ""); start("savegame_1"); key("F7"); slide(); ok(drawer() == nil and row() == nil, "an empty file: no row, no drawer")
+    write("ticks.txt", id .. "\n"); start("savegame_1"); panel(); ok(texts(row())[1] == "1 tick from a world that had no name yet. Put it here", "one: " .. texts(row())[1])
+    S.sel = row(); key("RETURN"); ok(found() == 1 and read("ticks-old2.txt") == id .. "\n" and read("ticks-old.txt") == was, "Enter does it too, and an older backup stays")
+    ok(S.ui.status.str == "1 tick is in this world's list now. The old file is kept as ticks-old2.txt.", S.ui.status.str)
+    for _, l in ipairs(T.log) do ok(not l:find("ERROR", 1, true), l) end
+
+elseif MODE == "settings" then                     -- settings.txt is the player's: written when there is none, never touched when there is one
+    local path = MODDIR .. "/settings.txt"
+    local function bytes() local f = io.open(path, "rb"); if not f then return nil end; local s = f:read("a"); f:close(); return s end
+    local function put(s) local f = io.open(path, "wb"); f:write(s); f:close() end
+    local function said() local n, what = 0, nil; for _, l in ipairs(T.log) do if l:find("settings.txt", 1, true) then n, what = n + 1, l end end; return n, what end
+    local real = io.open
+    local function start(stub)
+        T.keys, T.loops, T.log = {}, {}, {}
+        if stub then io.open = stub end
+        local ok2, err = pcall(function() assert(loadfile(MODDIR .. "/Scripts/main.lua"))() end)
+        io.open = real
+        ok(ok2, "it starts: " .. tostring(err)); G = GOMG_TP; S = G.S
+    end
+    -- the first start, nothing there
+    local first = bytes()
+    ok(first and first:find("PanelKey = F7", 1, true) and first:find("BackKey = F9", 1, true) and first:find("ShowSpoilers = no", 1, true) and first:find("; GamesOMG Teleport keys", 1, true), "no file: written, with the usual keys and what they mean")
+    ok(T.keys.F7 and T.keys.F9 and said() == 1, "the keys work, and the log says it once (" .. said() .. ")")
+    start(); ok(bytes() == first and said() == 0, "the second start leaves it alone and says nothing")
+    -- what 0.2.0 and 0.1.1 brought, with a player's key in it, as their zips had it (CRLF)
+    for _, title in ipairs({ "; Blackbox, audio log, data card and signal titles, and what the Axum glyphs say, give the story away. no = the list names them\r\n; by kind; yes = the list shows the words.\r\n",
+                             "; Blackbox, audio log, data card and signal titles give the story away. no = the list names them by kind; yes = by title.\r\n" }) do
+        local his = "; GamesOMG Teleport keys. Any UE4SS key name works: F1-F12, INSERT, HOME, NUM_ZERO...\r\n; Change one if another mod already uses it, then restart the game.\r\nPanelKey = HOME\r\nBackKey = F9\r\n" .. title .. "ShowSpoilers = yes\r\n"
+        put(his); start()
+        ok(bytes() == his, "an older version's file: the same to the byte")
+        ok(T.keys.HOME and not T.keys.F7 and T.keys.F9 and G.SET.PanelKey == "HOME" and G.SET.ShowSpoilers == "yes", "and the key he set counts (" .. tostring(G.SET.PanelKey) .. ")")
+    end
+    for _, odd in ipairs({ "", "BackKey = INSERT", "\0\1garbage\n= =\n" }) do put(odd); start(); ok(bytes() == odd and T.keys.F7, "an odd one is his too: untouched, " .. #odd .. " bytes") end
+    ok(T.keys.F9 and said() == 0, "and the usual keys where it names none")
+    -- in use by something else just now: it can't be read, so it isn't written either
+    put("PanelKey = HOME\r\n")
+    start(function(p, m) if p == path then if (m or "r"):find("r") then return nil, p .. ": Permission denied", 13 end; return real(p, m) end return real(p, m) end)
+    ok(bytes() == "PanelKey = HOME\r\n" and T.keys.F7 and said() == 1, "one that can't be read just now: untouched, the usual keys, one line in the log (" .. said() .. ")")
+    -- a folder nothing can be written to
+    os.remove(path)
+    start(function(p, m) if p == path and (m or "r"):find("[wa]") then return nil, p .. ": Permission denied", 13 end return real(p, m) end)
+    ok(bytes() == nil and T.keys.F7 and T.keys.F9 and G.SET.ShowSpoilers == "no", "it can't be written: the usual keys")
+    ok(said() == 1 and select(2, said()):find("can't be written", 1, true), "and the log says so once: " .. tostring(select(2, said())))
+    ticks(50); ok(said() == 1, "not again")
+
 elseif MODE == "old" then                          -- a ticks file and a my-places file written by 0.1.1
     key("F7"); slide()
     local n, was, per, miss = 0, {}, {}, 0
@@ -372,6 +549,10 @@ elseif MODE == "old" then                          -- a ticks file and a my-plac
     local lost = 0
     for id in pairs(was) do if not back[id] then lost = lost + 1 end end
     ok(back[first.p.id] and lost == 0, "a new tick keeps every old one in the file (" .. lost .. " lost)")
+    -- 0.2.0 wrote the same files, and knew of no deaths: none made up, the keys as they were
+    key("F7"); slide(); ticks(60)
+    ok(S.death == nil and not S.toast, "no death in an older version's files, and nothing said about one")
+    key("F9"); ok(S.toast.t.str:find("Nowhere to go back to yet", 1, true), "F9 is still Return: " .. S.toast.t.str)
 
 elseif MODE == "mouth" then                        -- hot water: three made-up things at one mouth, and one you land beside (listtest.py adds them)
     local A, B, C, D = byId.feed0001, byId.feed0002, byId.feed0003, byId.feed0004
@@ -430,6 +611,333 @@ elseif MODE == "mouth" then                        -- hot water: three made-up t
     ok(not S.ui.status.str:find("°C", 1, true), "a cool place's pasted line: " .. S.ui.status.str)
     key("RETURN"); landed()
     ok(not toast():find("°C", 1, true) and toast():find("^You're at "), "an ordinary place: " .. toast())
+
+elseif MODE == "death" or MODE == "deathkey" then  -- a death, played by the game's own steps: down, the box and its record, the respawn screen, the bed
+    local K = MODE == "deathkey" and KEYNAME or "F9"
+    local BED = { X = -330000.0, Y = 430000.0, Z = -300.0 }
+    local function at() return { X = T.at.X, Y = T.at.Y, Z = T.at.Z } end
+    local function be(x, y, z) T.at = { X = x + 0.0, Y = y + 0.0, Z = z + 0.0 } end
+    local been = {}                                -- every place swum through, the test's own list
+    local function swim(dx, dy, dz, n) for _ = 1, n do be(T.at.X + dx, T.at.Y + dy, T.at.Z + dz); been[#been + 1] = at(); ticks(1) end end
+    local function box(l, whose) local b = T.object("SN2PlayerDeathbox_" .. #T.boxes); b.at = l; b.OwningPlayerState = T.object(whose); b.K2_GetActorLocation = function(o) return o.at end; return b end
+    local function down() T.alive = false; ticks(3) end
+    local function record(why, l) T.pawn.RespawnComponent.RespawnData = { DeathLocation = l or at(), RespawnLocation = BED, RespawnReason = T.tag(why or "RespawnReason.Died"), DeathReason = T.tag("ReceivedDamage.OutOfOxygen") } end
+    local function printed(off) local l = at(); l.X = l.X + (off or 0); T.boxes[#T.boxes + 1] = box(l, "PlayerState_me"); record(); T.paused = true; ticks(20) end
+    local function up() T.at = { X = BED.X, Y = BED.Y, Z = BED.Z }; T.paused, T.alive, T.pc.bShowMouseCursor = false, true, false; ticks(1) end      -- (the cursor goes with the screen: seen 12-13)
+    local function die(off) local l = at(); down(); printed(off); up(); return l end
+    local function shown() return S.toast and S.toastLeft > 0 and S.toast.t.str or "" end
+    local function path(slot) return MODDIR .. "/death-" .. (slot or "savegame_0") .. ".txt" end
+    local function file(slot) local f = io.open(path(slot)); if not f then return nil end; local s = f:read("a"); f:close(); return s end
+    local function gap(a, b) return math.sqrt((a.X - b.X) ^ 2 + (a.Y - b.Y) ^ 2 + (a.Z - b.Z) ^ 2) end
+    local lives = 1
+    local function restart(slot)                   -- the game closed and started again: nothing of the mod's memory is left
+        T.keys, T.loops, T.log, T.slot, T.boxes, T.paused, T.wall, T.blocked, T.water, T.mode = {}, {}, {}, slot or "savegame_0", {}, false, nil, nil, 20.0, 4
+        lives = lives + 1
+        T.pawn.path = "SN2PlayerCharacter_" .. lives
+        T.body()
+        assert(loadfile(MODDIR .. "/Scripts/main.lua"))()
+        G = GOMG_TP; S = G.S
+    end
+    local function clean(slot) os.remove(path(slot)); restart(slot) end
+    local function button() return S.ui and T.read(S.ui.deathBtn) or {} end
+    local function trouble() for _, l in ipairs(T.log) do if l:find("ERROR", 1, true) then return l end end return nil end
+
+    if MODE == "deathkey" then                     -- the key's name, the player's own: in the line, on the button, and it is the one that works
+        be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40)
+        local dead = die(); ticks(40)
+        ok(shown() == "Press " .. K .. " to go back to where you died.", "the line names the key that is set: " .. shown())
+        key("F7"); slide(); ok(button()[1] == K .. "  Back to where you died", "and so does the button: " .. tostring(button()[1]))
+        key("F7"); slide(); key(K); landed()
+        ok(gap(at(), dead) < 1300 and file() == nil, "and " .. K .. " takes you there")
+        ok(shown():find(K .. " takes you back.", 1, true), "where it is named again: " .. shown())
+        return pass, fails
+    end
+
+    -- ── one death, all the way ──
+    be(-300000, 400000, -9000); ticks(3)
+    ok(S.death == nil and shown() == "", "a world with no death says nothing")
+    key("F7"); slide(); ok(#button() == 0, "and has no button"); ok(S.ui.backText.str == "F9  Back", "Back has its key")
+    local w = byId["a1847838"]
+    typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed()
+    local old = { x = S.back.x, y = S.back.y, z = S.back.z }       -- where Return goes: before that trip
+    be(-300000, 400000, -9000); ticks(1); swim(45, 0, 0, 60); swim(0, 45, -10, 20)
+    local dead = at()
+    down()
+    ok(shown() == "" and file() == nil, "down is not dead yet: nothing said, nothing kept")
+    local where = at(); key("F9"); ok(gap(at(), where) == 0 and shown() == "Not while you're down.", "down, the key moves nobody: " .. shown())
+    printed(120)
+    ok(file() ~= nil, "dead: kept at once, so quitting on the respawn screen loses nothing")
+    ok(not shown():find("Press", 1, true), "and the line doesn't show while you are dead: " .. shown())
+    where = at(); key("F9"); ok(gap(at(), where) == 0, "dead, the key moves nobody"); key("F7"); ok(not S.open, "and the panel stays shut")
+    ticks(60); ok(not shown():find("Press", 1, true), "however long the respawn screen is up")
+    up(); ok(not shown():find("Press", 1, true), "not in the moment you wake up")
+    ticks(40)
+    ok(shown() == "Press F9 to go back to where you died.", "up again: the line, and it names the key: " .. shown())
+    ok(S.toastLeft > 100, "long enough to read (" .. S.toastLeft / 10 .. " s left)")
+    ok(S.back and S.back.x == old.x and S.back.y == old.y and S.back.z == old.z, "the Return spot is the one from before the death")
+    key("F7"); slide()
+    local b = button()
+    ok(b[1] == "F9  Back to where you died", "the button is in the panel: " .. tostring(b[1]))
+    local place = {}
+    for i, k in ipairs(S.ui.deathBtn.parent.kids) do place[k] = i end
+    ok(place[S.ui.deathBtn] and place[S.ui.list] == place[S.ui.deathBtn] + 1, "right on top of the list")
+    ok(b[2] == string.format("%s  ·  %s", G.depthOf(dead.Z), G.farText(gap(dead, T.at) / 100)), "with how deep and how far: " .. tostring(b[2]))
+    ok(S.ui.backText.str == "Back", "Back gives its key to it: " .. S.ui.backText.str)
+    click(S.ui.deathBtn)
+    ok(not S.open and shown() == "Going to where you died…", "a click on it goes: " .. shown())
+    landed()
+    local things = T.boxes[#T.boxes].at
+    local d, mine = gap(at(), things), false
+    for _, q in ipairs(been) do if gap(q, T.at) < 1 then mine = true end end
+    ok(d >= 250 and d <= 1200, "beside the box, not on it (" .. math.floor(d) .. " cm)")
+    ok(mine, "on a spot you swam through yourself")
+    local want = math.deg(math.atan(things.Y - T.at.Y, things.X - T.at.X))
+    ok(math.abs((T.yaw - want + 180) % 360 - 180) < 1, string.format("facing it (%.0f, it is at %.0f)", T.yaw, want))
+    ok(shown():find("^You're where you died%.  Your things: %d+ m %a+") and shown():find("F9 takes you back.", 1, true), "and it says so: " .. shown())
+    ok(file() == nil and S.death == nil, "gone back: done with it, the file too")
+    ok(S.back.x == old.x and S.back.y == old.y, "the Return spot is still the old one")
+    key("F7"); slide(); ok(#button() == 0 and S.ui.backText.str == "F9  Back", "the button is gone, Back has its key again"); key("F7"); slide()
+    key("F9"); landed(); ok(math.abs(T.at.X - old.x) < 1 and math.abs(T.at.Y - old.y) < 1, "and the key goes to that old spot")
+    key("F9"); landed(); ok(gap(at(), things) <= 1200, "and swaps back")
+    ticks(80); ok(not shown():find("Press", 1, true), "the line doesn't come again")
+    ok(not trouble(), "no error in the log: " .. tostring(trouble()))
+
+    -- ── across a restart, and only in its own save ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); dead = die(); ticks(40)
+    local kept = file()
+    restart(); BED = at(); ticks(20)
+    ok(shown() == "", "started again: nothing said while the world still loads")
+    swim(0, 45, 0, 3); ok(shown() == "Press F9 to go back to where you died.", "you move: the line is back: " .. shown())
+    ok(file() == kept, "the file is as it was")
+    restart("savegame_1"); be(-320000, 420000, -900); ticks(30); swim(45, 0, 0, 4)
+    ok(S.death == nil and shown() == "", "another save knows nothing of it")
+    key("F7"); slide(); ok(#button() == 0, "no button there"); key("F7"); slide()
+    where = at(); key("F9"); ok(gap(at(), where) == 0 and shown():find("Nowhere to go back to yet", 1, true), "and the key doesn't go there: " .. shown())
+    swim(45, 0, 0, 40); local there = die(); ticks(40)
+    ok(file("savegame_1") and file("savegame_1") ~= kept and file() == kept, "each save has its own")
+    restart(); be(BED.X, BED.Y, BED.Z); ticks(2); key("F9"); landed()
+    ok(gap(at(), dead) <= 1300, "the first save's still goes to its own"); ok(file() == nil and file("savegame_1") ~= nil, "and leaves the other alone")
+    ok(S.back and gap({ X = S.back.x, Y = S.back.y, Z = S.back.z }, BED) < 1, "with no Return spot yet, Return is where you were")
+    os.remove(path("savegame_1"))
+    -- a save loaded without closing the game: the body may even have the same name
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); die(); ticks(40)
+    local body = T.pc.Pawn
+    T.pc.Pawn = T.object("BP_MainMenuPawn_C"); T.pc.Pawn.IsA = function() return false end; ticks(10)
+    T.slot = "savegame_1"; T.body(); T.pc.Pawn = body; be(-320000, 420000, -900); ticks(3)
+    ok(S.death == nil, "by way of the main menu into another save: not there either")
+    T.slot = "savegame_0"
+    -- the game doesn't say which save it is: kept for as long as you are in it, in no file, and not taken into the next world
+    clean(); T.slot = nil; be(-300000, 400000, -9000); ticks(3); swim(45, 0, 0, 40); die(); ticks(40)
+    ok(S.worldKey == "all" and S.death and shown():find("^Press F9") and not io.open(path("all")), "a save with no name: remembered, not written")
+    T.pc.Pawn = T.object("BP_MainMenuPawn_C"); T.pc.Pawn.IsA = function() return false end; ticks(150); T.body(); T.pc.Pawn = body; ticks(5); swim(45, 0, 0, 3)
+    ok(S.death == nil and not shown():find("Press", 1, true), "and gone with it")
+    -- a world you just started has no slot in its URL, but the save system has: its death is there when you load it later
+    clean("savegame_3"); T.slot, T.newSlot = nil, "savegame_3"; be(-300000, 400000, -9000); ticks(3); swim(45, 0, 0, 40); dead = die(); ticks(40)
+    ok(S.worldKey == "savegame_3" and file("savegame_3") ~= nil, "a new world: kept under the save it will be (" .. tostring(S.worldKey) .. ")")
+    ok(S.tickFile:find("ticks%-savegame_3%.txt$"), "and so are its ticks")
+    T.newSlot = nil; restart("savegame_3"); be(BED.X, BED.Y, BED.Z); ticks(3); swim(45, 0, 0, 3); ok(S.death and shown():find("^Press F9"), "and there when that save is loaded")
+    restart("savegame_3"); T.slot, T.newSlot = nil, "savegame_3"; be(-320000, 420000, -900); ticks(3); swim(45, 0, 0, 3)
+    ok(S.death == nil and shown() == "" and file("savegame_3") == nil, "another new world in the same slot doesn't get the old one's death")
+    T.newSlot = nil
+    T.slot = "savegame_0"
+
+    -- ── a trip somewhere else while a death waits: the line doesn't promise the key for the way back (12-13, in the game: it did) ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); dead = die(); ticks(40)
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed()
+    ok(shown():find(K .. " goes to where you died first.", 1, true) and not shown():find("takes you back", 1, true), "a trip with a death waiting: " .. shown())
+    key("F7"); slide(); click(S.ui.backBtn); landed(); ok(shown() == "Back where you were.  " .. K .. " goes to where you died first.", "and back from it by the button: " .. shown())
+    key(K); landed(); ok(gap(at(), dead) <= 1300 and shown():find(K .. " takes you back.", 1, true), "the key does go there, and then it is Return again: " .. shown())
+
+    -- ── on the bed a new world wakes you up on, or held by anything else: no trip, by list or by key (12-13, in the game: it broke the body) ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); dead = die(); ticks(40)
+    T.held = T.object("BP_BioBed_C"); T.held.IsA = function() return false end; T.held.GetClass = function() return { GetFName = function() return { ToString = function() return "BP_BioBed_C" end } end } end; where = at()
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); ticks(5)
+    ok(gap(at(), where) == 0 and not S.pending and not S.back and shown() == "Something has hold of you. Stand up, or get free, first.", "held by a bed: you stay, and it says why: " .. shown())
+    key(K); ticks(5); ok(gap(at(), where) == 0 and S.death and file() ~= nil, "the key too, and the death still waits")
+    T.held = nil; key(K); landed(); ok(gap(at(), dead) <= 1300, "free again: it goes")
+
+    -- ── a window of the game's is open: the PDA, a box, a fabricator (the cursor is there), the pause menu (the world stands still) ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40)
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed(); where = at()
+    local spot, WORDS = S.back, "Close the game's window first."
+    for _, deadToo in ipairs({ false, true }) do
+        if deadToo then be(-300000, 400000, -9000); swim(45, 0, 0, 40); dead = die(); ticks(40); where = at() end
+        for _, win in ipairs({ { "its cursor", true, false }, { "the pause menu", true, true }, { "the pause menu, no cursor (a controller)", false, true } }) do
+            T.pc.bShowMouseCursor, T.paused = win[2], win[3]; T.games = 0
+            local what = win[1] .. (deadToo and ", a death waiting" or ", a Return spot")
+            key(K); ok(shown() == WORDS and gap(at(), where) == 0 and not S.pending, what .. ": you stay, and it says why: " .. shown()); ticks(40)
+            ok(S.back == spot and (not deadToo or (S.death and file() ~= nil)), what .. ": the spot it would have gone to is still there")
+            ok(T.games == 0 and T.pc.bShowMouseCursor == win[2], what .. ": the input is left to the window (" .. T.games .. ")")
+            key("F7"); ok(not S.open and T.games == 0, what .. ": the panel doesn't open over it")
+            T.pc.bShowMouseCursor, T.paused = false, false
+        end
+    end
+    key(K); landed(); ok(gap(at(), dead) <= 1300, "closed: the key goes")
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed(); ok(gap(at(), { X = w.x, Y = w.y, Z = w.z }) < 1 and not T.pc.bShowMouseCursor, "our own panel's cursor doesn't count: Enter goes")
+    key("F7"); slide(); click(S.ui.backBtn); landed(); ok(gap(at(), { X = w.x, Y = w.y, Z = w.z }) > 1000, "its Back button too"); key("F7"); slide(); key(K); landed(); ok(gap(at(), { X = w.x, Y = w.y, Z = w.z }) < 1 and not S.open, "and the key with the panel open")
+    -- a window opened on the way
+    key(K); T.pc.bShowMouseCursor = true; T.games = 0; landed(); ok(T.games == 0 and not S.pending, "the PDA opened right after the key: the trip ends as always, the input is left alone (" .. T.games .. ")"); T.pc.bShowMouseCursor = false
+    key(K); ticks(5); T.paused = true; ticks(80); ok(S.pending and not shown():find("swaps again", 1, true), "the pause menu in the middle of it: not judged while the world stands still: " .. shown())
+    be(T.at.X + 3000, T.at.Y, T.at.Z); T.paused = false; ticks(3); ok(not S.pending and shown():find("didn't hold", 1, true), "and judged when it runs again: " .. shown())
+    -- Esc closes the panel and opens the pause menu
+    key("F7"); slide(); T.paused = true; T.games = 0; key("ESCAPE"); ok(not S.open and T.pc.bShowMouseCursor and T.games == 0, "Esc in our panel: it goes, and the pause menu keeps its cursor"); ticks(30); ok(T.games == 0, "for as long as it is up")
+    T.paused, T.pc.bShowMouseCursor = false, false; slide(); ticks(2); ok(T.games == 1 and not T.pc.bShowMouseCursor, "and when it is closed the keyboard is the game's again (" .. T.games .. ")"); ticks(20); ok(T.games == 1, "once")
+    key("F7"); slide(); T.paused = true; key("ESCAPE"); T.paused, T.pc.bShowMouseCursor = false, false; key("F7"); slide(); ok(S.open and T.pc.bShowMouseCursor, "the panel opened again at once"); ticks(5); ok(T.pc.bShowMouseCursor, "keeps its own cursor"); key("F7"); slide()
+    -- a death with the panel open (alone there is no "down" first: the record, the respawn and the pause come in one), and the PDA opened
+    -- before the mod gives the keyboard back
+    be(-300000, 400000, -9000); swim(45, 0, 0, 10); key("F7"); slide(); printed(); up(); T.games = 0; T.pc.bShowMouseCursor = true; ticks(40)
+    ok(T.games == 0 and T.pc.bShowMouseCursor, "the PDA opened right after the respawn keeps its input (" .. T.games .. ")"); T.pc.bShowMouseCursor = false; ticks(2); ok(T.games == 1, "and closed, the keyboard is the game's (" .. T.games .. ")")
+    be(-300000, 400000, -9000); swim(45, 0, 0, 12); key("F7"); slide(); printed(); up(); T.games = 0; ticks(40); ok(T.games == 1, "without one it has it as soon as you are up (" .. T.games .. ")")
+
+    -- ── the next death takes its place ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); local first = die(); ticks(40)
+    be(-280000, 420000, -12000); swim(45, 0, 0, 40); local second = die(); ticks(40)
+    local one, kinds = file(), 0
+    for _ in one:gmatch("died") do kinds = kinds + 1 end
+    ok(kinds == 1 and gap({ X = S.death.x, Y = S.death.y, Z = S.death.z }, second) < 1, "the last death is the one that is kept")
+    key("F9"); landed(); ok(gap(at(), second) <= 1300 and gap(at(), first) > 10000, "and the one it goes to")
+
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); die(); ticks(10); be(-280000, 420000, -12000); second = die(); ticks(40)
+    ok(S.death and gap({ X = S.death.x, Y = S.death.y, Z = S.death.z }, second) < 1 and shown():find("^Press F9"), "also when it comes before you were quite up")
+
+    -- ── what is no death ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40)
+    down(); ticks(50); T.alive = true; ticks(60)
+    ok(file() == nil and S.death == nil and shown() == "", "down, and helped up again: no death")
+    swim(45, 0, 0, 2); key("F7"); ok(S.open, "and the mod works as before"); key("F7"); slide()
+    record("RespawnReason.Unstuck"); T.paused = true; ticks(10); T.at = { X = BED.X, Y = BED.Y, Z = BED.Z }; T.paused = false; ticks(60)
+    ok(file() == nil and shown() == "", "the game's own unstuck: no death")
+    die(); ticks(40); ok(file() ~= nil, "and a real one after it counts")
+
+    -- ── another player's box beside it ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40)
+    local l = at(); down(); T.boxes[1] = box({ X = l.X + 10, Y = l.Y, Z = l.Z }, "PlayerState_friend"); printed(700); up(); ticks(40)
+    ok(S.death.box and S.death.box.x == l.X + 700, "your own box is the one, not the nearer one of somebody else")
+    key("F9"); landed(); d = gap(at(), T.boxes[2].at); ok(d >= 250 and d <= 1200, "and you land beside yours (" .. math.floor(d) .. " cm)")
+
+    -- ── hot and deep: the line, the button and the arrival say so, and the key still goes ──
+    clean(); be(-285000, 455000, -9000); T.water = 85.0; ticks(2); swim(45, 0, 0, 40); dead = die(); T.water = 20.0; ticks(40)
+    ok(shown() == "Press F9 to go back to where you died.\nThe water there is 85 °C. Without Heat Tolerance you last about 20 seconds.", "hot water: the line says so: " .. shown())
+    key("F7"); slide(); ok(button()[2]:find("85 °C water: bring Heat Tolerance", 1, true), "and the button: " .. tostring(button()[2])); key("F7"); slide()
+    restart(); be(BED.X, BED.Y, BED.Z); ticks(3); swim(45, 0, 0, 3); ok(shown():find("The water there is 85 °C", 1, true), "also after a restart: " .. shown())
+    key("F9"); landed()
+    ok(gap(at(), dead) <= 1300, "it still takes you there")
+    ok(shown():find("\nThe water here is 85 °C. Without Heat Tolerance you last about 20 seconds.  F9 takes you back.", 1, true), "and says it there: " .. shown())
+    -- the gauge keeps the water you left until your first stroke (seen 12-13: the respawn room "85 °C", after a death in hot water)
+    clean(); be(-285000, 455000, -9000); T.water = 85.0; ticks(2); swim(45, 0, 0, 40); die(); ticks(60)
+    ok(#S.trail > 0 and not S.trail[1].water, "the bed you wake up in isn't called hot because you died in hot water: " .. tostring(S.trail[1] and S.trail[1].water))
+    be(-310000, 400000, -9000); ticks(3); die(); ok(not S.dead.heat, "nor a place you die in before your first stroke: " .. tostring(S.dead.heat)); ticks(60)
+    for _, g in ipairs(S.death.go) do ok(not g.heat or g.how == "list", "and no way back to it says so (" .. g.how .. ")") end
+    clean(); be(-310000, 400000, -9000); T.water = 20.0; ticks(2); swim(45, 0, 0, 5); be(-285000, 455000, -9000); ticks(6); T.water = 85.0; swim(45, 0, 0, 14); die(); ticks(40)
+    local cold = 0; for _, g in ipairs(S.death.go) do if g.how == "way" and not g.heat then cold = cold + 1 end end
+    ok(S.death.heat == 85 and S.death.go[1].how == "way" and cold == 0, "where a trip set you down in hot water is hot too, however cool the place you left (" .. cold .. ")")
+    clean(); be(-309000, 459000, -31000); T.water = 112.0; ticks(2); swim(45, 0, 0, 40); die(); ticks(40)
+    ok(shown():find("It's 310 m down: watch your air. The water there is 112 °C, too hot even with Heat Tolerance.", 1, true), "deep, and past what the adaptation takes: " .. shown())
+    key("F7"); slide(); ok(button()[2]:find("310 m down", 1, true) and button()[2]:find("watch your air\n112 °C water, too hot even with Heat Tolerance", 1, true), "on the button too: " .. tostring(button()[2])); key("F7"); slide()
+    key("F9"); landed(); ok(gap(at(), BED) > 10000 and shown():find("310 m down: watch your air", 1, true), "and there: " .. shown())
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); die(); ticks(40)
+    ok(not shown():find("°C", 1, true) and not shown():find("air", 1, true), "cool and shallow says neither")
+
+    -- ── when the spot beside it is no good ──
+    local best = S.death.go[1]
+    T.blocked = function(q) return gap(q, { X = best.x, Y = best.y, Z = best.z }) < 1 end
+    key("F9"); landed(); ok(gap(at(), { X = best.x, Y = best.y, Z = best.z }) > 100 and gap(at(), BED) > 1000 and file() == nil, "blocked: the next one")
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); die(); ticks(40)
+    T.blocked = function() return true end
+    key("F9"); ok(gap(at(), BED) < 1 and file() ~= nil and shown():find("stayed put", 1, true), "all of them blocked: you stay, and it is kept: " .. shown())
+    T.blocked = nil
+    local function shove(times) local n = 0; return function() n = n + 1; ticks(5); if n <= times then be(T.at.X + 800, T.at.Y, T.at.Z) end end end
+    local go = S.death.go; key("F9"); local s = shove(1); s()
+    ticks(1); ok(gap(at(), { X = go[2].x, Y = go[2].y, Z = go[2].z }) < 1, "shoved out of the first: the second"); landed(); ok(file() == nil, "which holds, so it is done with")
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); die(); ticks(40)
+    key("F9"); s = shove(9); for _ = 1, 9 do if S.pending then s(); ticks(1) end end
+    ok(not S.pending and gap(at(), BED) < 1 and file() ~= nil and shown():find("No spot near where you died held", 1, true), "none holds: back where you were, and it is kept: " .. shown())
+    -- you never moved there yourself: open water round it, on the side with no wall, and never through one
+    clean(); be(-300000, 400000, -9000); ticks(1)
+    T.wall = function(a, b) return math.max(a.X, b.X) > -299900 or a.Z ~= b.Z and math.max(a.Y, b.Y) > 400100 end
+    die(); ticks(40); T.wall = nil
+    local g = S.death.go[1]
+    ok(g and g.how == "round" and g.x <= -299900 and g.y <= 400100 and math.abs(gap({ X = g.x, Y = g.y, Z = g.z }, { X = -300000, Y = 400000, Z = -9000 }) - 300) < 2, "open water round it, not behind the wall")
+    -- and where everything is solid: the nearest place that is safe, a landing of the list
+    clean(); be(-300000, 400000, -9000); ticks(1); T.wall = function() return true end; die(); ticks(40); T.wall = nil
+    local near, nd
+    for _, p in ipairs(PL.places) do local q = dist(p, { X = -300000, Y = 400000, Z = -9000 }); if not nd or q < nd then near, nd = p, q end end
+    g = S.death.go[1]; ok(g.how == "list" and g.x == near.x and g.y == near.y, "nothing beside it: the nearest landing of the list")
+    key("F9"); landed(); ok(T.at.X == near.x and shown():find("^This is the nearest safe spot to your things: they're %d+ m %a+"), "and it says which way they are: " .. shown())
+    clean(); be(-300000, 400000, -9000); T.water = 85.0; ticks(5); T.wall = function() return true end; die(); T.water = 20.0; ticks(40); T.wall = nil
+    ok(shown():find("The water there is 85 °C", 1, true), "died in hot water"); key("F9"); landed()
+    ok(not near.h and T.at.X == near.x and not shown():find("°C", 1, true), "but that landing is cool, and it doesn't say it is hot: " .. shown())
+    -- in a base or on land: a floor, held until it is there
+    clean(); be(-300000, 400000, -9000); T.mode = 1; ticks(2); swim(45, 0, 0, 40); dead = die(); ticks(40)
+    ok(S.death.go[1].floor, "a death on a floor is kept as one")
+    local floor = false
+    T.wall = function(a, b) return floor and a.Z > b.Z end
+    key("F9")
+    for _ = 1, 20 do T.at.Z = T.at.Z - 40; ticks(1) end
+    ok(S.pending and math.abs(T.at.Z + 9000) < 1, "held over a floor that hasn't loaded (" .. T.at.Z .. ")")
+    floor = true; landed(); ok(not S.pending and math.abs(T.at.Z + 9000) < 50 and file() == nil, "and set down once it has")
+
+    -- ── dying on the way somewhere: the respawn is not a landing that failed ──
+    clean(); be(-300000, 400000, -9000); ticks(2)
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); ticks(5)
+    ok(S.pending, "on the way"); dead = die()
+    ok(not S.pending and gap(at(), BED) < 1, "you wake up where the game puts you, the mod doesn't pull you out again")
+    ticks(40); ok(gap(at(), BED) < 1 and shown() == "Press F9 to go back to where you died.", "and the line comes: " .. shown())
+    ok(S.back and S.back.x == -300000, "Return is where you were before that trip")
+    -- with the panel open
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); key("F7"); slide(); die(); ticks(40); slide()
+    ok(not S.open and shown():find("^Press F9"), "a death with the panel open shuts it")
+
+    -- ── by yourself ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); dead = die(); ticks(40)
+    be(dead.X, dead.Y + 900, dead.Z); ticks(5); ok(file() ~= nil, "swimming by at 9 m: not back there yet")
+    swim(0, -45, 0, 12); ok(file() == nil and S.death == nil, "swam back to it: done with it")
+
+    -- ── co-op: a guest can't be teleported, so nothing is promised ──
+    clean(); T.auth = false; be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); die(); ticks(60)
+    ok(file() == nil and shown() == "", "a guest: no line, no file"); key("F7"); slide(); ok(#button() == 0, "no button"); key("F7"); slide(); T.auth = true
+
+    -- ── co-op, the host: nothing pauses, and health may be back while the respawn screen is still up ──
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); down(); printed(); T.paused, T.alive = false, true; ticks(200)
+    ok(shown() == "", "the host, still on the respawn screen: no line (" .. shown() .. ")"); where = at(); key("F9"); ok(gap(at(), where) == 0, "and the key moves nobody")
+    up(); ticks(40); ok(shown():find("^Press F9"), "moved to the respawn: there it is")
+    -- a respawn a few metres from the spot
+    clean(); local bed = BED; be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); BED = at(); BED.X = BED.X + 300; die(); ticks(150); BED = bed
+    ok(shown():find("^Press F9") and file() ~= nil, "woken up right beside it: the line all the same, and it is kept")
+    key("F9"); landed(); ok(file() == nil, "till you press the key")
+
+    -- ── a build that says less ──
+    clean(); be(-300000, 400000, -9000); ticks(2); T.pawn.RespawnComponent = nil; swim(45, 0, 0, 40); dead = at(); down(); T.boxes[1] = box(at(), "PlayerState_me"); T.paused = true; ticks(10); up(); ticks(40)
+    ok(S.death and gap({ X = S.death.x, Y = S.death.y, Z = S.death.z }, dead) < 1 and shown():find("^Press F9"), "no respawn record: seen by the move, at the place you went down")
+    clean(); be(-300000, 400000, -9000); ticks(2); T.pawn.HealthSetComponent = nil; swim(45, 0, 0, 40); dead = die(); ticks(40)
+    ok(S.death and gap({ X = S.death.x, Y = S.death.y, Z = S.death.z }, dead) < 1 and shown():find("^Press F9"), "no health to read: the record alone will do")
+    clean(); be(-300000, 400000, -9000); ticks(2); swim(45, 0, 0, 40); dead = at(); down()
+    T.pc.Pawn = nil; ticks(3); T.pawn.path = "SN2PlayerCharacter_new"; T.body(); T.pc.Pawn = T.pawn; T.at = { X = BED.X, Y = BED.Y, Z = BED.Z }; ticks(45)
+    ok(S.death and gap({ X = S.death.x, Y = S.death.y, Z = S.death.z }, dead) < 1 and shown():find("^Press F9"), "a new body in place of the old: a death too")
+    clean(); be(-300000, 400000, -9000); ticks(2); T.alive = false; swim(45, 0, 0, 60); key("F7"); ok(S.open and S.low == nil, "a health that says down while you swim doesn't shut the mod"); key("F7"); slide()
+    clean()
+    local function no() error("no such member") end
+    for _, k in ipairs({ "HealthSetComponent", "RespawnComponent", "TemperatureTrackerComponent", "PlayerState" }) do T.pawn[k] = setmetatable({}, { __index = no }) end
+    T.boxes = { setmetatable({}, { __index = no }) }
+    be(-300000, 400000, -9000); ticks(5); swim(45, 0, 0, 40); be(BED.X, BED.Y, BED.Z); ticks(60)
+    ok(not trouble() and S.death == nil and shown() == "", "every name gone: nothing said, no error: " .. tostring(trouble()))
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed(); ok(T.at.X == w.x, "and the rest of the mod works")
+
+    for _, k in ipairs({ "HealthSetComponent", "RespawnComponent", "TemperatureTrackerComponent", "PlayerState" }) do T.unknown[k] = nil end        -- taken away on purpose
+    T.unknown.Pawn = nil
+
+    -- ── a file somebody spoilt ──
+    for _, bad in ipairs({ "", "died\t\n", "died\t1\t2\t3\ngo\t1\t2\t3\t0\t0\tway\n", "died\t-300000\t400000\t-9000\n", "go\t-300000\t400000\t-9000\t0\t0\tway\n", "\0\1\2garbage\nheat\thot\n" }) do
+        clean(); local f = io.open(path(), "w"); f:write(bad); f:close(); ticks(3)
+        ok(S.death == nil and not trouble(), "a broken file is no death: " .. bad:gsub("%c", " "))
+    end
+    clean(); local f = io.open(path(), "w"); f:write("died\t-300000\t400000\t-9000\r\nnew thing\t1\r\ngo\t-300300\t400000\t-9000\t0\t0\tway\r\n"); f:close(); ticks(3)
+    ok(S.death and S.death.go[1].x == -300300, "a line it doesn't know is skipped")
+    -- how often it walks through every object the game has: round a death, never in play
+    clean(); be(-300000, 400000, -9000); ticks(2); T.walks = 0; swim(45, 0, 0, 200); ok(T.walks == 0, "in play it never looks for boxes (" .. T.walks .. ")")
+    die(); ticks(40); ok(T.walks <= 30, "and a few times round a death (" .. T.walks .. ")")
+    os.remove(path())
+    ok(next(T.unknown) == nil, "no engine call the stand-in doesn't know: " .. tostring(next(T.unknown)))
 
 elseif MODE == "spoilers" then                     -- ShowSpoilers = yes
     key("F7"); slide()
