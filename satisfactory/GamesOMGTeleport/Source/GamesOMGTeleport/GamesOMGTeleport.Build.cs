@@ -16,6 +16,9 @@ public class GamesOMGTeleport : ModuleRules
 			"DummyHeaders", "FactoryGame", "SML"
 		});
 
+		// 1 only for our own survey server (Private/GOMGSurvey.cpp): a released build doesn't have it
+		PublicDefinitions.Add("GOMG_SURVEY=0");
+
 		if (Target.Type == TargetRules.TargetType.Editor)
 		{
 			PublicDependencyModuleNames.Add("AnimGraph");

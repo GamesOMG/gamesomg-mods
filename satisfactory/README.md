@@ -14,14 +14,22 @@ tapes you've unlocked move into a **Found** drawer by themselves. Nodes, wells a
 
 The code was written with Anthropic's Claude, directed by us and tested in the game.
 
-**No item stack has a checked landing yet:** they're in the list, with the region and the distance, and each row says so.
-
 **1.2.0, tested in game** by us on 13 Dec 2026 on 1.2.5.2 (build 523335, Steam
 27064678) with SML 3.12.1. Solo: what every kind of hard drive needs, in the list, a search and the Found drawer, in English,
 German and Russian; a stack picked up and in Found by itself; a click, a pasted /tp line, Save here, Return; 1.1.1's places file;
 and back to the crate after a death on open ground and one from a fall, the second after quitting and loading. As a guest on a
 dedicated server: a trip, a stack's tick from the server's save, and back to the crate. Every place's row in every language the
 game ships, with the game's own font widths, is checked by tests outside the game (`tests/run.mjs`).
+
+**1.3.0, tested in game** by us on 14 Dec 2026 on the same build. Solo: doggos we tamed ourselves, one named and carrying something,
+brought from 24 m to 5.6 km away, with the button and with Enter. What the named one carried was still with it after loading a
+save, and after quitting and starting again they stood where we had left them. No room, one of the game's windows open, or us in the
+air: the doggo stayed where it was and the line said why.
+28 item stacks all over the map: each was right there, with the name and number the game gives it. Coordinates without a height: a
+place in a cave, an item stack, open ground, the in-game map's whole line from the clipboard, and open sea and a spot outside the world,
+both refused. As a guest on a dedicated server:
+the server's doggos in the list, one brought and petted, and guests turned off. A 1.2.0 player on a 1.3.0 server and the other way
+round: connected, teleports work, no Doggos heading. Not tested: two players at once, and the Linux server build in play.
 
 **The versions before it:** 1.1.1 was played by us on 1.2.5.2, FICSMAS (Steam build 27064678).
 First on 1.2.5.1 (build 520140) with SML 3.12.1, 23 Nov 2026: solo (the host path: a cave, an
@@ -37,8 +45,8 @@ name comes from the game itself, and so do the headings, the search box's hint a
 the headings say *Elektroschnecken* and *Festplatten*. That covers every language the game translates (Chinese, Japanese,
 Korean, Russian, Polish, French, Spanish, Portuguese, Turkish, Arabic and the rest). What the game has no word for stays in
 English: the buttons (Save here, Return, Teleport), the tabs, the **Found** drawer, Settings, the hints and the messages, and
-the "Resource wells" heading. The item stacks' heading is the game's own word for *Parts*. A `/tp` line is only numbers, so it
-works in any language.
+the "Resource wells" heading. The item stacks' heading is the game's own word for *Parts*, and the doggos' is its word for one
+*Lizard Doggo* (German: *Echsenhund*), because it has none for several. Coordinates work in any language, with the in-game map's own *Coordinates:* in front or without.
 
 ## Install
 
@@ -81,9 +89,10 @@ or `SML-LinuxServer.zip` and our `-WindowsServer` or `-LinuxServer` zip, into th
 Other keys: **Settings** (the gear at the top of Places) → **Controls** → Change, then press the new key.
 
 **Inside Places** (the Planet Crafter mod's panel: the same layout and sizes):
-- **From clipboard** goes to a `/tp` line or place id you copied. **Save here** keeps where you stand in **My places**.
+- **From clipboard** goes to the coordinates, `/tp` line or place id you copied. **Save here** keeps where you stand in **My places**.
   **Return to …** goes back to the spot you left, and says which one.
-- **My places**: your favourites first, then your saved places, then **Recently travelled** (your last five trips).
+- **My places**: your favourites first, then your saved places, then **Recently travelled** (your last five trips), then your
+  tamed doggos under **Doggos** (below).
 - **Map places**: **Nearest** at the top lists the nearest places on the layers you tick. Under it are the map's headings
   (Alien artifacts, Hard Drives & loot, Power Slugs, Resource nodes, Resource wells, Starting areas; in another language,
   the game's own word for each). A heading opens to its layers, a layer to its places, nearest first, 15 at a time.
@@ -97,9 +106,13 @@ Other keys: **Settings** (the gear at the top of Places) → **Controls** → Ch
 - **+** on a row adds a short note ("Come back later", "Locked", or your own words). It never marks the place found.
 - Right-click a place to pick it without going: Teleport, Favourite (or Save to My places), Mark found, Rename, Show on
   map (the GamesOMG map, at that pin), Delete (with Undo).
-- The search box filters by name, region or cost: "computer" finds the stacks of them and the hard drives that want them. Paste a **`/tp X Y Z`** line into it (the map's **Copy Teleport
-  Command** gives you one) and press Enter to go there. If a `/tp` line is on your clipboard when you press F9, it's already
-  in the box: just press Enter.
+- The search box filters by name, region or cost: "computer" finds the stacks of them and the hard drives that want them.
+- **Coordinates go in the same box**, then Enter. Two numbers are enough: `1499, 1467`, the way the in-game map and the
+  GamesOMG map's cards show them; `1,499, 1,467` is read too. With a height it's a **`/tp X Y Z`** line, which the map's **Copy Teleport
+  Command** gives you. If one of these is on your clipboard when you press F9, it's already in the box: just press Enter.
+  - **Two numbers that belong to a place in the list** take you to that place's own landing, in its cave if it's in one.
+  - **Any other two numbers** take you to the surface there, and the line says so. A cave below needs the height.
+  - One number on its own ("90") is still a search, and so is anything with a word in it ("5 modular").
 - **Settings**: Controls (keys), Appearance (text and panel size, side, background), Behaviour (what a click does, close
   after a teleport), Help.
 
@@ -118,6 +131,28 @@ died** (with the key you've set), and the same button is the first thing in the 
 - In co-op and on a dedicated server it's your own death only, and the server moves you, as with every teleport.
 - Whatever killed you may still be standing there.
 
+## Doggos (new in 1.3.0)
+
+Every tamed Lizard Doggo in the world is at the end of **My places**, under **Doggos**: its name, the region it's in, how far it
+is, nearest first. One nobody named is called Lizard Doggo. Press **Bring here** and that one is put on the ground beside you, so
+press it at your base. No tamed doggo, no heading.
+
+- **The button brings it, the row doesn't.** Clicking the row takes you nowhere and moves nothing, it only puts the blue ring
+  there. With the keyboard: **Up/Down** to its row, then **Enter**.
+- **"Yours" means every tamed one.** The game doesn't keep who tamed a doggo. In co-op everybody sees the same list and can bring
+  any of them, as anybody can already pet, rename or empty one.
+- **Where it lands:** 1.5 to 4 m from you, within 1 m of your height, in your sight, on floor with room for it, and not a step
+  from an edge. Nothing like that beside you: it stays where it is, and the line says so. It also stays put while you're in a
+  vehicle, in the air, swimming or down, and while it's knocked over or another player is busy with it.
+- **A moment later the mod looks again** and tells you: "Rex is here." If it died or wandered off in that moment, the line says
+  that instead, and where it is.
+- **It can still walk off an edge afterwards.** It follows whoever it notices, or wanders. It has little health, and one that
+  falls far dies and is gone with its name. The mod can't stop that: **bring it somewhere walled or flat.**
+- **Not while something is after you.** What's shot at you hits it too. In our own test we stood under fire, and two doggos that had
+  just arrived were dead within half a minute. With Creature Hostility on Passive it didn't happen again.
+- It's the same doggo that's moved, with its name and what it carries. The mod doesn't make it stay, follow or heal, and it
+  keeps nothing about doggos in `places.json`. They have no tick and aren't in Found or Nearest.
+
 ## How the landing works (read this before you complain)
 
 - **Beside the place, at its height.** It looks for floor in rings around the place, starting just above the place's own
@@ -126,10 +161,12 @@ died** (with the key you've set), and the same button is the first thing in the 
 - **It waits for the world to load.** Far trips hold you at the destination for a moment while the area streams in (on the
   server and on your side), then put you down. You can't move during that.
 - **No safe spot, no teleport.** If there's nothing to stand on, you're put straight back where you were and told so. A place
-  the survey found no landing for says "no checked landing yet" and can't be clicked. That's every item stack until the survey
-  has stood beside it.
+  the survey found no landing for says "no checked landing yet" and can't be clicked. That's eight of them, high up on rock
+  arches and in treetops.
 - **It checks the landing, not the neighbourhood.** Gas, radiation, Stingers, a drop you walk off after landing: still your
   problem.
+- **Coordinates without a height** look for the ground from the sky down, so you land on the highest thing there: a hill, a rock
+  arch, the roof of your factory. Never in the cave under it.
 - **Not from a vehicle**, not while down or respawning.
 - **The panel doesn't pause the game.**
 
@@ -142,7 +179,11 @@ The server keeps one setting in `server.json`, in the server's own install folde
 { "allowGuests": true }
 ```
 
-`false` lets only the host teleport (on a dedicated server, nobody). Restart the server after changing it.
+`false` lets only the host teleport (on a dedicated server, nobody). Restart the server after changing it. From the version with
+the doggos on, it covers **Bring here** too.
+
+That version and 1.2.0 can play together: whoever is on 1.2.0, or joins a server that is, just has no Doggos heading. Anything
+older than 1.2.0 has to update first, and the mod loader says so when you join.
 
 ## Where your places live
 

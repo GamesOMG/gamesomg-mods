@@ -1,6 +1,7 @@
 #include "GOMGServer.h"
 
 #include "GOMGPlaces.h"
+#include "GOMGSurvey.h"
 #include "GamesOMGTeleportModule.h"
 
 #include "Components/CapsuleComponent.h"
@@ -517,6 +518,9 @@ namespace GOMGServer
 		if (!W) return;
 		AGameModeBase* GM = W->GetAuthGameMode();
 		static bool bStreams = false;
+#if GOMG_SURVEY
+		static bool bExtra = false;   // survey.on says "extra": the map's own pins (GOMGSurvey.cpp)
+#endif
 		if (!GProbe.IsValid())
 		{
 			const IConsoleVariable* CV = IConsoleManager::Get().FindConsoleVariable(TEXT("wp.Runtime.EnableServerStreaming"));
@@ -545,9 +549,26 @@ namespace GOMGServer
 			UE_LOG(LogGamesOMGTeleport, Log, TEXT("survey (server): started; stand-in capsule %.0f x %.0f, profile %s; server streaming %s"),
 				Cap->GetUnscaledCapsuleRadius(), Cap->GetUnscaledCapsuleHalfHeight(), *Cap->GetCollisionProfileName().ToString(),
 				bStreams ? TEXT("ON (waiting per hop)") : TEXT("off (whole world loaded)"));
+#if GOMG_SURVEY
+			FString Mode;
+			bExtra = FFileHelper::LoadFileToString(Mode, *(SurveyDir() / TEXT("survey.on"))) && Mode.Contains(TEXT("extra"));
+			if (bExtra) GOMGSurvey::Begin(W, SurveyDir());
+			else
+#endif
 			if (!bStreams) SaveTruth(W);
 		}
 		ACharacter* Probe = GProbe.Get();
+#if GOMG_SURVEY
+		if (bExtra)
+		{
+			if (!GOMGSurvey::Step(W, Probe)) return;
+			IFileManager::Get().Delete(*(SurveyDir() / TEXT("survey.on")));
+			Probe->Destroy();
+			GProbe.Reset();
+			GSurvey.bActive = false;
+			return;
+		}
+#endif
 
 		// whole world loaded: a batch per tick; streaming: one hop at a time, waiting for the cells around the stand-in
 		for (int32 Batch = 0; Batch < (bStreams ? 1 : 40); ++Batch)

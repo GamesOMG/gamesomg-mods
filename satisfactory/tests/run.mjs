@@ -2,10 +2,14 @@
 //   node satisfactory/tests/run.mjs                 build and run; GREEN or RED
 //   node satisfactory/tests/run.mjs --plant         then break the source on purpose, one defect at a time: each must turn it RED
 //   --only <words>: only the planted defects with these words in their name
+//   --suite rows | doggos: only that half · --time: how long each compile took
 // Needs: Visual Studio (or its Build Tools) with C++, 2019 or newer. names.tsv and widths.tsv (the game's names in every language
 // and its font's letter widths) are made by the map's tools in GamesOMG's own site repo: --data <folder>, or SF_TEST_DATA.
-// What it covers: GOMGRowText.h, GOMGPlaces.cpp (+ .inl), GOMGStore.cpp, GOMGStoreTest.cpp. The panel, the player's side and the
-// server's side need the engine: those are checked in the game.
+// What it covers. rows: GOMGRowText.h, GOMGPlaces.cpp (+ .inl), GOMGStore.cpp, GOMGStoreTest.cpp, GOMGLine.h and the functions of
+// GOMGClient.cpp that send a line off. doggos: GOMGDoggos.cpp,
+// GOMGDoggosClient.cpp, GOMGDoggoRCO.cpp, GOMGDoggoText.h over a made-up world (world_shim.h), and the functions of SGOMGPanel.cpp that
+// build the rows and answer a click. The widgets, the rest of the player's side and the server's side need the engine: those are
+// checked in the game. So is the engine itself: the stand-ins do what we take it to do.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { constants, setPriority, tmpdir } from 'node:os';
@@ -39,8 +43,13 @@ function compilerEnv() {
   return env;
 }
 
-const OWN = ['GOMGPlaces.h', 'GOMGPlaces.cpp', 'GOMGPlaces.inl', 'GOMGStore.h', 'GOMGStore.cpp', 'GOMGStoreTest.cpp', 'GOMGRowText.h'];
-const read = (f) => readFileSync(join(SRC, 'Private', f), 'utf8').replace(/\r\n/g, '\n');
+const OWN = ['GOMGPlaces.h', 'GOMGPlaces.cpp', 'GOMGPlaces.inl', 'GOMGStore.h', 'GOMGStore.cpp', 'GOMGStoreTest.cpp', 'GOMGRowText.h', 'GOMGLine.h'];
+const read = (f) => readFileSync(join(SRC, existsSync(join(SRC, 'Public', f)) ? 'Public' : 'Private', f), 'utf8').replace(/\r\n/g, '\n');
+const DOGGOS = ['GOMGDoggoRCO.h', 'GOMGDoggoRCO.cpp', 'GOMGDoggos.h', 'GOMGDoggos.cpp', 'GOMGDoggosClient.cpp', 'GOMGDoggoText.h', 'GOMGClient.h'];
+const SUITES = {
+  rows: { own: OWN, shim: 'ue_shim.h', main: 'tests.cpp', data: [join(DATA, 'names.tsv'), join(DATA, 'widths.tsv')] },
+  doggos: { own: [...OWN, ...DOGGOS], shim: 'world_shim.h', main: 'doggo_tests.cpp', data: [join(DATA, 'names.tsv'), join(DATA, 'widths.tsv'), join(HERE, 'doggo-words.tsv')] },
+};
 
 // the two functions the test had to copy out of the panel must still be the panel's
 const panel = read('SGOMGPanel.cpp'), tests = readFileSync(join(HERE, 'tests.cpp'), 'utf8').replace(/\r\n/g, '\n');
@@ -48,37 +57,93 @@ const body = (t, name) => { const i = t.indexOf(`\tFString ${name}(`); const j =
 for (const n of ['PlaceName', 'PlaceWords']) if (body(panel, n) !== body(tests, n)) { console.error(`RED: ${n} in SGOMGPanel.cpp isn't the one in tests.cpp any more: copy it over`); process.exit(1); }
 if (!/GOMGRows::Lay\(Name, Words, bPlace && \(IsPod\(i\) \|\| GOMGPlaces::IsNamed\(i\)\), Dist, Height, LeadW, bNoteable,/.test(panel)) { console.error('RED: the panel no longer lays its rows out with GOMGRows::Lay the way the test does'); process.exit(1); }
 
-function build(dir, change = {}) {
+// the panel's own functions behind the doggos' rows, as they stand: cut out by their first line, up to the brace that closes them
+const PANEL_FNS = ['bool SGOMGRoot::IsOpen(', 'void SGOMGRoot::Flip(', 'FGOMGSpot* SGOMGRoot::SpotOf(', 'TSharedPtr<FGOMGRow> SGOMGRoot::Focused(', 'void SGOMGRoot::BuildMine(',
+  'void SGOMGRoot::BuildMap(', 'void SGOMGRoot::Go(', 'void SGOMGRoot::BringDoggo(', 'void SGOMGRoot::Activate(', 'void SGOMGRoot::Select(', 'void SGOMGRoot::Toggle(',
+  'void SGOMGRoot::MoveFocus(', 'void SGOMGRoot::PrefillLine(', 'void SGOMGRoot::Enter('];
+function cut(t, first, end) {
+  const i = t.indexOf('\n' + first) + 1;
+  if (i < 1 || t.indexOf('\n' + first, i) >= 0) throw new Error(`SGOMGPanel: not exactly one ${first}`);
+  const line = t.indexOf('\n', i);
+  if (t[line - 1] === '}') return t.slice(i, line + 1);   // all on one line
+  const j = t.indexOf('\n' + end + '\n', i);
+  if (j < 0) throw new Error(`SGOMGPanel: no end of ${first}`);
+  return t.slice(i, j + end.length + 2);
+}
+// the client's own functions between the box and the request to the server, as they stand
+const CLIENT_FNS = ['FText PlaceLabel(int32 Index)', 'static void GoTo(', 'void GoToPlace(', 'bool IsLine(', 'bool SubmitLine('];
+function clientPart(t) {
+  const flags = read('GOMGTeleportRCO.h'), at = flags.indexOf('namespace GOMGFlags'), server = read('GOMGServer.cpp');
+  return `${flags.slice(at, flags.indexOf('\n}', at) + 2)}\nnamespace GOMGServer\n{\n${cut(server, '\tuint8 FlagsFor(', '\t}')}}\n#include "client_stand_ins.h"\nnamespace GOMGClient\n{\n${CLIENT_FNS.map((f) => cut(t, '\t' + f, '\t}')).join('\n')}}\n`;
+}
+function panelPart(t) {
+  // what hangs on a doggo's row and on its button must be what the test does when it clicks them
+  const row = cut(t, 'TSharedRef<SWidget> SGOMGRoot::DoggoRow(', '}').replace(/\s+/g, ' ');
+  for (const [what, want] of [['a click on the row', 'Later([this, Row]() { FocusKey = Row->Key; Activate(Row); });'], ['the button', 'Later([this, Row]() { FocusKey = Row->Key; BringDoggo(Row); });'],
+    ['when the button is off', 'return !GOMGDoggos::IsBringing() && !GOMGClient::IsBusy();'], ['the row laid out by', 'GOMGDoggoText::Look(*D, MeFeet, bHaveMe,']])
+    if (row.split(want).length !== 2) { console.error(`RED: ${what} in the panel's DoggoRow isn't what doggo_tests.cpp does any more`); process.exit(1); }
+  if ((row.match(/OnClick|OnRightClick/g) || []).length !== 2) { console.error('RED: DoggoRow has another thing to click: doggo_tests.cpp knows two'); process.exit(1); }
+  const feet = t.split('\n').find((l) => l.startsWith('\tFVector PlaceFeet('));
+  return `#ifdef GOMG_PART_ROW\n${cut(read('SGOMGPanel.h'), 'struct FGOMGRow', '};')}#endif\n#ifdef GOMG_PART_CODE\nnamespace\n{\n${body(t, 'PlaceName')}\n\t}\n${feet}\n}\n${PANEL_FNS.map((f) => cut(t, f, '}')).join('\n')}#endif\n`;
+}
+
+// the version that knows the doggos is written down twice: the uplugin must be at least what GOMGDoggos.cpp hands the object to, and
+// must let a 1.2.0 on the other side in (the loader's own rule without it: each side wants the other at its own version or newer)
+{
+  const up = JSON.parse(readFileSync(join(SRC, '..', '..', 'GamesOMGTeleport.uplugin'), 'utf8')), v = (s) => s.split('.').map(Number);
+  const knows = v(read('GOMGDoggos.cpp').match(/KnowsDoggos\[3\] = \{ ([\d, ]+) \}/)[1].replace(/, /g, '.')), is = v(up.SemVersion), d = [0, 1, 2].map((i) => is[i] - knows[i]).find((x) => x) || 0;
+  if (d < 0 || up.VersionName !== up.SemVersion || up.RemoteVersionRange !== '>=1.2.0' || up.RequiredOnRemote !== true) { console.error(`RED: the uplugin says ${up.VersionName} / ${up.SemVersion}, other side ${up.RemoteVersionRange}; GOMGDoggos.cpp gives the doggo object to ${knows.join('.')} and newer`); process.exit(1); }
+}
+
+function build(dir, suite, change = {}, base = null) {
+  const S = SUITES[suite], OWNED = S.own;
   mkdirSync(join(dir, 'inc'), { recursive: true });
   const want = new Set();
-  for (const f of OWN) {
-    let t = read(f);
-    for (const [a, b] of change[f] || []) { if (t.split(a).length !== 2) throw new Error(`plant: ${f} has ${t.split(a).length - 1} of:\n${a}`); t = t.replace(a, () => b); }
+  const planted = (f, t) => { for (const [a, b] of change[f] || []) { if (t.split(a).length !== 2) throw new Error(`plant: ${f} has ${t.split(a).length - 1} of:\n${a}`); t = t.replace(a, () => b); } return t; };
+  for (const f of Object.keys(change)) if (!OWNED.includes(f) && !(suite === 'doggos' && f === 'SGOMGPanel.cpp') && !(suite === 'rows' && f === 'GOMGClient.cpp')) throw new Error(`plant: ${f} isn't in the ${suite} suite`);
+  for (const f of OWNED) {
+    let t = planted(f, read(f));
+    // what Unreal's header tool writes into the network object
+    if (f === 'GOMGDoggoRCO.h') { const at = t.indexOf('GENERATED_BODY()', t.indexOf('class GAMESOMGTELEPORT_API')); t = t.slice(0, at) + 'GOMG_DOGGO_RCO_BODY()' + t.slice(at + 16); }
     writeFileSync(join(dir, f), '\ufeff' + t);
-    for (const m of t.matchAll(/#include "([^"]+)"/g)) if (!OWN.includes(m[1])) want.add(m[1]);
+    for (const m of t.matchAll(/#include "([^"]+)"/g)) if (!OWNED.includes(m[1])) want.add(m[1]);
   }
-  for (const h of want) { mkdirSync(dirname(join(dir, 'inc', h)), { recursive: true }); writeFileSync(join(dir, 'inc', h), '#include "ue_shim.h"\n'); }
-  const r = spawnSync('cl.exe', ['/nologo', '/std:c++20', '/utf-8', '/EHsc', '/O2', '/W3', '/wd4244', '/wd4267', '/wd4996', `/I${dir}`, `/I${join(dir, 'inc')}`, `/I${HERE}`, '/Fetests.exe', join(HERE, 'tests.cpp'), join(dir, 'GOMGPlaces.cpp'), join(dir, 'GOMGStore.cpp')],
+  for (const h of want) { mkdirSync(dirname(join(dir, 'inc', h)), { recursive: true }); writeFileSync(join(dir, 'inc', h), `#include "${S.shim}"\n`); }
+  if (suite === 'doggos') writeFileSync(join(dir, 'panel_part.inl'), '\ufeff' + panelPart(planted('SGOMGPanel.cpp', read('SGOMGPanel.cpp'))));
+  if (suite === 'rows') writeFileSync(join(dir, 'client_part.inl'), '\ufeff' + clientPart(planted('GOMGClient.cpp', read('GOMGClient.cpp'))));
+  // a planted defect in a .cpp: only that file is compiled again, the rest is the good build's (somebody may be playing on this PC)
+  const units = [S.main, ...OWNED.filter((f) => f.endsWith('.cpp') && f !== 'GOMGStoreTest.cpp')];
+  const hit = Object.keys(change).map((f) => (f === 'SGOMGPanel.cpp' || f === 'GOMGClient.cpp' ? S.main : f));
+  const again = base && hit.every((f) => units.includes(f)) ? hit : units;
+  const t0 = Date.now();
+  const r = spawnSync('cl.exe', ['/nologo', '/std:c++20', '/utf-8', '/EHsc', '/O2', '/W3', '/wd4244', '/wd4267', '/wd4996', `/I${dir}`, `/I${join(dir, 'inc')}`, `/I${HERE}`, '/Fetests.exe',
+    ...units.map((f) => (again.includes(f) ? (f === S.main ? join(HERE, f) : join(dir, f)) : join(base, f.replace(/\.cpp$/, '.obj'))))],
     { cwd: dir, env: compilerEnv(), encoding: 'utf8', windowsHide: true });
+  if (process.argv.includes('--time')) console.log(`  compiled ${again.join(' ')} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   if (r.status !== 0) { console.log(r.stdout, r.stderr || r.error || ''); throw new Error('does not compile'); }
   if (/warning/.test(r.stdout)) console.log(r.stdout);
   return join(dir, 'tests.exe');
 }
-const run = (exe, quiet) => { const r = spawnSync(exe, [join(DATA, 'names.tsv'), join(DATA, 'widths.tsv'), ...(quiet ? ['quiet'] : [])], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 }); return { ok: r.status === 0, out: r.stdout || '' }; };
+const run = (exe, suite, quiet) => { const r = spawnSync(exe, [...SUITES[suite].data, ...(quiet ? ['quiet'] : [])], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 }); return { ok: r.status === 0, out: r.stdout || '' }; };
 
 const root = mkdtempSync(join(tmpdir(), 'gomg-sf-tests-'));
 let bad = 0;
 try {
-  const r = run(build(join(root, 'real')));
-  process.stdout.write(r.out);
-  if (!r.ok) bad = 1;
+  const suites = arg('--suite') ? [arg('--suite')] : Object.keys(SUITES);
+  for (const s of suites) {
+    console.log(`── ${s}`);
+    const r = run(build(join(root, s), s), s);
+    process.stdout.write(r.out);
+    if (!r.ok) { bad = 1; if (!r.out.includes('RED')) console.log('RED: the test itself stopped'); }
+  }
 
-  if (process.argv.includes('--plant') && r.ok) {
+  if (process.argv.includes('--plant') && !bad) {
     const { PLANTS } = await import('./plants.mjs');
     let n = 0;
     const only = arg('--only');
-    for (const p of PLANTS.filter((x) => !only || x.name.includes(only))) {
-      const q = run(build(join(root, 'p' + n++), p.change), true);
+    for (const p of PLANTS.filter((x) => (!only || x.name.includes(only)) && suites.includes(x.suite || 'rows'))) {
+      const s = p.suite || 'rows';
+      const q = run(build(join(root, 'p' + n++), s, p.change, join(root, s)), s, true);
       const hit = q.out.includes(p.red);
       console.log(`${!q.ok && hit ? '  red as it should be' : '  STILL GREEN      '}  ${p.name}${!q.ok && !hit ? `  (red, but not for "${p.red}")` : ''}`);
       if (q.ok || !hit) { bad = 1; console.log(q.out); }

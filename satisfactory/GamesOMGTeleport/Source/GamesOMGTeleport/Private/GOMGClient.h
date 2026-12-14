@@ -8,6 +8,7 @@
 #include "GOMGTeleportRCO.h"
 
 class AFGPlayerController;
+class AFGCharacterPlayer;
 
 namespace GOMGClient
 {
@@ -32,7 +33,7 @@ namespace GOMGClient
 	bool HasDeath();                        // you died in this world and haven't been back
 	void ReturnKey();                       // what the Return key does: back to where you died while there's one, else Return
 	bool IsBusy();
-	bool SubmitLine(const FString& Line);   // a "/tp x y z" line (in-game map metres) or a place id; false if it's neither
+	bool SubmitLine(const FString& Line);   // coordinates (in-game map metres, with or without /tp and a height) or a place id; false if it's neither
 	bool IsLine(const FString& Text);
 	void FromClipboard();
 	void ToggleManualFound(int32 Index);
@@ -46,6 +47,9 @@ namespace GOMGClient
 	void Toast(const FText& Message, bool bBad = false, float Seconds = 0);
 	FText LastStatus();
 	bool IsServerMissingMod();
+	AFGPlayerController* LocalPlayer();     // null outside a world
+	AFGCharacterPlayer* LocalBody();        // yours, also at the wheel; null while there's none
+	void RebuildPanel();                    // the rows again, when the panel is open
 
 	// 1.1.0: your own places, the model's way
 	FGOMGWorld& World();                    // this world's part of places.json

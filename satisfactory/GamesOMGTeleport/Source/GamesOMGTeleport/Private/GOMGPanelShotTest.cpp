@@ -4,8 +4,10 @@
 // PNGs land in <SML>\Saved\GamesOMGPanelShots. The starter project has no game assets, so names fall back to the map's English
 // and the font to the engine's; sizes, spacing, colours, the mark and the icons are the real ones.
 // 5 and 6 are the hard drive, tape and item stack rows: every hard drive says what it needs, whole, under its region (1.1 cut it).
+// 7 is the Doggos heading: a name, no name, a long one, one high above you, each with its button; the blue ring on the second.
 #include "SGOMGPanel.h"
 
+#include "GOMGDoggos.h"
 #include "GOMGPlaces.h"
 #include "GOMGStore.h"
 
@@ -116,6 +118,17 @@ bool FGOMGPanelShotTest::RunTest(const FString&)
 	S.Flipped.Remove(TEXT("l:pod")); S.Flipped.Add(TEXT("l:tapes")); S.Flipped.Add(TEXT("l:items"));
 	Use(SGOMGRoot::ETab::Map);
 	bOk &= Shot(*this, Root, TEXT("6-tapes-and-stacks-1080.png"), 1920, 1080);
+
+	auto Dog = [&](const TCHAR* Id, const TCHAR* Name, double Dx, double Dy, double Dz) { FGOMGDoggo D; D.Id = Id; D.Name = Name; D.At = At(Dx, Dy, Dz); return D; };
+	GOMGDoggos::OnList({ Dog(TEXT("1"), TEXT("Rex"), 120000, -40000, 900), Dog(TEXT("2"), TEXT(""), 2500, 800, 0),
+		Dog(TEXT("3"), TEXT("Sir Barksalot the Third, keeper of berries"), 310000, 90000, 0), Dog(TEXT("4"), TEXT("Max"), 900, 300, 6200) }, true, true);
+	Root->FocusKey = TEXT("dog:2");
+	Use(SGOMGRoot::ETab::Mine);
+	Root->RebuildPrompts();
+	bOk &= Shot(*this, Root, TEXT("7-doggos-1080.png"), 1920, 1080);
+	GOMGDoggos::Forget();
+	Root->FocusKey.Reset();
+	Use(SGOMGRoot::ETab::Map);
 
 	Root->View = SGOMGRoot::EView::Settings; Root->Section = SGOMGRoot::ESection::Appearance;
 	Root->RebuildSettings(); Root->RebuildPrompts();

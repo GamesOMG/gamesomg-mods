@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "FGGameMode.h"
 #include "GOMGClient.h"
+#include "GOMGDoggos.h"
 #include "GOMGServer.h"
 #include "GOMGTeleportRCO.h"
 #include "Interfaces/IPluginManager.h"
@@ -49,6 +50,7 @@ void FGamesOMGTeleportModule::ShutdownModule()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	GOMGServer::Shutdown();
+	GOMGDoggos::Shutdown();
 	if (!IsRunningDedicatedServer()) GOMGClient::Shutdown();
 }
 
@@ -82,6 +84,7 @@ bool FGamesOMGTeleportModule::Tick(float DeltaSeconds)
 			if (!It->IsValid()) It.RemoveCurrent();
 	}
 	GOMGServer::Tick(DeltaSeconds);
+	GOMGDoggos::Tick();
 	if (!IsRunningDedicatedServer()) GOMGClient::Tick(DeltaSeconds);
 	return true;
 }

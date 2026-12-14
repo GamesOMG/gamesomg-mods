@@ -1,6 +1,8 @@
 #include "SGOMGPanel.h"
 
 #include "GOMGClient.h"
+#include "GOMGDoggoText.h"
+#include "GOMGDoggos.h"
 #include "GOMGPlaces.h"
 #include "GOMGRowText.h"
 #include "GOMGTheme.h"
@@ -504,13 +506,14 @@ TSharedRef<SWidget> SGOMGRoot::MakePlaces()
 				Field(Search, TAttribute<FText>::CreateLambda([]()
 				{
 					// the game's own "Search..." in the player's language, then the other thing the box takes
-					return Fmt(TEXT("{0}   /tp X Y Z"), GOMGPlaces::GameText(TEXT("General_UI"), TEXT("GenericUIStrings/Textbox/Search/TextboxHint"), TEXT("Search")));
+					return Fmt(TEXT("{0}   or X, Y"), GOMGPlaces::GameText(TEXT("General_UI"), TEXT("GenericUIStrings/Textbox/Search/TextboxHint"), TEXT("Search")));
 				}), [this](const FText& T)
 				{
 					const FString S = T.ToString().TrimStartAndEnd();
 					const FString Was = Filter;
 					Filter = GOMGClient::IsLine(S) ? FString() : GOMGRows::Lower(S);   // a line is not a search
 					if (Filter != Was) { FocusKey.Reset(); Rebuild(); if (List.IsValid()) List->ScrollToTop(); }   // the nearest match first, not where the old list was scrolled to
+					else if (!FocusKey.IsEmpty() && GOMGClient::IsLine(S)) { FocusKey.Reset(); RebuildPrompts(); }   // Enter goes to the line now, so no row keeps the ring
 				})
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(6, 0, 0, 0))
@@ -593,7 +596,9 @@ void SGOMGRoot::RebuildPrompts()
 	else if (View == EView::Settings) Add(Tx(TEXT("Esc")), TEXT("Back"));
 	else
 	{
-		Add(Tx(TEXT("Enter")), TEXT("Teleport"));
+		const TSharedPtr<FGOMGRow> F = Focused();
+		const bool bDoggo = F.IsValid() && F->Kind == FGOMGRow::EKind::Doggo;
+		Add(Tx(TEXT("Enter")), bDoggo ? *GOMGDoggoText::Bring() : TEXT("Teleport"));
 		Add(Tx(TEXT("↑↓")), TEXT("Move"));
 		Add(Fmt(TEXT("Esc / {0}"), GOMGClient::PanelKey().GetDisplayName()), TEXT("Close"));
 		if (GOMGStore::Settings().bClickTeleports) Add(Tx(TEXT("Right-click")), TEXT("Select"));
@@ -666,6 +671,7 @@ void SGOMGRoot::PrefillLine(const FString& TpLine)
 {
 	Search->SetText(FText::FromString(TpLine));
 	Filter.Reset();
+	FocusKey.Reset();   // Enter is for the line: the ring of last time would say otherwise
 	Rebuild();
 }
 
@@ -687,7 +693,7 @@ void SGOMGRoot::ShowStatus(const FText& Message, bool bBad)
 {
 	Status = Message;
 	bStatusBad = bBad;
-	StatusUntil = FPlatformTime::Seconds() + (bBad ? 6.0 : 4.0);
+	StatusUntil = FPlatformTime::Seconds() + FMath::Max(bBad ? 6.0 : 4.0, Message.ToString().Len() * 0.08);   // long enough to read it
 	Undone.Reset();
 }
 
@@ -745,14 +751,7 @@ TSharedPtr<FGOMGRow> SGOMGRoot::Focused() const
 
 FString SGOMGRoot::HowFar(const FVector& Target, const FVector& Me, bool bMe, FString& Height) const
 {
-	Height.Reset();
-	if (!bMe) return FString();
-	const double Flat = FVector::Dist2D(Target, Me);
-	const double Dy = (Target.Z - Me.Z) / 100.0;
-	// the model's RowMeta.ShowsHeight: only when the place is mostly straight up or down from you
-	if (FMath::Abs(Dy) >= 20.0 && FMath::Abs(Dy) >= Flat / 100.0 * .5)
-		Height = FString::Printf(TEXT("%d m %s you"), FMath::RoundToInt(FMath::Abs(Dy)), Dy > 0 ? TEXT("above") : TEXT("below"));
-	return GOMGRows::Distance(Flat);
+	return GOMGRows::HowFar(Target, Me, bMe, Height);
 }
 
 // ══ the rows ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -782,6 +781,7 @@ void SGOMGRoot::Rebuild()
 	if (!Focused().IsValid()) FocusKey.Reset();
 	if (List.IsValid()) List->RequestListRefresh();
 	RebuildSelected();
+	RebuildPrompts();   // Enter's word goes with the row it's on
 }
 
 void SGOMGRoot::BuildMine(const FVector& Me, bool bMe)
@@ -832,6 +832,18 @@ void SGOMGRoot::BuildMine(const FVector& Me, bool bMe)
 	for (int32 i : Saved) if (!W.Saved[i].bFav) { if (!bAny) Head(TEXT("My places")); bAny = true; Spot(i, false); }
 	bAny = false;
 	for (int32 i : Sorted(W.Recent, false)) { if (!bAny) Head(TEXT("Recently travelled")); bAny = true; Spot(i, true); }
+	// every tamed doggo in this world, as the server has them: nearest first whatever the sort. None, or a server that doesn't send
+	// them: no heading. Nothing of this is kept in places.json
+	const TArray<FGOMGDoggo>& Dogs = GOMGDoggos::List();
+	bAny = false;
+	for (int32 i : GOMGDoggoText::Order(Dogs, Filter, Me, bMe))
+	{
+		if (!bAny) Head(*GOMGDoggoText::Heading());
+		bAny = true;
+		TSharedPtr<FGOMGRow> R = MakeShared<FGOMGRow>();
+		R->Kind = FGOMGRow::EKind::Doggo; R->Doggo = Dogs[i].Id; R->Key = TEXT("dog:") + Dogs[i].Id;
+		Rows.Add(R);
+	}
 }
 
 void SGOMGRoot::BuildMap(const FVector& Me, bool bMe)
@@ -1013,6 +1025,7 @@ TSharedRef<SWidget> SGOMGRoot::MakeRowContent(const TSharedPtr<FGOMGRow>& Row)
 	}
 	case FGOMGRow::EKind::Spot:
 	case FGOMGRow::EKind::Place: return PlaceRow(Row);
+	case FGOMGRow::EKind::Doggo: return DoggoRow(Row);
 	default: return FoldRow(Row);
 	}
 }
@@ -1319,6 +1332,65 @@ TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 		];
 }
 
+// a tamed doggo: [dot] name · how far [Bring here], its region under the name. Only the button brings it, or Enter once the row has
+// the blue ring. A click on the row does no more than put the ring there
+TSharedRef<SWidget> SGOMGRoot::DoggoRow(const TSharedPtr<FGOMGRow>& Row)
+{
+	const FGOMGDoggo* D = GOMGDoggos::Find(Row->Doggo);
+	if (!D) return SNew(SSpacer);
+	const FString Key = Row->Key;
+	const FSlateFontInfo NameFont = Font(15), SmallFont = Font(12);
+	const GOMGRows::FLook Look = GOMGDoggoText::Look(*D, MeFeet, bHaveMe,
+		[&NameFont](const FString& S) { return Measure(S, NameFont); }, [&SmallFont](const FString& S) { return Measure(S, SmallFont); });
+	const bool bUnder = !Look.Under.IsEmpty();
+
+	TSharedRef<SHorizontalBox> Main = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(10, 0, 10, 0))
+		[
+			SNew(SBox).WidthOverride(16).HeightOverride(16).HAlign(HAlign_Center).VAlign(VAlign_Center)
+			[ SNew(SBox).WidthOverride(9).HeightOverride(9)[ SNew(SImage).Image(Plate(Good, 4.5f)) ] ]
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+		[ SNew(STextBlock).Text(Tx(GOMGDoggoText::NameOf(*D))).Font(NameFont).ColorAndOpacity(Ink).WrapTextAt(Look.NameW).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping) ]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(GOMGRows::SideGapL, 0, GOMGRows::SideGapR, 0))[ Txt(Tx(Look.Side), 12, false, Muted) ];
+	TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MinDesiredHeight(bUnder ? RowTopH : RowH)[ Main ] ];
+	if (bUnder)
+		Lines->AddSlot().AutoHeight().Padding(FMargin(GOMGDoggoText::LeadW, 0, GOMGRows::UnderR, 6))
+			[
+				SNew(STextBlock).Text(Tx(Look.Under)).Font(SmallFont).ColorAndOpacity(Muted).WrapTextAt(Look.UnderW)
+				.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+			];
+
+	return SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SNew(SGOMGHit).Normal(None()).Hover(None())
+				.OnClick(Do([this, Row]() { Later([this, Row]() { FocusKey = Row->Key; Activate(Row); }); }))
+				[ Lines ]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0, 0, GOMGDoggoText::BringGap, 0))
+			[
+				SNew(SBox).WidthOverride(GOMGDoggoText::BringW).HeightOverride(26)
+				.ToolTipText(Tx(TEXT("Puts it on the ground beside you. It can walk off again: bring it somewhere flat or walled")))
+				[
+					SNew(SGOMGHit).IsEnabled(TAttribute<bool>::CreateLambda([]() { return !GOMGDoggos::IsBringing() && !GOMGClient::IsBusy(); }))
+					.Normal(Plate(Raised, 6)).Hover(Plate(Hex(0x2a313c), 6)).Off(Plate(Surface, 6))
+					.Fg(FSlateColor(Ink)).HoverFg(FSlateColor(Ink)).OffFg(FSlateColor(Muted))
+					.OnClick(Do([this, Row]() { Later([this, Row]() { FocusKey = Row->Key; BringDoggo(Row); }); }))
+					[ SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)[ Txt(Tx(GOMGDoggoText::Bring()), 12.5f, false) ] ]
+				]
+			]
+		]
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder).BorderImage(Ring(Blue, 2, 9)).Visibility_Lambda([this, Key]() { return FocusKey == Key ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		];
+}
+
 // ══ the selected place's actions, below the list ═════════════════════════════════════════════════════════════════════════════
 
 void SGOMGRoot::RebuildSelected()
@@ -1385,6 +1457,7 @@ void SGOMGRoot::Go(const TSharedPtr<FGOMGRow>& Row)
 		if (GOMGPlaces::HasNoLanding(Row->Index)) { ShowStatus(Tx(TEXT("This place has no checked landing yet, so no teleport. Pick one nearby.")), true); return; }
 		GOMGClient::GoToPlace(Row->Index);
 	}
+	else if (Row->Kind != FGOMGRow::EKind::Spot) return;   // a doggo's row takes you nowhere
 	else if (const FGOMGSpot* S = SpotOf(*Row))
 	{
 		const int32 Pin = S->Pin.IsEmpty() ? INDEX_NONE : GOMGPlaces::FindById(S->Pin);
@@ -1393,8 +1466,16 @@ void SGOMGRoot::Go(const TSharedPtr<FGOMGRow>& Row)
 	}
 }
 
+void SGOMGRoot::BringDoggo(const TSharedPtr<FGOMGRow>& Row) 
+{
+	if (Row->Kind != FGOMGRow::EKind::Doggo) return;
+	RebuildPrompts();   // the button puts the ring there too, so Enter's word changes
+	GOMGDoggos::BringHere(Row->Doggo);
+}
+
 void SGOMGRoot::Activate(const TSharedPtr<FGOMGRow>& Row)
 {
+	if (Row->Kind == FGOMGRow::EKind::Doggo) { RebuildPrompts(); return; }   // no trip and no bringing: the button does that
 	if (Row->Kind == FGOMGRow::EKind::Place || Row->Kind == FGOMGRow::EKind::Spot)
 	{
 		const double Now = FPlatformTime::Seconds();
@@ -1458,6 +1539,7 @@ void SGOMGRoot::MoveFocus(int32 Delta)
 	if (Next == INDEX_NONE) return;
 	FocusKey = Rows[Next]->Key;
 	List->RequestScrollIntoView(Rows[Next]);
+	RebuildPrompts();
 }
 
 void SGOMGRoot::Enter()
@@ -1466,12 +1548,13 @@ void SGOMGRoot::Enter()
 	if (View == EView::Rename) { DoRename(); return; }
 	if (!NoteKey.IsEmpty()) { SaveNote(NoteText); return; }
 	if (View != EView::Places) return;
-	const FString Text = Search->GetText().ToString();
-	if (GOMGClient::IsLine(Text) && GOMGClient::SubmitLine(Text)) { Search->SetText(FText::GetEmpty()); return; }
-	if (Text.TrimStartAndEnd().StartsWith(TEXT("/tp"))) { GOMGClient::SubmitLine(Text); return; }   // says what's wrong with it
+	// Enter does what the ring and the keys' line say: the row you picked, and the line in the box while no row is picked
 	const TSharedPtr<FGOMGRow> F = Focused();
 	if (!F.IsValid())
 	{
+		const FString Text = Search->GetText().ToString();
+		if (GOMGClient::IsLine(Text) && GOMGClient::SubmitLine(Text)) { Search->SetText(FText::GetEmpty()); return; }
+		if (Text.TrimStartAndEnd().StartsWith(TEXT("/tp"))) { GOMGClient::SubmitLine(Text); return; }   // says what's wrong with it
 		// typed a name and pressed Enter: the first match goes
 		if (!Filter.IsEmpty())
 			for (const TSharedPtr<FGOMGRow>& R : Rows)
@@ -1480,6 +1563,7 @@ void SGOMGRoot::Enter()
 		return;
 	}
 	if (F->Kind == FGOMGRow::EKind::Place || F->Kind == FGOMGRow::EKind::Spot) { Select(F); Go(F); }
+	else if (F->Kind == FGOMGRow::EKind::Doggo) BringDoggo(F);
 	else Activate(F);
 }
 
@@ -1855,11 +1939,13 @@ void SGOMGRoot::RebuildSettings()
 		Para(Fmt(TEXT("After a death, {0} first takes you back to where you died, beside your crate. Once you've been there it's Return again."), B), 13.5f, Ink);
 		Head(TEXT("How it works"));
 		Para(Fmt(TEXT("On the GamesOMG map, press Copy teleport on a pin, come back and press {0}: the line waits in the search box, press Enter. Or pick any place here. You land beside it, after a check for a floor and room to stand."), P), 13.5f, Ink);
+		Para(Tx(TEXT("The two numbers any map shows work in the search box too, like 1499, 1467. Those of a place in this list take you to it. Any others take you to the surface there, so not into a cave: that needs the height, /tp X Y Z.")), 13.5f, Ink);
 		Head(TEXT("Good to know"));
+		Para(Tx(TEXT("Your tamed Lizard Doggos are under My places. Bring here puts one on the ground beside you: click it, or go to its row with ↑ ↓ and press Enter. It can still walk off an edge afterwards, so bring it somewhere walled or flat.")));
 		Para(Tx(TEXT("An open panel doesn't pause the game. In multiplayer the world keeps going around you.")));
 		Para(Tx(TEXT("A green box is collected in this save: the game says so. Mark found is yours to set; teleporting somewhere never marks it found.")));
 		Para(Tx(TEXT("Your places, notes and found marks are kept per world, in the file below.")));
-		Para(Tx(TEXT("In multiplayer the host or server needs the mod too. It moves only you.")));
+		Para(Tx(TEXT("In multiplayer the host or server needs the mod too. It moves only you, and a doggo you ask for.")));
 		Head(TEXT("About"));
 		Para(Fmt(TEXT("GamesOMG Teleport {0} · tested on game build CL 523335"), Tx(FGamesOMGTeleportModule::VersionString())));
 		Para(Fmt(TEXT("Places file: {0}"), Tx(FPaths::ConvertRelativePathToFull(GOMGStore::Path()))));

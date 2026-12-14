@@ -1,5 +1,5 @@
 // Just enough of Unreal's types, on the standard library, to compile the mod's own GOMGPlaces.cpp, GOMGStore.cpp, GOMGRowText.h
-// and GOMGStoreTest.cpp outside the engine (run.mjs). Not a copy of Unreal: only what those files call, written from its public
+// and GOMGStoreTest.cpp outside the engine (run.mjs); world_shim.h adds a made-up world to it for the doggos. Not a copy of Unreal: only what those files call, written from its public
 // documentation. Where the engine has a quirk the mod can trip over, it is kept: FString compares without case.
 #pragma once
 #include <algorithm>
@@ -37,8 +37,12 @@ template <class F> using TFunction = std::function<F>;
 
 namespace ESearchCase { enum Type { CaseSensitive, IgnoreCase }; }
 
+#define PI (3.1415926535897932)
 struct FMath
 {
+	static double Cos(double V) { return std::cos(V); }
+	static double Sin(double V) { return std::sin(V); }
+	static double DegreesToRadians(double V) { return V * (PI / 180.0); }
 	static int32 RoundToInt(double V) { return (int32)std::floor(V + 0.5); }
 	static double RoundToDouble(double V) { return std::floor(V + 0.5); }
 	template <class T> static T Abs(T V) { return V < 0 ? -V : V; }
@@ -74,11 +78,14 @@ public:
 	void RemoveAt(int32 At) { V.erase(V.begin() + At); }
 	template <class P> int32 RemoveAll(P Pred) { const size_t N = V.size(); V.erase(std::remove_if(V.begin(), V.end(), Pred), V.end()); return (int32)(N - V.size()); }
 	void SetNum(int32 N) { V.resize(N); }
+	void Append(const TArray& O) { V.insert(V.end(), O.V.begin(), O.V.end()); }
 	void Reserve(int32 N) { V.reserve(N); }
 	void Reset() { V.clear(); }
 	bool Contains(const T& X) const { for (const T& Y : V) if (Y == X) return true; return false; }
 	template <class P> bool ContainsByPredicate(P Pred) const { for (const T& Y : V) if (Pred(Y)) return true; return false; }
 	void Sort() { std::sort(V.begin(), V.end()); }
+	template <class P> void StableSort(P Pred) { std::stable_sort(V.begin(), V.end(), Pred); }
+	void SetNumZeroed(int32 N) { V.assign(N, T()); }
 	bool operator==(const TArray& O) const { return V == O.V; }
 	auto begin() { return V.begin(); } auto end() { return V.end(); }
 	auto begin() const { return V.begin(); } auto end() const { return V.end(); }
@@ -107,6 +114,7 @@ public:
 	FString TrimStartAndEnd() const { return TrimStart().TrimEnd(); }
 	void TrimStartAndEndInline() { *this = TrimStartAndEnd(); }
 	bool Equals(const FString& O, ESearchCase::Type C = ESearchCase::CaseSensitive) const { return C == ESearchCase::CaseSensitive ? S == O.S : ToLower().S == O.ToLower().S; }
+	int32 Compare(const FString& O, ESearchCase::Type C = ESearchCase::CaseSensitive) const { const int R = C == ESearchCase::CaseSensitive ? S.compare(O.S) : ToLower().S.compare(O.ToLower().S); return R < 0 ? -1 : R > 0; }
 	bool StartsWith(const FString& P) const { return Len() >= P.Len() && Left(P.Len()).Equals(P, ESearchCase::IgnoreCase); }
 	int32 Find(const FString& P) const { const size_t At = ToLower().S.find(P.ToLower().S); return At == std::wstring::npos ? INDEX_NONE : (int32)At; }
 	bool FindLastChar(TCHAR C, int32& At) const { const size_t P = S.rfind(C); At = P == std::wstring::npos ? INDEX_NONE : (int32)P; return At != INDEX_NONE; }
@@ -168,6 +176,7 @@ public:
 	T& Add(const FString& Key) { return Add(Key, T()); }
 	T& Add(const FString& Key, const T& Val) { if (T* F = Find(Key)) { *F = Val; return *F; } I[Key.ToLower().S] = V.size(); V.push_back({ Key, Val }); return V.back().Value; }
 	T& FindOrAdd(const FString& Key) { if (T* F = Find(Key)) return *F; return Add(Key); }
+	T& FindOrAdd(const FString& Key, const T& Val) { if (T* F = Find(Key)) return *F; return Add(Key, Val); }
 	T FindRef(const FString& Key) const { const T* F = Find(Key); return F ? *F : T(); }
 	T& operator[](const FString& Key) { T* F = Find(Key); check(F); return *F; }
 	const T& operator[](const FString& Key) const { const T* F = Find(Key); check(F); return *F; }
@@ -191,14 +200,21 @@ public:
 	void Append(const TSet& O) { for (const auto& P : O.M) Add(P.Key); }
 };
 
+struct FRotator { double Pitch = 0, Yaw = 0, Roll = 0; FRotator() {} FRotator(double P, double Y, double R) : Pitch(P), Yaw(Y), Roll(R) {} };
 struct FVector
 {
 	double X, Y, Z;
+	FVector GetSafeNormal2D() const { const double L = std::hypot(X, Y); return L < 1e-8 ? FVector(0, 0, 0) : FVector(X / L, Y / L, 0); }
+	FRotator Rotation() const { return FRotator(std::atan2(Z, std::hypot(X, Y)) * 180.0 / PI, std::atan2(Y, X) * 180.0 / PI, 0); }
+	FString ToCompactString() const { return FString::Printf(TEXT("V(X=%.2f, Y=%.2f, Z=%.2f)"), X, Y, Z); }
 	FVector() {}
 	FVector(double A, double B, double C) : X(A), Y(B), Z(C) {}
 	static const FVector ZeroVector;
 	static double Dist2D(const FVector& A, const FVector& B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
 	static double Dist(const FVector& A, const FVector& B) { return std::sqrt((A.X - B.X) * (A.X - B.X) + (A.Y - B.Y) * (A.Y - B.Y) + (A.Z - B.Z) * (A.Z - B.Z)); }
+	FVector operator+(const FVector& O) const { return FVector(X + O.X, Y + O.Y, Z + O.Z); }
+	FVector operator-(const FVector& O) const { return FVector(X - O.X, Y - O.Y, Z - O.Z); }
+	FVector operator*(double K) const { return FVector(X * K, Y * K, Z * K); }
 	bool ContainsNaN() const { return !std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z); }
 	bool Equals(const FVector& O, double T = 1e-4) const { return std::fabs(X - O.X) <= T && std::fabs(Y - O.Y) <= T && std::fabs(Z - O.Z) <= T; }
 };
@@ -211,6 +227,7 @@ class FText
 public:
 	FString S;
 	FText() {}
+	static FText GetEmpty() { return FText(); }
 	static FText FromString(const FString& X) { FText T; T.S = X; return T; }
 	const FString& ToString() const { return S; }
 	bool IsEmpty() const { return S.IsEmpty(); }
@@ -412,10 +429,26 @@ struct FGameText
 	const std::wstring* Find(const std::wstring& K) const { auto L = Names.find(Lang); if (L == Names.end()) return nullptr; auto N = L->second.find(K); return N == L->second.end() ? nullptr : &N->second; }
 };
 inline FGameText& Game() { static FGameText G; return G; }
-struct UObject {};
-struct UClass : UObject { FString Path; UObject* GetDefaultObject() { return this; } };
+struct FName { FString S; FName() {} FName(const TCHAR* T) : S(T) {} FName(const FString& T) : S(T) {} bool operator==(const FName& O) const { return S == O.S; } };
+struct UClass;
+struct UObject
+{
+	bool bGone = false;                                          // destroyed: a weak pointer to it is empty
+	virtual ~UObject() {}
+	virtual FText DisplayName() const { return FText(); }        // its mDisplayName, where a class has one
+};
+struct UClass : UObject
+{
+	FString Path;
+	UClass* Super = nullptr;
+	UObject* Default = nullptr;                                  // none given: the class stands in for its own default object
+	UObject* GetDefaultObject() const { return Default ? Default : const_cast<UClass*>(this); }
+	UClass* GetSuperClass() const { return Super; }
+	FName GetFName() const { return FName(Path); }
+	virtual FText DisplayName() const override;
+};
 inline bool GClassesLoad = true;   // false: the game can't give any class (the starter project), and those it gave are unloaded
-template <class T> struct TWeakObjectPtr { T* P = nullptr; TWeakObjectPtr() {} TWeakObjectPtr(T* X) : P(X) {} T* Get() const { return GClassesLoad ? P : nullptr; } };
+template <class T> struct TWeakObjectPtr { T* P = nullptr; TWeakObjectPtr() {} TWeakObjectPtr(T* X) : P(X) {} T* Get() const { return GClassesLoad && P && !P->bGone ? P : nullptr; } };
 template <class T> T* LoadObject(UObject*, const TCHAR* Path)
 {
 	static std::map<std::wstring, std::unique_ptr<UClass>> C;
@@ -426,11 +459,12 @@ template <class T> T* LoadObject(UObject*, const TCHAR* Path)
 	return P.get();
 }
 inline FText NameOfClass(const UClass* C) { const std::wstring* N = C ? Game().Find(C->Path.S) : nullptr; return N ? FText::FromString(FString(*N)) : FText(); }
+inline FText UClass::DisplayName() const { return NameOfClass(this); }
 struct UFGItemDescriptor { static FText GetItemName(UClass* C) { return NameOfClass(C); } };
 struct UFGSchematic { static FText GetSchematicDisplayName(UClass* C) { return NameOfClass(C); } };
 struct FPurityByte { int32 V; int32 GetValue() const { return V; } };
 struct FPurityTextPair { FPurityByte Purity; FText Text; };
-struct FTextProperty { FText GetPropertyValue_InContainer(const UObject* O) const { return NameOfClass(static_cast<const UClass*>(O)); } };
+struct FTextProperty { FText GetPropertyValue_InContainer(const UObject* O) const { return O->DisplayName(); } };
 struct FArrayProperty
 {
 	template <class T> const T* ContainerPtrToValuePtr(const UObject*) const
@@ -440,7 +474,7 @@ struct FArrayProperty
 		return &A;
 	}
 };
-template <class P> const P* FindFProperty(UClass*, const TCHAR*) { static P X; return &X; }
+template <class P> const P* FindFProperty(const UClass*, const TCHAR*) { static P X; return &X; }
 struct FCultureShim { FString GetTwoLetterISOLanguageName() const { const std::wstring& L = Game().Lang; return FString(L.substr(0, L.find(L'-'))); } FString GetName() const { return FString(Game().Lang); } };
 struct FInternationalization { static FInternationalization& Get() { static FInternationalization I; return I; } TSharedPtr<FCultureShim> GetCurrentLanguage() const { return MakeShared<FCultureShim>(); } };
 struct FTextKey { FString K; FTextKey(const TCHAR* S) : K(S) {} };

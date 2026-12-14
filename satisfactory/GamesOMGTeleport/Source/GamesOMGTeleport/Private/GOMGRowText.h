@@ -41,6 +41,19 @@ namespace GOMGRows
 		return M < 1000.0 ? FString::Printf(TEXT("%d m"), FMath::RoundToInt(M)) : FString::Printf(TEXT("%.1f km"), M / 1000.0);
 	}
 
+	/** "1.2 km" on the flat; Height: "40 m above you", only when the place is mostly straight up or down from you (the model's
+	 *  RowMeta.ShowsHeight), else empty. Nothing when it isn't known where you are */
+	inline FString HowFar(const FVector& Target, const FVector& Me, bool bMe, FString& Height)
+	{
+		Height.Reset();
+		if (!bMe) return FString();
+		const double Flat = FVector::Dist2D(Target, Me);
+		const double Dy = (Target.Z - Me.Z) / 100.0;
+		if (FMath::Abs(Dy) >= 20.0 && FMath::Abs(Dy) >= Flat / 100.0 * .5)
+			Height = FString::Printf(TEXT("%d m %s you"), FMath::RoundToInt(FMath::Abs(Dy)), Dy > 0 ? TEXT("above") : TEXT("below"));
+		return Distance(Flat);
+	}
+
 	struct FLook
 	{
 		FString Side;      // right of the name: the distance, and the words when everything fits there

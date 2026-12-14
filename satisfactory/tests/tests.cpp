@@ -1,63 +1,22 @@
 // What a row says, what a save keeps, and what a death leaves, run on the mod's own source (GOMGRowText.h, GOMGPlaces.cpp,
-// GOMGStore.cpp, GOMGStoreTest.cpp) with the game's names in every language and its own font's widths. run.mjs builds and runs it.
+// GOMGStore.cpp, GOMGStoreTest.cpp, GOMGLine.h) with the game's names in every language and its own font's widths. run.mjs builds and
+// runs it.
 #include "ue_shim.h"
 #include "GOMGPlaces.h"
 #include "GOMGRowText.h"
+#include "GOMGLine.h"
 #include "GOMGStore.h"
 #include "GOMGStoreTest.cpp"
+#include "shared.h"
 
 #include <fcntl.h>
 #include <io.h>
 #include <set>
 
+#include "client_part.inl"
+
 namespace
 {
-	int32 Fails = 0, Checks = 0;
-	std::map<std::wstring, int32> Seen;   // the same failure over thousands of rows: the first few, then a count
-	void Fail(const std::wstring& What, const FString& Where)
-	{
-		++Fails;
-		if (++Seen[What] <= 3) std::fwprintf(stdout, L"  FAIL %s: %s\n", What.c_str(), *Where);
-	}
-	bool Ok(bool b, const wchar_t* What, const FString& Where = FString()) { ++Checks; if (!b) Fail(What, Where); return b; }
-
-	// ── the game's font: how wide each letter draws at the panel's two row sizes, rounded up to the wider of hinted and unhinted ──
-	std::unordered_map<uint32, std::pair<float, float>> Wide;   // code point → at 12 px, at 15 px
-	std::set<uint32> NoWidth;
-	std::vector<uint32> Points(const std::wstring& S)
-	{
-		std::vector<uint32> O;
-		for (size_t i = 0; i < S.size(); ++i)
-		{
-			uint32 C = S[i];
-			if (C >= 0xD800 && C < 0xDC00 && i + 1 < S.size()) C = 0x10000 + ((C - 0xD800) << 10) + (S[++i] - 0xDC00);
-			O.push_back(C);
-		}
-		return O;
-	}
-	float One(uint32 C, bool bBig) { auto W = Wide.find(C); if (W == Wide.end()) { NoWidth.insert(C); return bBig ? 15.f : 12.f; } return bBig ? W->second.second : W->second.first; }
-	float Measure(const FString& S, bool bBig) { float T = 0; for (uint32 C : Points(S.S)) T += One(C, bBig); return T; }
-	float Small(const FString& S) { return Measure(S, false); }
-	float Big(const FString& S) { return Measure(S, true); }
-
-	bool Breaks(uint32 C) { return C == ' ' || (C >= 0x2E80 && C < 0xFB00) || (C >= 0x0E00 && C < 0x0E80) || C >= 0x20000; }   // CJK and Thai break between letters
-	/** How many lines a text takes in a width, the way the panel wraps it: at spaces, else (AllowPerCharacterWrapping) anywhere */
-	int32 LinesIn(const FString& S, float Max, bool bBig)
-	{
-		const std::vector<uint32> P = Points(S.S);
-		int32 Lines = 1; float X = 0, Word = 0;
-		for (size_t i = 0; i < P.size(); ++i)
-		{
-			const float W = One(P[i], bBig) * GOMGRows::Slack;
-			if (P[i] == ' ') { X += Word + W; Word = 0; if (X > Max) { ++Lines; X = 0; } continue; }
-			if (Breaks(P[i])) { X += Word; Word = 0; if (X + W > Max) { ++Lines; X = 0; } X += W; continue; }
-			Word += W;
-			if (X > 0 && X + Word > Max) { ++Lines; X = 0; }
-			if (Word > Max) { ++Lines; Word = W; }
-		}
-		return Lines;
-	}
-
 	const TCHAR* const NoLanding = TEXT("no checked landing yet");
 
 	// SGOMGPanel.cpp's PlaceName and PlaceWords, line for line (that file needs the engine; run.mjs fails if these drift apart)
@@ -196,6 +155,105 @@ namespace
 		Game().Lang = L"en-US";
 	}
 
+	// ── what stands in the box: coordinates, or something to look for ─────────────────────────────────────────────────────────
+	void Lines()
+	{
+		using namespace GOMGLine;
+		const auto Show = [](const FString& S) { FString O; for (int32 i = 0; i < S.Len(); ++i) O += S[i] == L'\n' ? FString(TEXT("\\n")) : FString(S.S.substr(i, 1)); return O; };
+
+		// two numbers, however they're written
+		struct FTwo { const TCHAR* In; double X, Y; };
+		const FTwo Two[] = {
+			{ TEXT("/tp 1499 1467"), 1499, 1467 }, { TEXT("1499 1467"), 1499, 1467 }, { TEXT("1499, 1467"), 1499, 1467 }, { TEXT("1499,1467"), 1499, 1467 }, { TEXT("/tp 1499, 1467"), 1499, 1467 },
+			{ TEXT("  1499\t1467 \r\n"), 1499, 1467 }, { TEXT("-2002, -177"), -2002, -177 }, { TEXT("-2002 -177"), -2002, -177 }, { TEXT("0, 0"), 0, 0 }, { TEXT("1499.41, -1467.2"), 1499.41, -1467.2 },
+			// our map's card and its line under the cursor: thousands commas
+			{ TEXT("1,499, 1,467"), 1499, 1467 }, { TEXT("1,499 1,467"), 1499, 1467 }, { TEXT("1,499,1,467"), 1499, 1467 }, { TEXT("/tp 1,499, 1,467"), 1499, 1467 }, { TEXT("499,467"), 499, 467 },
+			{ TEXT("499, 467"), 499, 467 }, { TEXT("-1,257, -276"), -1257, -276 }, { TEXT("-1,257,-276"), -1257, -276 }, { TEXT("-276, -1,257"), -276, -1257 }, { TEXT("1, 499"), 1, 499 }, { TEXT("1,499, 5"), 1499, 5 },
+			{ TEXT("Map X, Y\n1,499, 1,467"), 1499, 1467 }, { TEXT("Map X, Y: 1,499, 1,467"), 1499, 1467 }, { TEXT("Map X, Y1,499, 1,467"), 1499, 1467 }, { TEXT("X 1,499  Y -1,467"), 1499, -1467 },
+			{ TEXT("X 1,499 · Y 1,467"), 1499, 1467 }, { TEXT("X: 1499 Y: 1467"), 1499, 1467 }, { TEXT("x=1499, y=-1467"), 1499, -1467 },
+			// the same card in a browser that writes numbers another way
+			{ TEXT("1.499, 1.467"), 1499, 1467 }, { TEXT("-1.257, -276"), -1257, -276 }, { TEXT("1\u202F499, 1\u202F467"), 1499, 1467 }, { TEXT("1\u00A0499, \u2212276"), 1499, -276 }, { TEXT("1 499, 1 467"), 1499, 1467 },
+			{ TEXT("1\u2019499, 1\u2019467"), 1499, 1467 }, { TEXT("\u2212\u0661\u066C\u0664\u0669\u0669, \u0662\u0667\u0666"), -1499, 276 }, { TEXT("1499.5, 2.125"), 1499.5, 2.125 }, { TEXT("/tp 2.125 1499.5"), 2.125, 1499.5 },
+			// the in-game map's own line, as the game has it in each of its languages
+			{ TEXT("Coordinates:  -2002, -177"), -2002, -177 }, { TEXT("Koordinaten: -2002, -177"), -2002, -177 }, { TEXT("Coordonnées : 1499, 1467"), 1499, 1467 }, { TEXT("Coordonnées\u00A0: 1499, 1467"), 1499, 1467 },
+			{ TEXT("坐标：1499, 1467"), 1499, 1467 }, { TEXT("座標:  1499, -1467"), 1499, -1467 }, { TEXT("Координаты: 1499, 1467"), 1499, 1467 }, { TEXT("الإحداثيات:  1499, 1467"), 1499, 1467 },
+			{ TEXT("مختصات: \u06F1\u06F4\u06F9\u06F9\u060C\u06F1\u06F4\u06F6\u06F7"), 1499, 1467 }, { TEXT("Tọa độ: 1499, 1467"), 1499, 1467 }, { TEXT("พิกัด: 1499, 1467"), 1499, 1467 },
+		};
+		for (const FTwo& T : Two)
+		{
+			const FRead R = Read(T.In);
+			Ok(R.Is == EIs::Numbers && R.Num == 2, L"two numbers aren't taken for coordinates", Show(T.In) + FString::Printf(TEXT(" (%d)"), R.Num));
+			Ok(std::fabs(R.V[0] - T.X) < 1e-6 && std::fabs(R.V[1] - T.Y) < 1e-6, L"two numbers are read wrong", Show(T.In) + FString::Printf(TEXT(": %g, %g"), R.V[0], R.V[1]));
+			Ok(IsLine(T.In), L"coordinates aren't a line", Show(T.In));
+		}
+		// three, and "~"
+		struct FThree { const TCHAR* In; double X, Y, Z; bool bSky; };
+		const FThree Three[] = { { TEXT("/tp 1499.41 -1467.22 -12.5"), 1499.41, -1467.22, -12.5, false }, { TEXT("1499 1467 123"), 1499, 1467, 123, false }, { TEXT("1,499, 1,467, 123"), 1499, 1467, 123, false },
+			{ TEXT("/tp 1499 1467 ~"), 1499, 1467, 0, true }, { TEXT("1499, 1467, ~"), 1499, 1467, 0, true }, { TEXT("X 1499 Y 1467 Z 12"), 1499, 1467, 12, false }, { TEXT("/tp 5.123 6.456 7.789"), 5.123, 6.456, 7.789, false } };
+		for (const FThree& T : Three)
+		{
+			const FRead R = Read(T.In);
+			Ok(R.Is == EIs::Numbers && R.Num == 3 && R.bSky == T.bSky && std::fabs(R.V[0] - T.X) < 1e-6 && std::fabs(R.V[1] - T.Y) < 1e-6 && std::fabs(R.V[2] - T.Z) < 1e-6, L"three numbers are read wrong", T.In);
+		}
+		// something to look for stays a search
+		for (const TCHAR* In : { TEXT(""), TEXT("90"), TEXT("5 modular"), TEXT("5 modular frame"), TEXT("1,499"), TEXT("1.499"), TEXT("30 ×"), TEXT("30 × Computer"), TEXT("30 x computer"), TEXT("5 10 modular"), TEXT("computer 30 10"),
+			TEXT("iron ore"), TEXT("3 Pure · 2 Normal"), TEXT("30 MW"), TEXT("x"), TEXT("x 5"), TEXT("-"), TEXT("~"), TEXT("1499 ~"), TEXT("12345678 12345678"), TEXT("1 2 3 4"), TEXT("2026-12-14"), TEXT("10:03"), TEXT("192.168.1.10"),
+			TEXT("2560x1440"), TEXT("12\n40"), TEXT("B-374 Helmet"), TEXT("coordinates"), TEXT("Coordinates: 1499"), TEXT("Navigate to:"), TEXT("1e5 1e5") })
+			Ok(Read(In).Is == EIs::Search && !IsLine(In) && Plan(In).To == FTrip::ETo::Nowhere, L"something to look for became a trip", Show(In));
+		for (int32 i = 0; i < GOMGPlaces::Num(); i += 7)   // what a row says is what people type: its name, its need, its amount
+			for (const FString& In : { GOMGPlaces::PlaceDetail(i).ToString(), PlaceName(i), FString(std::to_wstring(GOMGPlaces::Get(i).Aux2)) })
+				Ok(!IsLine(In), L"a row's own words became a trip", In);
+		Ok(IsLine(TEXT("5a804216")) && IsLine(TEXT(" 5A804216 ")) && Plan(TEXT("5a804216")).Place == GOMGPlaces::FindById(TEXT("5a804216")), L"a pin id isn't a line any more");
+		// a /tp line that can't be read says so, it isn't searched for
+		for (const TCHAR* In : { TEXT("/tp"), TEXT("/tp 5"), TEXT("/tp 1,499"), TEXT("/tp a b"), TEXT("/tp 1 2 3 4"), TEXT("/tp 1499 1467 up"), TEXT("/tp ~ ~ ~") })
+			Ok(Read(In).Is == EIs::Wrong && IsLine(In) && Plan(In).To == FTrip::ETo::Wrong, L"a /tp line that can't be read passes", In);
+
+		// every place in the list answers to the two numbers the game prints for it, on the edge of a metre to both
+		int32 Edges = 0;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			const FGOMGPlaceDef& P = GOMGPlaces::Get(i);
+			for (const double Half : { -.4, 0., .4 })
+			{
+				const int32 X = (int32)((P.X + Half) / 100.), Y = (int32)((P.Y + Half) / 100.);
+				Edges += Half != 0 && (X != (int32)(P.X / 100.) || Y != (int32)(P.Y / 100.));
+				const FTrip T = Plan(FString::Printf(TEXT("%d, %d"), X, Y));
+				if (GOMGPlaces::HasNoLanding(i)) Ok(T.To == FTrip::ETo::Spot && T.bSky, L"a place without a landing isn't looked for from the sky", GOMGPlaces::IdOf(i));
+				else Ok(T.To == FTrip::ETo::Place && T.Place == i && T.After.IsEmpty(), L"a place isn't found by the numbers the game prints", GOMGPlaces::IdOf(i) + FString::Printf(TEXT(": %d, %d"), X, Y));
+			}
+		}
+		Ok(Edges > 0, L"no place on the edge of a metre: this check checks nothing");
+
+		// two on top of each other: the upper one, and it's said. None in today's list, so two places stand in for it
+		int32 Up = 0, Down = 0;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i) { if (GOMGPlaces::LocationOf(i).Z > GOMGPlaces::LocationOf(Up).Z) Up = i; if (GOMGPlaces::LocationOf(i).Z < GOMGPlaces::LocationOf(Down).Z) Down = i; }
+		FString After;
+		Ok(Highest({ Down, Up }, After) == Up && After.Contains(TEXT("2 places")), L"of two places with one pair of numbers the wrong one, or nothing said");
+		After.Reset();
+		Ok(Highest({ Up, Up }, After) == Up && After.IsEmpty(), L"side by side isn't on top of each other");
+
+		// what goes to the server: GOMGClient.cpp's own SubmitLine. 1.2.0's server knows FromSky and ExactFirst, so it takes this too
+		const int32 Cave = GOMGPlaces::FindById(TEXT("5a804216"));
+		Sent = FSent();
+		Ok(GOMGClient::SubmitLine(TEXT("1,383, 612")) && Sent.N == 1 && Sent.bHint && Sent.Hint.Equals(GOMGPlaces::LandingOf(Cave)) && Sent.Target.Equals(GOMGPlaces::LocationOf(Cave)) && !(Sent.Flags & GOMGFlags::FromSky),
+			L"a place's two numbers don't go to its checked landing");
+		Ok(Sent.Label == GOMGClient::PlaceLabel(Cave).ToString() && Sent.After.IsEmpty(), L"a place's two numbers don't say its name", Sent.Label + Sent.After);
+		Sent = FSent();
+		Ok(GOMGClient::SubmitLine(TEXT("199, 2899")) && Sent.N == 1 && !Sent.bHint && Sent.Flags == (GOMGFlags::FromSky | GOMGFlags::ExactFirst) && Sent.Target.X == 19900 && Sent.Target.Y == 289900,
+			L"two numbers without a height don't look for the ground from the sky");
+		Ok(Sent.Label == TEXT("199, 2899") && Sent.After.Contains(TEXT("No height given")) && Sent.After.Contains(TEXT("cave")), L"nobody says that no height was given", Sent.Label + TEXT(" ") + Sent.After);
+		Ok(Sent.Target.Z > -20000 && Sent.Target.Z < 60000, L"the wait for the ground is nowhere near it");
+		Sent = FSent();
+		Ok(GOMGClient::SubmitLine(TEXT("/tp 199 2899 ~")) && Sent.Flags == (GOMGFlags::FromSky | GOMGFlags::ExactFirst) && Sent.After.IsEmpty(), L"a line with ~ isn't what it was");
+		Sent = FSent();
+		Ok(GOMGClient::SubmitLine(TEXT("/tp 1499.41 1467.22 123")) && Sent.Flags == GOMGFlags::ExactFirst && Sent.Target.Equals(FVector(149941, 146722, 12300), 1e-3) && Sent.Label == TEXT("Iron Ore, Grass Fields") && Sent.After.IsEmpty(),
+			L"a line with a height isn't what it was", Sent.Label);
+		Sent = FSent();
+		Ok(GOMGClient::SubmitLine(TEXT("/tp 5")) && Sent.N == 0 && Sent.Said.Contains(TEXT("1499, 1467")) && Sent.Said.Contains(TEXT("/tp X Y Z")), L"a line that can't be read doesn't say how to write one", Sent.Said);
+		Sent = FSent();
+		Ok(!GOMGClient::SubmitLine(TEXT("90")) && Sent.N == 0 && Sent.Said.IsEmpty(), L"a search goes off as a trip");
+	}
+
 	// ── the places file: what 1.1.1 wrote still reads, what we write 1.1.1 still reads, and a death is kept as it should be ──
 	const TCHAR* const PlacesPath = TEXT("Saved/GamesOMGTeleport/places.json");
 
@@ -320,46 +378,6 @@ namespace
 		Ok(TakeBack(Mirror) && World(TEXT("Test World")).bDied, L"a trip to 1.0.0 and back loses the death");
 		Same(L"after 1.0.0 and back");
 	}
-
-	bool ReadTsv(const char* Names, const char* Widths)
-	{
-		auto Slurp = [](const char* P, std::wstring& Out)
-		{
-			std::ifstream F(P, std::ios::binary);
-			if (!F) return false;
-			const std::string B((std::istreambuf_iterator<char>(F)), {});
-			for (size_t i = 0; i < B.size();)
-			{
-				const unsigned char C = B[i];
-				const int N = C < 0x80 ? 1 : C < 0xE0 ? 2 : C < 0xF0 ? 3 : 4;
-				uint32 U = N == 1 ? C : C & (0xFF >> (N + 1));
-				for (int k = 1; k < N; ++k) U = (U << 6) | (B[i + k] & 0x3F);
-				i += N;
-				if (U >= 0x10000) { U -= 0x10000; Out += (wchar_t)(0xD800 + (U >> 10)); Out += (wchar_t)(0xDC00 + (U & 0x3FF)); } else Out += (wchar_t)U;
-			}
-			return true;
-		};
-		std::wstring N, W, Line, Lang;
-		std::map<std::wstring, std::wstring> Keys;
-		if (!Slurp(Names, N) || !Slurp(Widths, W)) return false;
-		std::wistringstream A(N), B(W);
-		while (std::getline(A, Line))
-		{
-			if (!Line.empty() && Line.back() == L'\r') Line.pop_back();
-			if (Line.empty() || Line[0] == L'#') continue;
-			const size_t T = Line.find(L'\t');
-			if (T == std::wstring::npos) { Lang = Line; Game().Names[Lang]; continue; }
-			if (Line[0] == L'=') Keys[Line.substr(1, T - 1)] = Line.substr(T + 1);
-			else Game().Names[Lang][Keys[Line.substr(0, T)]] = Line.substr(T + 1);
-		}
-		while (std::getline(B, Line))
-		{
-			if (Line.empty() || Line[0] == L'#') continue;
-			uint32 C; float S, L;
-			if (std::swscanf(Line.c_str(), L"%u\t%f\t%f", &C, &S, &L) == 3) Wide[C] = { S, L };
-		}
-		return Game().Names.size() > 1 && Wide.size() > 100;
-	}
 }
 
 int main(int Argc, char** Argv)
@@ -370,6 +388,8 @@ int main(int Argc, char** Argv)
 	if (bPrint) std::fwprintf(stdout, L"rows: every place, every language, the panel's own fitting code\n");
 	Rows(bPrint);
 	Search();
+	if (bPrint) std::fwprintf(stdout, L"lines: two numbers, three, and what stays a search\n");
+	Lines();
 	if (bPrint) std::fwprintf(stdout, L"places.json: 1.1.1's file, a death, a damaged file\n");
 	Store();
 	if (bPrint) std::fwprintf(stdout, L"GOMGStoreTest.cpp, as it runs in the editor\n");

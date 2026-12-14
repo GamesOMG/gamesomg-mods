@@ -1,5 +1,36 @@
 # Changelog: GamesOMG Teleport for Satisfactory
 
+## 1.3.0 (2026-12-14)
+Played in the game on 14 Dec 2026 (1.2.5.2, build 523335): solo, as a guest on a dedicated server, and 1.2.0 and 1.3.0 together both
+ways round. Coordinates without a height were played solo, after the rest.
+- **Your doggos, and a button that brings one to you.** At the end of My places, under **Doggos**: every tamed Lizard Doggo in the
+  world by name, its region and how far, nearest first. **Bring here** puts that one on the ground beside you. Clicking the row does
+  nothing; with the keyboard it's Up/Down to the row, then Enter.
+- The game doesn't keep who tamed a doggo, so the list is every tamed one, and in co-op everybody has the same list. Wild ones are
+  never in it.
+- It lands within 4 m of you, at your height, in your sight, on floor with room for it, not a step from an edge. Nowhere like that,
+  or you're in a vehicle, in the air, swimming or down: it stays where it is and you're told why.
+- A moment after the move the mod looks again and says "Rex is here.", or what went wrong and where it is.
+- It can still walk off an edge afterwards, and a long fall kills it for good. So does a shot meant for you. Bring it somewhere
+  walled or flat, with nothing after you.
+- `allowGuests` in `server.json` covers it, as it does teleports.
+- A player on 1.2.0 and a server with this version (or the other way round) can still play together. The one on 1.2.0, or the guest
+  of a 1.2.0 server, has no Doggos heading.
+- Nothing about doggos is written to `places.json`.
+- **Enter does what the ring says.** With a `/tp` line from your clipboard in the box and a place ringed from last time, Enter went
+  to the line. Now the line takes the ring away, and a row you pick after that is where Enter goes.
+- **Two numbers are enough.** The box on F9 and **From clipboard** only took `/tp X Y Z`, and most maps give you X and Y. Now
+  `1499, 1467` works, with or without `/tp`, and so do `1,499, 1,467` and the in-game map's whole
+  *Coordinates:* line. If they're a place's own numbers you land at that place, cave or not. If not, you land on the surface and the
+  line says no height was given: anything in a cave is below you.
+- One number is still a search: "90" finds stacks of 90, "5 modular" finds hard drives. Works on a server that still has 1.2.0.
+- A longer line at the bottom of the panel stays up longer.
+- **Every item stack can be clicked.** All 703 have a landing now, 2.5 m beside the stack, found on our own server by a stand-in
+  with your size that looked for floor, room and a clear view there. We stood at 28 of them in the game. 1.2.0 listed them without
+  one.
+- **40 stacks had the wrong name.** 1.2.0 went by what a stack looks like in the files; now the game itself was asked what's in
+  each one. What it called "30 × Computer" in one spot is 30 × Heavy Modular Frame.
+
 ## 1.2.0 (2026-12-13)
 Played in the game on 13 Dec 2026 (1.2.5.2, build 523335): solo, and as a guest on a dedicated server. No item stack has a
 landing yet.

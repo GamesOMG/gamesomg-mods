@@ -1,5 +1,7 @@
 #include "GOMGClient.h"
 
+#include "GOMGDoggos.h"
+#include "GOMGLine.h"
 #include "GOMGPlaces.h"
 #include "GOMGServer.h"
 #include "GamesOMGTeleportModule.h"
@@ -45,6 +47,7 @@ namespace
 		bool bStreamDoneSent = false;
 		bool bIgnoringInput = false;
 		double Sent = 0;
+		FString After;          // said on arrival, behind "You're at …."
 	};
 	FPending GPending;
 	int32 GNextId = 1;
@@ -149,6 +152,7 @@ namespace
 		GServerMissing = false;
 		GDownAt = FPlatformTime::Seconds();
 		GDeathTold = false;
+		GOMGDoggos::Forget();
 	}
 
 	void RequestFound(bool bForce)
@@ -191,7 +195,7 @@ namespace
 		GOMGClient::Toast(FText::Format(FText::FromString(TEXT("Press {0} to go back to where you died")), GOMGStore::Settings().BackKey.GetDisplayName()), false, 12.f);
 	}
 
-	void Send(const FVector& Target, const FVector* Hint, uint8 Flags, const FText& Label)
+	void Send(const FVector& Target, const FVector* Hint, uint8 Flags, const FText& Label, const FString& After = FString())
 	{
 		AFGCharacterPlayer* Ch = LocalCharacter();
 		UGOMGTeleportRCO* Rco = LocalRco();
@@ -221,6 +225,7 @@ namespace
 		GPending.bIsBack = (Flags & GOMGFlags::IsBack) != 0;
 		GPending.bToDeath = (Flags & GOMGFlags::ToDeath) != 0;
 		GPending.Sent = FPlatformTime::Seconds();
+		GPending.After = After;
 		const int32 Id = GPending.Id;
 		Rco->Server_Teleport(Target, Hint ? *Hint : FVector::ZeroVector, Flags | (Hint && !GPending.bToDeath ? GOMGFlags::HasHint : 0), GPending.Id);
 		if (GPending.Id != Id) return;   // solo / host: refused at once, and already said why
@@ -300,6 +305,7 @@ namespace GOMGClient
 		EnsureRoot();
 		if (GPanelOpen) RequestFound(false);
 		WatchOwnDeath();
+		GOMGDoggos::ClientTick();
 
 		if (GPending.Id && GameWorld()->IsPaused()) GPending.Sent = FPlatformTime::Seconds();   // the trip waits with the game: not lost
 
@@ -360,7 +366,7 @@ namespace GOMGClient
 			if (Done.bToDeath) Toast(FText::FromString(TEXT("You're back where you died.")));
 			else if (Done.bIsBack && W.bDied) Toast(FText::FromString(TEXT("Back where you were.")));
 			else Toast(Done.bIsBack ? FText::Format(FText::FromString(TEXT("Back where you were. Press {0} again to swap back.")), GOMGStore::Settings().BackKey.GetDisplayName())
-				: FText::Format(FText::FromString(TEXT("You're at {0}.")), Done.Label));
+				: FText::Format(FText::FromString(Done.After.IsEmpty() ? TEXT("You're at {0}.") : TEXT("You're at {0}. {1}")), Done.Label, FText::FromString(Done.After)), false, Done.After.IsEmpty() ? 0.f : 9.f);
 			if (GRoot.IsValid()) { GRoot->OnTeleported(); GRoot->Rebuild(); }
 			break;
 		}
@@ -409,13 +415,14 @@ namespace GOMGClient
 		GOMGPlaces::WarmNames();
 		GPanelOpen = true;
 		GRoot->SetPanelOpen(true);
-		// a /tp line on the clipboard (the map's Copy Teleport): put it in the box, ready for Enter
+		// a /tp line or two coordinates on the clipboard (off a map): put them in the box, ready for Enter
 		FString Clip;
 		FPlatformApplicationMisc::ClipboardPaste(Clip);
 		Clip.TrimStartAndEndInline();
 		if (IsLine(Clip)) GRoot->PrefillLine(Clip);
 		SetPanelInput(true);
 		RequestFound(true);
+		GOMGDoggos::Ask();
 	}
 
 	void ClosePanel()
@@ -439,7 +446,7 @@ namespace GOMGClient
 		return Region.IsEmpty() ? Cat : FText::Format(FText::FromString(TEXT("{0}, {1}")), Cat, Region);
 	}
 
-	void GoToPlace(int32 Index)
+	static void GoTo(int32 Index, const FString& After)
 	{
 		if (Index < 0 || Index >= GOMGPlaces::Num()) return;
 		if (GOMGPlaces::HasNoLanding(Index))
@@ -451,8 +458,10 @@ namespace GOMGClient
 		const bool bHint = GOMGPlaces::HasCheckedLanding(Index);
 		const FVector Hint = GOMGPlaces::LandingOf(Index);
 		// nodes, wells and starts are places you stand on; collectibles you stand beside
-		Send(Target, bHint ? &Hint : nullptr, GOMGServer::FlagsFor(Index), PlaceLabel(Index));
+		Send(Target, bHint ? &Hint : nullptr, GOMGServer::FlagsFor(Index), PlaceLabel(Index), After);
 	}
+
+	void GoToPlace(int32 Index) { GoTo(Index, FString()); }
 
 	void GoToSpot(const FGOMGSpot& Spot)
 	{
@@ -482,40 +491,22 @@ namespace GOMGClient
 	bool HasBack() { return World().bHasBack; }
 	bool IsBusy() { return GPending.Id != 0; }
 
-	bool IsLine(const FString& TextIn)
-	{
-		FString T = TextIn.TrimStartAndEnd();
-		if (T.StartsWith(TEXT("/tp ")) || T.StartsWith(TEXT("/tp\t"))) return true;
-		return T.Len() == 8 && GOMGPlaces::FindById(T) != INDEX_NONE;
-	}
+	bool IsLine(const FString& TextIn) { return GOMGLine::IsLine(TextIn); }
 
 	bool SubmitLine(const FString& TextIn)
 	{
-		FString T = TextIn.TrimStartAndEnd();
-		const int32 ById = T.Len() == 8 ? GOMGPlaces::FindById(T) : INDEX_NONE;
-		if (ById != INDEX_NONE) { GoToPlace(ById); return true; }
-		if (!T.StartsWith(TEXT("/tp"))) return false;
-		T = T.Mid(3).Replace(TEXT(","), TEXT(" ")).TrimStartAndEnd();
-		TArray<FString> Parts;
-		T.ParseIntoArrayWS(Parts);
-		if (Parts.Num() != 3) { Toast(FText::FromString(TEXT("A teleport line is /tp X Y Z: the in-game map's X and Y, and a height (or ~).")), true); return true; }
-		double V[3] = { 0, 0, 0 };
-		bool bSky = false;
-		for (int32 i = 0; i < 3; ++i)
+		const GOMGLine::FTrip T = GOMGLine::Plan(TextIn);
+		switch (T.To)
 		{
-			if (i == 2 && Parts[i] == TEXT("~")) { bSky = true; continue; }
-			if (!Parts[i].IsNumeric() && !(Parts[i].StartsWith(TEXT("-")) && Parts[i].Mid(1).IsNumeric()))
-			{
-				Toast(FText::FromString(TEXT("A teleport line is /tp X Y Z: numbers only (or ~ for the height).")), true);
-				return true;
-			}
-			V[i] = FCString::Atod(*Parts[i]);
+		case GOMGLine::FTrip::ETo::Nowhere: return false;
+		case GOMGLine::FTrip::ETo::Wrong:
+			Toast(FText::FromString(TEXT("Can't read that line. Type the two numbers the in-game map shows, like 1499, 1467, or /tp X Y Z with the height.")), true);
+			return true;
+		case GOMGLine::FTrip::ETo::Place: GoTo(T.Place, T.After); return true;
+		case GOMGLine::FTrip::ETo::Spot: break;
 		}
-		// the in-game map shows world / 100 (metres); so does our web map's Copy Teleport
-		const FVector Target(V[0] * 100.0, V[1] * 100.0, V[2] * 100.0);
-		const FString Near = NameNear(Target, 3000.0);
-		Send(Target, nullptr, GOMGFlags::ExactFirst | (bSky ? GOMGFlags::FromSky : 0),
-			FText::FromString(Near.IsEmpty() ? FString::Printf(TEXT("%s, %s"), *Parts[0], *Parts[1]) : Near));
+		const FString Near = T.bSky ? FString() : NameNear(T.Target, 3000.0);
+		Send(T.Target, nullptr, GOMGFlags::ExactFirst | (T.bSky ? GOMGFlags::FromSky : 0), FText::FromString(Near.IsEmpty() ? T.Label : Near), T.After);
 		return true;
 	}
 
@@ -527,7 +518,7 @@ namespace GOMGClient
 		if (Clip.IsEmpty()) { Toast(FText::FromString(TEXT("Your clipboard is empty.")), true); return; }
 		if (!IsLine(Clip))
 		{
-			Toast(FText::FromString(TEXT("Your clipboard doesn't hold a /tp line. Press Copy teleport on a pin on the GamesOMG map first.")), true);
+			Toast(FText::FromString(TEXT("No coordinates on your clipboard. Copy the two numbers off a map, or press Copy teleport on a pin on the GamesOMG map.")), true);
 			return;
 		}
 		SubmitLine(Clip);
@@ -577,6 +568,9 @@ namespace GOMGClient
 
 	FText LastStatus() { return GStatus; }
 	bool IsServerMissingMod() { return GServerMissing; }
+	AFGPlayerController* LocalPlayer() { return LocalPC(); }
+	AFGCharacterPlayer* LocalBody() { return LocalCharacter(); }
+	void RebuildPanel() { if (GRoot.IsValid() && GPanelOpen) GRoot->Rebuild(); }
 
 	FGOMGWorld& World() { return GOMGStore::World(WorldKey()); }
 

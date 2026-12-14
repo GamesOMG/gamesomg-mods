@@ -7,7 +7,8 @@
 //                    Return to <the spot you left>
 //   navigation       My places | Map places
 //   search, filters  search (or a /tp line) · Hide found · Sort (Nearest / A–Z)
-//   rows             My places: Favourites, My places, Recently travelled. Map places: Nearest (from the layers you tick),
+//   rows             My places: Favourites, My places, Recently travelled, Doggos (every tamed one, with Bring here: the one kind
+//                    of row that takes you nowhere). Map places: Nearest (from the layers you tick),
 //                    then GROUP → layer → places, 15 and "Show 25 more", and the Found drawer at the bottom
 //   selected place   Teleport · Favourite / Save to My places · Mark found · Rename · Show on map · Delete
 //   footer           what just happened (with Undo), and the keys
@@ -26,7 +27,7 @@ class SBox;
 
 struct FGOMGRow
 {
-	enum class EKind : uint8 { Head, Spot, Nearest, Group, Layer, Place, More, Note, Found };
+	enum class EKind : uint8 { Head, Spot, Nearest, Group, Layer, Place, More, Note, Found, Doggo };
 	EKind Kind = EKind::Place;
 	int32 Index = INDEX_NONE;   // Spot: in Saved (or Recent); Group: group; Layer / More: layer; Place: place
 	bool bRecent = false;
@@ -36,6 +37,7 @@ struct FGOMGRow
 	int32 Count = 0, NFound = 0, Left = 0;
 	int32 Depth = 0;
 	FText Text;                 // Head / Note
+	FString Doggo;              // Doggo: which one (Index stays none: it's no place and no spot)
 	FString Key;                // stable across rebuilds: the keyboard focus and the open note box follow it
 };
 
@@ -92,6 +94,7 @@ private:
 	TSharedRef<SWidget> MakeRowContent(const TSharedPtr<FGOMGRow>& Row);
 	TSharedRef<SWidget> PlaceRow(const TSharedPtr<FGOMGRow>& Row);
 	TSharedRef<SWidget> FoldRow(const TSharedPtr<FGOMGRow>& Row);
+	TSharedRef<SWidget> DoggoRow(const TSharedPtr<FGOMGRow>& Row);
 	void BuildMine(const FVector& Me, bool bHaveMe);
 	void BuildMap(const FVector& Me, bool bHaveMe);
 
@@ -100,6 +103,7 @@ private:
 	void SetTab(ETab T);
 	void Activate(const TSharedPtr<FGOMGRow>& Row);
 	void Go(const TSharedPtr<FGOMGRow>& Row);
+	void BringDoggo(const TSharedPtr<FGOMGRow>& Row);
 	FGOMGSpot* SpotOf(const FGOMGRow& Row) const;
 	TSharedPtr<FGOMGRow> Focused() const;
 	void Select(const TSharedPtr<FGOMGRow>& Row);
