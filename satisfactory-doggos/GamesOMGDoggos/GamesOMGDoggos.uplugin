@@ -1,0 +1,35 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"SemVersion": "1.0.0",
+	"GameVersion": ">=520140",
+	"FriendlyName": "Doggo Recall",
+	"Description": "One key, one small window: every Lizard Doggo you've tamed, by name, with its region and how far away it is. Click Bring here and that doggo stands beside you.",
+	"Category": "Utilities",
+	"CreatedBy": "GamesOMG",
+	"CreatedByURL": "https://gamesomg.com/",
+	"DocsURL": "https://gamesomg.com/satisfactory-teleport-mod/",
+	"MarketplaceURL": "",
+	"SupportURL": "https://github.com/GamesOMG/gamesomg-mods/issues",
+	"CanContainContent": false,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"RequiredOnRemote": true,
+	"RemoteVersionRange": "^1.0.0",
+	"Modules": [
+		{
+			"Name": "GamesOMGDoggos",
+			"Type": "Runtime",
+			"LoadingPhase": "PostDefault"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "SML",
+			"Enabled": true,
+			"SemVersion": "^3.12.1"
+		}
+	]
+}
