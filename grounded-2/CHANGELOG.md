@@ -1,5 +1,19 @@
 # Changelog: GamesOMG Teleport for Grounded 2
 
+## 0.4.0
+- **Die, and F8 takes you back to where it happened.** Once you're up again a line at the top says so, and the panel has the same
+  button on top. It sets you down beside your pack, not on it. Where there's no floor near it, on the last ground you stood on.
+- It's kept per world until you've gone back or died again, also after you quit. The spot Back had before survives a death.
+- **What you've already collected goes to Found by itself**, also on a save from before you had the mod: Milk Molars of all three
+  kinds, flavor schemes, disks, notes, audio logs, recipes, keys, Critter Capz, raised transmitters, uniques, upgrade shards and
+  the rest of what the yard gives once. Chests and remains when you're near an empty one. It asks the game; it doesn't guess.
+- A green tick is the game's, an orange one is yours, and yours always wins. The switch is at the bottom of the panel
+  (`AutoFound` in `settings.txt`).
+- Eggs, Toenails and Weak Spots grow back, so those stay yours to tick.
+- **Fixed:** F8 pressed with a note, your backpack or a menu open moved you and left that window stuck on screen. It asks you to
+  close it first now.
+- Updating keeps your `settings.txt`: the mod makes the file itself, so it's no longer in the download.
+
 ## 0.3.0
 - **The list has the things you go looking for now**, each under the game's own name: Milk Molars, Mega Milk Molars, Moldy
   Milk Molars, Optical Disks, SCA.B 2K Flavor Schemes, Critter Capz, Eggs, O.R.C. Receivers, Notes & schematics, Audio Logs,

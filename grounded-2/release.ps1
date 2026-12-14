@@ -53,7 +53,7 @@ $ini = $ini -replace '(?m)^EnableAutoReloadingLuaMods\s*=.*$', 'EnableAutoReload
 [IO.File]::WriteAllText((Join-Path $ue "ue4ss\Mods\mods.txt"), "GamesOMGTeleport : 1`r`n`r`n; Built-in keybinds, do not move up!`r`nKeybinds : 0`r`n", (New-Object Text.ASCIIEncoding))
 
 # the mod: exactly these files
-$files = "enabled.txt", "settings.txt", "Scripts\main.lua", "Scripts\places.lua"
+$files = "enabled.txt", "Scripts\main.lua", "Scripts\places.lua"
 $modDst = Join-Path $ue "ue4ss\Mods\GamesOMGTeleport"
 foreach ($f in $files) {
     $d = Join-Path $modDst $f
@@ -69,7 +69,7 @@ Copy-Item $modDst $mo -Recurse
 
 # exact lists: anything else in a zip is a mistake
 function Listing($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } | Sort-Object }
-$modList = @("enabled.txt", "LICENSE", "README.md", "Scripts/main.lua", "Scripts/places.lua", "settings.txt", "UE4SS-LICENSE.txt") | ForEach-Object { "ue4ss/Mods/GamesOMGTeleport/$_" }
+$modList = @("enabled.txt", "LICENSE", "README.md", "Scripts/main.lua", "Scripts/places.lua", "UE4SS-LICENSE.txt") | ForEach-Object { "ue4ss/Mods/GamesOMGTeleport/$_" }
 $easyWant = @("dwmapi.dll", "ue4ss/LICENSE", "ue4ss/Mods/mods.txt", "ue4ss/UE4SS-settings.ini", "ue4ss/UE4SS.dll", "ue4ss/UE4SS_SDK_Backends/UE4SS.json", "ue4ss/Mods/shared/UEHelpers/UEHelpers.lua") + $modList | Sort-Object
 $easyGot = Listing $ue
 if (Compare-Object $easyWant $easyGot) { Compare-Object $easyWant $easyGot | Format-Table | Out-String | Write-Host; throw "Easy zip file list is not the expected one" }

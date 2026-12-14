@@ -6,8 +6,10 @@ and you're standing beside it**, found or not.
 Use our map too? Copy a spot on the [GamesOMG Grounded 2 map](https://gamesomg.com/grounded-2-map/), press **F7** in game, paste it
 (**Ctrl+V**), press **Enter**. You're standing there. **F8** takes you back.
 
+Died? Once you're up again, **F8** takes you back to your pack.
+
 Or skip the browser: **F7**, start typing (*pergola*, *mega*, *molar fire pit*, *dozer*) and press **Enter**. Everything is under the
-game's own names, in groups that fold. Tick one off and it moves to the Found drawer, kept per world.
+game's own names, in groups that fold. What you've already collected is in the Found drawer, also on an old save.
 
 > Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
 > the angry comment. Not for you? The back button still works.
@@ -42,9 +44,10 @@ with an `enabled.txt` so it loads) and touches nothing else. It's laid out from 
 | Key | What it does |
 |---|---|
 | **F7** | Opens the panel. Paste a `/tp` line copied from the map and press Enter, or type a place and press Enter (↑ ↓ to pick, or click one). Esc or F7 closes it. |
-| **F8** | Back to where you stood before your last teleport. Press it again to swap back. |
+| **F8** | After a death: back to where you died, beside your pack. Otherwise back to where you stood before your last teleport; press it again to swap back. |
 
-Keys live in `ue4ss\Mods\GamesOMGTeleport\settings.txt`. Change one if another mod already uses it, then restart the game.
+Keys live in `ue4ss\Mods\GamesOMGTeleport\settings.txt`, which the mod makes the first time the game starts with it. Change one if
+another mod already uses it, then restart the game. Updates leave the file alone.
 
 ## Read this before you complain
 
@@ -52,9 +55,15 @@ Keys live in `ue4ss\Mods\GamesOMGTeleport\settings.txt`. Change one if another m
   lands where we stood next to it in the game, underground ones at their own floor, not on the lawn above them.
 - **Some are sealed in.** A few molars sit behind cracked rock or Dead Roots, and one has no way out on foot. F8 always takes
   you back.
+- **It keeps one death per world**, until you've gone back or died again, also after you quit. It lands you beside your
+  pack; where there's no floor near it, on the last ground you stood on.
 - **It watches the landing.** If you keep falling, or the area never finishes loading, it puts you back where you were.
 - **The Abyss is under water.** Bring your diving gear, or the trip back is short.
 - **On foot only.** Get off your mount or out of the buggy first.
+- **It ticks off what you've collected.** The mod asks the game and moves it to the Found drawer (a green tick). Chests and
+  remains go when you've been near the empty one. Eggs, Toenails and Weak Spots grow back, so you tick those yourself. Same
+  for a Gunked-Up Door that stays in the list: it's the one kind we haven't seen tick itself. Untick one and it
+  stays in the list. Don't want it? The switch is at the bottom of the panel.
 - **Found ticks are per world, your saved spots are not.** Tick a place off and it moves to the Found drawer in that
   world only. Saved spots (My places) show in every world: it's the same yard.
 - **Co-op:** it moves only you, never anyone else. Tested hosting solo; a guest's teleport goes through the host the way

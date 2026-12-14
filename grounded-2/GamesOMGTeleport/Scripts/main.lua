@@ -1,12 +1,13 @@
 -- GamesOMG Teleport for Grounded 2 · UE4SS 4.0.0 Lua mod · MIT · https://gamesomg.com/grounded-2-map/
 -- Pick a place. Go there. Get back.
 --   F7  opens the panel: paste a /tp line copied from a map pin (Ctrl+V, Enter), or type to find a place and press Enter.
---   F8  takes you back to where you stood before your last teleport (press again to swap back).
+--   F8  takes you back to where you stood before your last teleport (press again to swap back). After a death it takes you
+--       to where you died, once.
 -- Moves you with the game's own fast-travel call (SurvivalPlayerCharacter:TeleportToNocheck, the one the PTS uses), the
 -- engine's K2_TeleportTo as a fallback. Watches the landing: a spot that doesn't hold (you keep falling, or the area never
 -- loads) puts you back where you were. Keys live in settings.txt next to this mod's folder name.
 
-local VERSION = "0.3.0"
+local VERSION = "0.4.0"
 local TAG = "[GamesOMG Teleport] "
 local UEHelpers = require("UEHelpers")
 
@@ -16,7 +17,7 @@ local function log(s) print(TAG .. tostring(s) .. "\n") end
 local SCRIPTS = (debug.getinfo(1, "S").source or ""):match("^@(.*[\\/])") or ""
 local MODDIR = SCRIPTS:gsub("[Ss]cripts[\\/]$", "")
 
-local SET = { PanelKey = "F7", BackKey = "F8" }
+local SET = { PanelKey = "F7", BackKey = "F8", AutoFound = "on" }
 do
     local f = io.open(MODDIR .. "settings.txt", "r")
     if f then
@@ -25,6 +26,17 @@ do
             if k and v and v ~= "" then SET[k] = v end
         end
         f:close()
+    else
+        -- not in the download: an update dropped over the mod would put your keys back to these
+        f = io.open(MODDIR .. "settings.txt", "w")
+        if f then
+            f:write("; GamesOMG Teleport keys. Any UE4SS key name works: F1-F12, INSERT, HOME, NUM_ZERO...\n",
+                "; Change one if another mod already uses it, then restart the game.\n",
+                "PanelKey = F7\nBackKey = F8\n",
+                "; on: what this world has already collected goes to Found by itself (the switch at the bottom of the panel). off: only your own ticks.\n",
+                "AutoFound = on\n")
+            f:close()
+        end
     end
 end
 
@@ -224,7 +236,7 @@ end
 
 -- ── my places + ticks: plain text files next to the mod (My places hold across your worlds: one map; ticks don't) ─────
 local MINE_FILE, TICK_FILE = MODDIR .. "my-places.txt", MODDIR .. "ticks.txt"
-S.saved, S.ticks, S.sections = {}, {}, nil
+S.saved, S.ticks, S.emptied, S.auto, S.sections = {}, {}, {}, {}, nil
 do
     local f = io.open(MINE_FILE, "r")
     if f then
@@ -238,17 +250,21 @@ end
 
 -- ticks are kept per world (two worlds share the yard, not their finds), keyed by the game's own id for the loaded world:
 -- the game state's PlaythroughGuid, the same id the world's save folders carry ("(ID-<32 hex>)…")
+-- a line is a place ticked by hand; "-" before it: put back by hand, so the game doesn't tick it again; "~": a chest or
+-- a body the game showed empty
 local function readTicks(path)
-    local out = {}
+    local out, emptied = {}, {}
     local t = io.open(path, "r")
     if t then
         for line in t:lines() do
-            local id = line:match("^%s*(.-)%s*$")
-            if id ~= "" then out[id] = true end
+            local how, id = line:match("^%s*([%-~]?)(.-)%s*$")
+            if id ~= "" then
+                if how == "~" then emptied[id] = true else out[id] = how == "" end
+            end
         end
         t:close()
     end
-    return out
+    return out, emptied
 end
 
 local function writeLines(path, lines)
@@ -269,7 +285,8 @@ end
 
 local function saveTicks()
     local L = {}
-    for id in pairs(S.ticks) do L[#L + 1] = id end
+    for id, on in pairs(S.ticks) do L[#L + 1] = (on and "" or "-") .. id end
+    for id in pairs(S.emptied) do L[#L + 1] = "~" .. id end
     table.sort(L)
     return writeLines(S.tickFile or TICK_FILE, L)
 end
@@ -298,7 +315,26 @@ local function worldKey()
     return id, "PlaythroughGuid", name
 end
 
-local function countTicks() local n = 0; for _ in pairs(S.ticks) do n = n + 1 end; return n end
+-- ── where you died ──────────────────────────────────────────────────────────────────────────────────────────────────
+-- Kept per world, in death-<world id>.txt, until you've gone back or died again. Your own death only.
+S.death, S.me, S.trail = nil, nil, {}
+local function deathFile() return S.worldKey and (MODDIR .. "death-" .. S.worldKey .. ".txt") or nil end
+local function loadDeath()
+    S.death = nil
+    local f = deathFile() and io.open(deathFile(), "r")
+    if not f then return end
+    local x, y, z, yaw = (f:read("*l") or ""):match("^(%-?[%d.]+)\t(%-?[%d.]+)\t(%-?[%d.]+)\t(%-?[%d.]+)")
+    f:close()
+    if x then S.death = { x = tonumber(x), y = tonumber(y), z = tonumber(z), yaw = tonumber(yaw) } end
+end
+local function keepDeath(d)
+    S.death = d
+    local path = deathFile()
+    if not path then return end
+    if d then writeLines(path, { string.format("%.0f\t%.0f\t%.0f\t%.0f", d.x, d.y, d.z, d.yaw or 0) }) else os.remove(path) end
+end
+
+local function countTicks() local n = 0; for _, on in pairs(S.ticks) do if on then n = n + 1 end end; return n end
 
 -- the loaded world's ticks; the old one-file ticks carry into whichever world loads first. True when it changed
 local function useWorld()
@@ -307,7 +343,9 @@ local function useWorld()
     if key == S.worldKey then return false end
     S.worldKey = key
     S.tickFile = (key == "all") and TICK_FILE or (MODDIR .. "ticks-" .. key .. ".txt")
-    S.ticks = readTicks(S.tickFile)
+    S.ticks, S.emptied = readTicks(S.tickFile)
+    S.auto, S.asked, S.fresh = {}, nil, 0
+    loadDeath()
     if key ~= "all" and next(S.ticks) == nil then
         local legacy = readTicks(TICK_FILE)
         if next(legacy) then
@@ -317,7 +355,7 @@ local function useWorld()
         end
     end
     log("world " .. key .. ((wname and wname ~= "") and (" \"" .. wname .. "\"") or "")
-        .. (via and (" (read via " .. via .. ")") or " (the game didn't say which world: one list for all)") .. ": " .. countTicks() .. " found")
+        .. (via and (" (read via " .. via .. ")") or " (the game didn't say which world: one list for all)") .. ": " .. countTicks() .. " ticked")
     return true
 end
 
@@ -353,6 +391,226 @@ end
 local function nameOf(p) return p.full or p.n end
 -- places with a name of their own (the rest are things lying about in them)
 local OWN = { outposts = true, labs = true, mixr = true, wonders = true, bosses = true }
+
+-- ── what this world has already collected, asked of the game ─────────────────────────────────────────────────────────
+-- A place counts only when the game says collected, never "discovered" (a molar is that as soon as you've been near it).
+-- Which thing the game remembers where comes with the list (finds.py in our map tools):
+--   TrackedCollectibles     molars and flavor schemes, a state each: 2 = collected
+--   OwnedKeyItems           disks, notes, logs, recipes, keys: a row no two places share (a disk by its tech tree too)
+--   bIsOpen                 O.R.C. Transmitters: the flag is up
+--   DiscoveredPointsOfInterest   Critter Capz: there is nothing to pick up, discovering one is what the game counts
+--   the spawn list          things placed once per world; their id there is our own id. Spot still listed, thing gone = taken
+--   IsInventoryEmpty        chests and remains stay in the world: asked when you're near one, and remembered
+-- What grows back (eggs, toenails, weak spots) and places you travel to are never ticked by the game.
+local FOUND = {}
+do
+local COLLECT = { molar = true, mega = true, moldy = true, scab = true }
+local ONCE = { uniques = true, upgrades = true, orc = true, quest = true, gum = true, cracked = true, gunked = true }
+local LOOT = { chests = true, remains = true }
+local BY = { id = {}, item = {}, tree = {}, poi = {}, flag = {}, once = {}, loot = {}, collect = {} }
+for _, p in ipairs(PLACES.places or {}) do
+    if p.id then
+        BY.id[p.id] = p
+        for _, k in ipairs({ "item", "tree", "poi", "flag" }) do if p[k] then BY[k][p[k]] = p end end
+        if ONCE[p.g] and not p.item then table.insert(BY.once, p) end
+        if LOOT[p.g] and p.at then table.insert(BY.loot, p) end
+        if COLLECT[p.g] and p.at then table.insert(BY.collect, p) end
+    end
+end
+
+local function autoOn()
+    local v = tostring(SET.AutoFound):lower()
+    return not (v == "off" or v == "no" or v == "false" or v == "0")
+end
+
+-- who says a place is found: "hand", "game", or nobody. What you did by hand always wins, both ways
+local function foundBy(p)
+    local k = placeKey(p)
+    local h = S.ticks[k]
+    if h ~= nil then return h and "hand" or nil end
+    return S.auto[k] and "game" or nil
+end
+
+local function hex8(v) return string.format("%08x", math.floor(v) & 0xFFFFFFFF) end
+local function each(arr, fn) arr:ForEach(function(_, e) fn(e:get()) end) end
+
+-- a collectible whose id isn't one of ours: the one of our places it lies at (within 3 m), looked up once
+S.lies = {}
+local function liesAt(id, w)
+    if S.lies[id] == nil then
+        local best, d2 = false, 300 * 300
+        for _, p in ipairs(BY.collect) do
+            local d = (p.at[1] - w.X) ^ 2 + (p.at[2] - w.Y) ^ 2 + (p.at[3] - w.Z) ^ 2
+            if d < d2 then best, d2 = p, d end
+        end
+        S.lies[id] = best
+    end
+    return S.lies[id] or nil
+end
+
+S.mute = {}
+local function ask()
+    local gs = UEHelpers.GetGameStateBase()
+    if not alive(gs) then return nil end
+    local out, said = {}, {}
+    local function from(what, fn)                       -- one source the game won't answer doesn't stop the others
+        local ok, r = pcall(fn)
+        said[#said + 1] = what .. " " .. (ok and tostring(r) or "?")
+        if not ok and not S.mute[what] then S.mute[what] = true; log("the game doesn't answer about " .. what .. ": " .. tostring(r)) end
+    end
+    local function row(list, by, name)
+        local n = 0
+        each(list, function(e) local p = by[name(e)]; if p then out[p.id] = true; n = n + 1 end end)
+        return n
+    end
+
+    local yes = {}
+    from("molars and schemes", function()
+        local n = 0
+        each(gs.TrackedCollectibles, function(c)
+            local id = hex8(c.ID.A)
+            local p = BY.id[id] or liesAt(id, c.WorldPos)
+            if p then
+                if c.State == 2 then yes[p.id], out[p.id], n = true, true, n + 1 end
+            end
+        end)
+        return n
+    end)
+    from("key items", function() return row(gs.PartyComponent.OwnedKeyItems, BY.item, function(h) return h.RowName:ToString() end) end)
+    from("disks handed in", function() return row(gs.PartyComponent.UnlockedTechTrees, BY.tree, function(h) return h.RowName:ToString() end) end)
+    from("capz", function()
+        return row(UEHelpers.GetPlayerController().PlayerState.DiscoveredPointsOfInterest, BY.poi, function(o) return o:GetFName():ToString() end)
+    end)
+    from("transmitters", function()
+        if not (S.flags and S.flags[1] and alive(S.flags[1])) then S.flags = FindAllOf("BP_Burgle_Quest_Flag_C") or {} end
+        local n = 0
+        for _, f in ipairs(S.flags) do
+            local p = BY.flag[hex8(f.ObsidianIDComponent.ID.A)]
+            if p and f.OCLComponent.bIsOpen == true then out[p.id] = true; n = n + 1 end
+        end
+        return n
+    end)
+    from("things placed once", function()
+        if not alive(S.spawner) then S.spawner, S.spots = FindFirstOf("BP_ItemSpawnManager_C"), nil end
+        local here, n, all = {}, 0, 0
+        each(S.spawner.TrackedGroupSpawns, function(g)
+            if g.ItemSpawnGroupData:GetFullName():find("SG_Augusta_Once", 1, true) then
+                g.TrackedSpawns:ForEach(function(k) here[hex8(k:get().Guid.A)] = true; n = n + 1 end)
+                if not S.spots then
+                    S.spots = {}
+                    each(g.SpawnPoints.SpawnPointDatas, function(d) S.spots[hex8(d.Guid.A)] = true end)
+                end
+            end
+        end)
+        -- taken = the game still has the spot, and nothing lies there any more. Left alone when the list can't be trusted: a
+        -- guest has none, one that's nearly empty is still loading, and a molar the game calls collected must be gone from it
+        for _ in pairs(S.spots or {}) do all = all + 1 end
+        if n * 10 < all or n == 0 then return "left alone, " .. n .. " of " .. all .. " there" end
+        local got, off = 0, 0
+        for id in pairs(yes) do got = got + 1; if here[id] then off = off + 1 end end
+        if off * 50 > got then return "left alone, " .. off .. " of " .. got .. " collected molars still there" end
+        local t = 0
+        for _, p in ipairs(BY.once) do
+            local left = here[p.id] or not S.spots[p.id]
+            for _, q in ipairs(p.also or {}) do left = left or here[q] end
+            if not left then out[p.id] = true; t = t + 1 end
+        end
+        return t
+    end)
+    for id in pairs(S.emptied) do out[id] = true end
+    return out, table.concat(said, ", ")
+end
+
+-- asks again; true when the list has to change
+local function checkFound()
+    if not autoOn() then
+        local had = next(S.auto) ~= nil
+        S.auto = {}
+        return had
+    end
+    local t = os.clock()
+    local now, said = ask()
+    if not now then return false end
+    S.asked = S.tick
+    local changed, n = false, 0
+    for id in pairs(now) do
+        n = n + 1
+        if not S.auto[id] then changed = true; if S.ticks[id] == nil then S.fresh = (S.fresh or 0) + 1 end end
+    end
+    for id in pairs(S.auto) do if not now[id] then changed = true end end
+    S.auto = now
+    if changed or not S.said then
+        S.said = true
+        log(string.format("the game says %d are collected (%s) in %.0f ms", n, said, (os.clock() - t) * 1000))
+    end
+    return changed
+end
+
+-- a chest or a body you stand near: the game's own "Empty". Twice, a second apart, so one still being filled isn't taken for
+-- looted. The host only: a guest may not be sent what's inside
+S.bags, S.sawEmpty = {}, {}
+local function bagAt(me, p)
+    if alive(S.bags[p.id]) then return S.bags[p.id] end
+    local got = {}
+    UEHelpers.GetKismetSystemLibrary():SphereOverlapActors(me, v3(p.at[1], p.at[2], p.at[3]), 120.0, { 0, 1, 2, 3, 4, 5 }, cls("/Script/Maine.LootBag"), {}, got)
+    for _, e in ipairs(got) do
+        local a = e:get()
+        local n = a:GetFullName()
+        if n:find("Body", 1, true) or n:find("body", 1, true) or n:find("Chest", 1, true) then S.bags[p.id] = a; return a end
+    end
+end
+local function nearLoot(me)
+    if S.tick % 10 ~= 0 or not S.at or not autoOn() or S.mute.loot then return end
+    for _, p in ipairs(BY.loot) do
+        local a = p.at
+        if math.abs(a[1] - S.at.x) < 1500 and math.abs(a[2] - S.at.y) < 1500 and math.abs(a[3] - S.at.z) < 1500 then
+            local ok, err = pcall(function()
+                if not me:HasAuthority() then return end
+                local bag = bagAt(me, p)
+                if not bag then return end
+                local empty = bag.InventoryComponent:IsInventoryEmpty() == true
+                S.sawEmpty[p.id] = empty and (S.sawEmpty[p.id] or 0) + 1 or 0
+                if empty and S.sawEmpty[p.id] >= 2 and not S.emptied[p.id] then
+                    S.emptied[p.id], S.auto[p.id] = true, true
+                    saveTicks()
+                    log("empty: " .. nameOf(p) .. " " .. p.id)
+                elseif not empty and S.emptied[p.id] then        -- an older save of this world was loaded
+                    S.emptied[p.id], S.auto[p.id] = nil, nil
+                    saveTicks()
+                end
+            end)
+            if not ok then S.mute.loot = true; log("the game doesn't answer about chests: " .. tostring(err)); return end
+        end
+    end
+end
+
+-- a setting changed in the panel, written into settings.txt; the rest of the file stays as it is
+local function keepSetting(k, v)
+    SET[k] = v
+    local L, there = {}, false
+    local f = io.open(MODDIR .. "settings.txt", "r")
+    if f then
+        for line in f:lines() do
+            line = line:gsub("\r$", "")
+            if line:match("^%s*" .. k .. "%s*=") then line, there = k .. " = " .. v, true end
+            L[#L + 1] = line
+        end
+        f:close()
+    end
+    if not there then L[#L + 1] = k .. " = " .. v end
+    return writeLines(MODDIR .. "settings.txt", L)
+end
+FOUND.autoOn = autoOn
+FOUND.foundBy = foundBy
+FOUND.ask = ask
+FOUND.checkFound = checkFound
+FOUND.nearLoot = nearLoot
+FOUND.keepSetting = keepSetting
+FOUND.bagAt = bagAt
+FOUND.hex8 = hex8
+FOUND.each = each
+FOUND.by = BY
+end
 
 -- sections: My places first (open), then the map's groups, closed until you open one or type
 local function sections()
@@ -467,9 +725,9 @@ local function bind(r, p)
         setText(r.right, (p.s and (p.s .. "   ") or "") .. (p.u and "underground   " or "") .. whereText(p))
     end
     if r.tick then
-        local on = S.ticks[placeKey(p)] == true
+        local on = FOUND.foundBy(p)
         -- found places MOVE to the Found drawer; never dimmed or struck through (the GamesOMG panel standard)
-        if r.on ~= on then setText(r.mark, on and "✓" or "", COL.accent); r.on = on end
+        if r.on ~= on then setText(r.mark, on and "✓" or "", on == "game" and COL.good or COL.accent); r.on = on end   -- green: the game's
     end
     if not r.shown then show(r.w, true); r.shown = true end
 end
@@ -523,17 +781,35 @@ local function buildPanel(pc)
     pcall(function() saveBtn:SetVisibility(0) end)
     hadd(btns, saveBtn, M(0, 0, 8, 0))
     local backBtn = box(tree, COL.btn, M(14, 7), 6)
-    backBtn:SetContent(text(tree, SET.BackKey .. "  Back", 14, COL.text, true))
+    local backText = text(tree, SET.BackKey .. "  Back", 14, COL.text, true)
+    backBtn:SetContent(backText)
     pcall(function() backBtn:SetVisibility(0) end)
     hadd(btns, backBtn)
+
+    -- after a death, on top of everything else in the panel until it is used
+    local deathBtn = box(tree, COL.btn, M(14, 8), 6)
+    deathBtn:SetContent(text(tree, SET.BackKey .. "  Back to where you died", 14, COL.accent, true))
+    vadd(vb, deathBtn, M(0, 0, 0, 6))
+    pcall(function() deathBtn:SetVisibility(1) end)
 
     local status = wrapped(text(tree, UI_HINT, 12, COL.dim))
     vadd(vb, status, M(2, 2, 0, 6))
 
     local list = new("/Script/UMG.ScrollBox", tree)
     vadd(vb, list, M(0, 0, 0, 8), true)
+    local autoBtn = box(tree, COL.clear, M(2, 5, 10, 5), 6)
+    local ah = new("/Script/UMG.HorizontalBox", tree)
+    autoBtn:SetContent(ah)
+    local ab = box(tree, COL.field, M(0, 0), 4)
+    local autoMark = text(tree, FOUND.autoOn() and "✓" or "", 15, COL.good, true)
+    pcall(function() ab:SetHorizontalAlignment(2); ab:SetVerticalAlignment(2); ab:SetVisibility(3) end)
+    ab:SetContent(autoMark)
+    hadd(ah, sized(tree, ab, 22, 22), M(0, 0, 8, 0))
+    hadd(ah, text(tree, "Tick off what I've already collected", 14, COL.muted), nil, true)
+    pcall(function() autoBtn:SetVisibility(0) end)
+    vadd(vb, autoBtn, M(0, 0, 0, 6))
     vadd(vb, wrapped(text(tree, "Copy Teleport on any pin at\ngamesomg.com/grounded-2-map", 12, COL.dim)), M(2, 0, 0, 0))
-    return { w = w, tree = tree, slot = slot, edit = edit, status = status, list = list, saveBtn = saveBtn, backBtn = backBtn, btnC = {} }
+    return { autoBtn = autoBtn, autoMark = autoMark, w = w, tree = tree, slot = slot, edit = edit, status = status, list = list, saveBtn = saveBtn, backBtn = backBtn, backText = backText, deathBtn = deathBtn, btnC = {} }
 end
 
 -- the list: one heading and one empty body per group; rows come when a group is shown
@@ -667,7 +943,7 @@ local function refresh(q)
         s.total, s.match, s.show = 0, 0, {}
         if f then f.total, f.match, f.show = 0, 0, {} end
         for _, p in ipairs(s.items) do
-            local t = (f and S.ticks[placeKey(p)]) and f or s
+            local t = (f and FOUND.foundBy(p)) and f or s
             t.total = t.total + 1
             if hit(p) then t.match = t.match + 1; t.show[t.match] = p end
         end
@@ -824,8 +1100,12 @@ local function openPanel()
     S.open = true
     S.ui.edit:SetText(FText(""))
     S.lastText = ""
+    if S.tick - (S.asked or -100) > 10 then FOUND.checkFound() end
     refresh("")
-    status()
+    if (S.fresh or 0) > 0 then status(S.fresh .. " you've already collected went to Found.", COL.good) else status() end
+    S.fresh = 0
+    show(S.ui.deathBtn, S.death ~= nil)
+    setText(S.ui.backText, S.death and "Back" or (SET.BackKey .. "  Back"))     -- the key goes to the death first
     slideTo(-18)
     pcall(function() wbl():SetInputMode_UIOnlyEx(pc, S.ui.edit, 0, false) end)
     pcall(function() pc.bShowMouseCursor = true end)
@@ -866,7 +1146,7 @@ local function move(pc, p, x, y, z, yaw)
     return ok and ret ~= false, ret
 end
 
-local function teleport(dest, isBack)
+local function teleport(dest, isBack, isDeath)
     local pc, p = pawnOf()
     if not p then toast("Load into a world first.", COL.bad); return false end
     if not isPlayerChar(p) then toast("Get off your mount or out of the buggy first.", COL.bad); return false end
@@ -878,10 +1158,19 @@ local function teleport(dest, isBack)
         toast("The game refused that teleport.", COL.bad)
         return false
     end
-    S.pending = { dest = dest, from = from, prevBack = S.back, t = 0, phase = "hold", fall = 0, pawn = p:GetFullName(), isBack = isBack }
-    S.back = from
+    S.pending = { dest = dest, from = from, prevBack = S.back, t = 0, phase = "hold", fall = 0, pawn = p:GetFullName(), isBack = isBack, isDeath = isDeath }
+    -- Back survives a death: going to where you died keeps the spot you had; with none, it is where you came back to life
+    if not (isDeath and S.back) then S.back = from end
     log(string.format("teleport to %s (%.0f %.0f %.0f) from (%.0f %.0f %.0f)", dest.n or "?", dest.x, dest.y, dest.z, from.x, from.y, from.z))
     toast(isBack and "Going back…" or ("Going to " .. (dest.n or "the spot you copied") .. "…"), COL.text, 30)
+    return true
+end
+
+local function goToDeath()
+    if S.open then closePanel() end
+    local d = S.death
+    if not d then return false end
+    teleport({ x = d.x, y = d.y, z = d.z, yaw = d.yaw, n = "where you died" }, false, true)
     return true
 end
 
@@ -892,7 +1181,14 @@ local function goBack()
     teleport({ x = b.x, y = b.y, z = b.z, yaw = b.yaw, n = b.n }, true)
 end
 
+-- a window of the game's own is up (a note, the backpack, the map): taking the keyboard back from it would leave it stuck open
+local function gameWindow(pc)
+    local on = false
+    pcall(function() on = pc.bShowMouseCursor == true end)
+    return on and not S.open
+end
 local function refocus(pc)
+    if gameWindow(pc) then return end
     pcall(function() wbl():SetInputMode_GameOnly(pc, false) end)
 end
 
@@ -934,7 +1230,10 @@ local function watch()
             S.pending = nil
             local here = p:K2_GetActorLocation()
             S.lastDest = { x = here.X, y = here.Y, z = here.Z, n = P.dest.n }
-            if P.isBack then
+            if P.isDeath then
+                keepDeath(nil)                     -- gone back: done with it
+                toast("You're where you died.  " .. SET.BackKey .. " takes you back.", COL.good, 4)
+            elseif P.isBack then
                 toast((P.dest.n and ("Back at " .. P.dest.n) or "Back where you were") .. ".  " .. SET.BackKey .. " swaps again.", COL.good, 4)
             else
                 if P.dest.water then
@@ -945,6 +1244,154 @@ local function watch()
             end
         end
     end
+end
+
+-- ── seeing a death ──────────────────────────────────────────────────────────────────────────────────────────────────
+-- The game's own word for it: HealthComponent.HealthState (0 alive, 1 down, 2 dead) of the character you play. The spot to
+-- come back to is worked out there and then, while the ground around it is still loaded: beside your pack, not on it.
+local function ground(pc, x, y, z1, z2)
+    local hit, c = {}, { R = 0, G = 0, B = 0, A = 0 }
+    local ok, was = pcall(function()
+        return UEHelpers.GetKismetSystemLibrary():LineTraceSingle(pc, v3(x, y, z1), v3(x, y, z2), 0, false, {}, 0, hit, true, c, c, 0.0)
+    end)
+    if ok and was then return hit.ImpactPoint.Z, hit.ImpactNormal.Z end
+end
+local function clear(pc, a, b)
+    local hit, c = {}, { R = 0, G = 0, B = 0, A = 0 }
+    local ok, was = pcall(function()
+        return UEHelpers.GetKismetSystemLibrary():LineTraceSingle(pc, v3(a.x, a.y, a.z), v3(b.x, b.y, b.z), 0, false, {}, 0, hit, true, c, c, 0.0)
+    end)
+    return ok and not was
+end
+local function facing(from, to) return math.deg(math.atan(to.y - from.y, to.x - from.x)) end
+
+-- where to stand for a thing at spot a (feet height): first a place you walked over yourself shortly before, 2.5 to 12 m
+-- away at its level with a clear line to it; else a floor found on rings round it; else the last ground you stood on
+local function beside(pc, a, trail, blind)
+    local eye = { x = a.x, y = a.y, z = a.z + 60 }
+    if not blind then
+        for i = #trail, 1, -1 do
+            local t = trail[i]
+            local d = math.sqrt((t.x - a.x) ^ 2 + (t.y - a.y) ^ 2)
+            if i <= #trail - 2 and d >= 250 and d <= 1200 and math.abs(t.z - 100 - a.z) < 300
+                and clear(pc, { x = t.x, y = t.y, z = t.z + 60 }, eye) then
+                return { x = t.x, y = t.y, z = t.z + 5, yaw = facing(t, a) }, "ground you walked"
+            end
+        end
+        for _, rad in ipairs({ 250, 400, 600 }) do
+            for deg = 0, 315, 45 do
+                local x, y = a.x + rad * math.cos(math.rad(deg)), a.y + rad * math.sin(math.rad(deg))
+                local z, n = ground(pc, x, y, a.z + 250, a.z - 300)
+                if z and n >= 0.75 and not ground(pc, x, y, z + 30, z + 230) and clear(pc, { x = x, y = y, z = z + 160 }, eye) then
+                    return { x = x, y = y, z = z + 105, yaw = facing({ x = x, y = y }, a) }, "floor beside it"
+                end
+            end
+        end
+    end
+    local t = trail[math.max(1, #trail - 2)] or trail[#trail]      -- a second back from the edge
+    if t then return { x = t.x, y = t.y, z = t.z + 5, yaw = facing(t, a) }, "last ground you stood on" end
+    return nil
+end
+
+-- your pack, if the world drops one: the one nearest to where you died. The character only says what KIND of pack it leaves
+-- (DeathLootBag is a class; asked where it is, the game crashes: 12-13), so the packs of that kind are looked through
+local function packNear(me, a)
+    local kind = "BP_Backpack_Player_C"
+    pcall(function() kind = me.DeathLootBag:GetFName():ToString() end)
+    local best, d2 = nil, 3000 ^ 2
+    for _, o in ipairs(FindAllOf(kind) or {}) do
+        pcall(function()
+            if not (alive(o) and o:IsA("/Script/Maine.LootBag")) then return end
+            local l = o:K2_GetActorLocation()
+            local d = (l.X - a.x) ^ 2 + (l.Y - a.y) ^ 2 + (l.Z - a.z) ^ 2
+            if d < d2 then best, d2 = { x = l.X, y = l.Y, z = l.Z }, d end
+        end)
+    end
+    return best, d2 < 500 ^ 2
+end
+
+local function healthOf(c)
+    local ok, v = pcall(function() return c.HealthComponent.HealthState end)
+    if ok and type(v) == "number" then return v end
+    return nil
+end
+
+local function lifeTick()
+    local pc, p = pawnOf()
+    if not pc then return end
+    if p and isPlayerChar(p) then
+        local name = p:GetFullName()
+        if S.meName ~= name then                    -- a world loaded, or a new life in the same one
+            local D = S.dead
+            if D and D.at and not D.done then       -- you were back before the pack showed: the last ground you stood on
+                local spot = beside(pc, { x = D.at.x, y = D.at.y, z = D.at.z - 100 }, S.trail, true)
+                if spot then keepDeath(spot); S.tellDeath = true end
+            end
+            S.me, S.meName, S.trail, S.dead = p, name, {}, nil
+            S.askAt, S.bags, S.sawEmpty, S.flags, S.spawner = S.tick + 50, {}, {}, nil, nil
+            useWorld()
+            if S.ui and not alive(S.ui.list) then S.ui = nil end
+        end
+    end
+    local me = S.me
+    if not alive(me) then
+        return                                      -- gone with its world; a death was noted the moment it happened
+    end
+    if S.worldKey == "all" and S.tick % 30 == 0 then useWorld() end      -- asked before the game knew which world
+    local h = healthOf(me)
+    if h == nil then
+        if not S.noHealth then S.noHealth = true; log("this game build doesn't say when you die: no way back to a death") end
+        return
+    end
+    if h ~= 2 then
+        local l = me:K2_GetActorLocation()
+        local mode = movementMode(me)
+        -- further than a fall or a jump goes in 0.1 s: a teleport, ours or the game's. The ground before it is somewhere else
+        if S.at and (S.at.x - l.X) ^ 2 + (S.at.y - l.Y) ^ 2 + (S.at.z - l.Z) ^ 2 > 2000 ^ 2 then S.trail, S.fellFrom = {}, nil end
+        S.at = { x = l.X, y = l.Y, z = l.Z, fall = mode == 3 }
+        if mode == 3 then S.fellFrom = S.fellFrom or l.Z else S.fellFrom = nil end
+        if h == 0 and not S.pending and (mode == 1 or mode == 2) and S.tick % 5 == 0 then
+            local t = S.trail[#S.trail]
+            if not t or (t.x - l.X) ^ 2 + (t.y - l.Y) ^ 2 + (t.z - l.Z) ^ 2 > 100 * 100 then
+                S.trail[#S.trail + 1] = { x = l.X, y = l.Y, z = l.Z }
+                if #S.trail > 40 then table.remove(S.trail, 1) end
+            end
+        end
+        if h == 0 and S.dead and movementMode(me) ~= 0 then S.dead = nil end       -- the same body got up again
+    elseif not S.dead then
+        S.dead = { t = 0, at = S.at, fell = S.fellFrom and S.at and (S.fellFrom - S.at.z > 1000) or false }
+        S.fellFrom = nil
+        log(string.format("you died at %.0f %.0f %.0f%s", S.at and S.at.x or 0, S.at and S.at.y or 0, S.at and S.at.z or 0, S.dead.fell and " (a fall)" or ""))
+    end
+    if h == 2 and S.dead and S.dead.at and not S.dead.done then
+        -- the pack appears a moment after: give it up to 3 s, then take the body's own spot
+        local D = S.dead
+        D.t = D.t + 1
+        local pack, close = packNear(me, D.at)
+        if close or D.t >= 30 then         -- one further off may be from an earlier death: yours gets the 3 s to show
+            D.done = true
+            local a = pack or { x = D.at.x, y = D.at.y, z = D.at.z - 100 }
+            local spot, how = beside(pc, a, S.trail, false)
+            if spot then
+                keepDeath(spot)
+                S.tellDeath = true
+                log(string.format("the way back: %.0f %.0f %.0f (%s, %s)", spot.x, spot.y, spot.z, how, pack and "beside your pack" or "no pack seen"))
+            else log("no safe ground near where you died: no way back to it") end
+        end
+    end
+end
+
+-- alive again: say it once, when you can move
+local function tellDeath()
+    if not (S.tellDeath and S.death) then return end
+    local _, p = pawnOf()
+    if p and isPlayerChar(p) and healthOf(p) == 0 and movementMode(p) ~= 0 and movementMode(p) ~= -1 then
+        S.tellT = (S.tellT or 0) + 1
+        if S.tellT >= 10 then
+            S.tellDeath, S.tellT = false, 0
+            toast("Press " .. SET.BackKey .. " to go back to where you died.", COL.accent, 15)
+        end
+    else S.tellT = 0 end
 end
 
 -- ── actions from the panel ──────────────────────────────────────────────────────────────────────────────────────────
@@ -986,14 +1433,28 @@ end
 
 local function toggleTick(r)
     local k = placeKey(r.p)
-    S.ticks[k] = (not S.ticks[k]) or nil
+    if FOUND.foundBy(r.p) then
+        if S.auto[k] then S.ticks[k] = false else S.ticks[k] = nil end       -- put back, and the game leaves it there
+    elseif S.ticks[k] == false and S.auto[k] then S.ticks[k] = nil
+    else S.ticks[k] = true end
     saveTicks()
     -- it moves: into Found under its heading, or back up to its group
     local keep = S.sel
     refresh(S.lastText)
     S.sel = math.min(keep, #S.vis)
     paint()
-    status((S.ticks[k] and "Found: " or "Back in the list: ") .. nameOf(r.p), COL.muted)
+    status((FOUND.foundBy(r.p) and "Found: " or "Back in the list: ") .. nameOf(r.p), COL.muted)
+end
+
+local function toggleAuto()
+    local on = not FOUND.autoOn()
+    local kept = FOUND.keepSetting("AutoFound", on and "on" or "off")
+    FOUND.checkFound()
+    S.fresh = 0
+    setText(S.ui.autoMark, on and "✓" or "")
+    refresh(S.lastText)
+    status((on and "What you've collected goes to Found by itself." or "Only what you tick yourself is in Found now.")
+        .. (kept and "" or " For this session: settings.txt couldn't be written."), COL.muted)
 end
 
 local function fold(open)
@@ -1052,7 +1513,9 @@ end
 local function click()
     if not (S.open and S.ui) then return end
     if hov(S.ui.saveBtn) then saveHere(); return end
+    if S.death and hov(S.ui.deathBtn) then goToDeath(); return end
     if hov(S.ui.backBtn) then goBack(); return end
+    if hov(S.ui.autoBtn) then toggleAuto(); return end
     for i, it in ipairs(S.vis) do
         local r = rowOf(it)
         if r and not it.hint and hov(r.w) then
@@ -1077,6 +1540,10 @@ end
 local function tick()
     S.tick = S.tick + 1
     watch()
+    lifeTick()
+    tellDeath()
+    if S.askAt and S.tick >= S.askAt and not S.pending then S.askAt = nil; FOUND.checkFound() end
+    if alive(S.me) then FOUND.nearLoot(S.me) end
     if S.toastLeft > 0 then
         S.toastLeft = S.toastLeft - 1
         if S.toastLeft == 0 and S.toast then pcall(function() S.toast.w:SetVisibility(1) end) end
@@ -1107,9 +1574,16 @@ local function tick()
             end
         end
         if h ~= S.hovered then S.hovered = h; paint() end
-        for _, b in ipairs({ S.ui.saveBtn, S.ui.backBtn }) do
+        for _, b in ipairs({ S.ui.saveBtn, S.ui.backBtn, S.ui.deathBtn }) do
             local c = hov(b) and COL.btnHover or COL.btn
             if S.ui.btnC[b] ~= c then S.ui.btnC[b] = c; pcall(function() b:SetBrushColor(c) end) end
+        end
+        local b, c = S.ui.autoBtn, hov(S.ui.autoBtn) and COL.hover or COL.clear
+        if (S.ui.btnC[b] or COL.clear) ~= c then S.ui.btnC[b] = c; pcall(function() b:SetBrushColor(c) end) end
+        -- something picked up since (a friend's find in co-op, a chest emptied just before): the open list follows
+        if S.tick % 20 == 0 and FOUND.checkFound() then
+            S.fresh = 0
+            refresh(S.lastText)
         end
     end
 end
@@ -1144,7 +1618,10 @@ local function onGame(fn) return function() ExecuteInGameThread(function()
 end) end end
 
 RegisterKeyBind(keyOf(SET.PanelKey, "F7"), onGame(function() if S.open then closePanel() else openPanel() end end))
-RegisterKeyBind(keyOf(SET.BackKey, "F8"), onGame(goBack))
+RegisterKeyBind(keyOf(SET.BackKey, "F8"), onGame(function()
+    if gameWindow(UEHelpers.GetPlayerController()) then toast("Close the game's menu first, then press " .. SET.BackKey .. ".", COL.muted); return end
+    if not goToDeath() then goBack() end
+end))
 RegisterKeyBind(Key.RETURN, onGame(function() if S.open then go() end end))
 RegisterKeyBind(Key.ESCAPE, onGame(function() if S.open then closePanel() end end))
 RegisterKeyBind(Key.UP_ARROW, onGame(function() step(-1) end))
@@ -1185,8 +1662,8 @@ end
 -- the test harness, only in a test install (never in the release zip)
 GOMG_TP = { uiTest = uiTest, S = S, teleport = teleport, back = goBack, open = openPanel, close = closePanel, go = go, step = step,
             toast = toast, parseTp = parseTp, pawnOf = pawnOf, move = move, movementMode = movementMode, saveHere = saveHere,
-            buildList = buildList, toggleTick = toggleTick, sections = sections, makeSome = makeSome, placeKey = placeKey,
-            filter = refresh, log = log, version = VERSION, places = PLACES, findFont = findFont }
+            buildList = buildList, toggleTick = toggleTick, sections = sections, makeSome = makeSome, placeKey = placeKey, goToDeath = goToDeath,
+            filter = refresh, log = log, found = FOUND, toggleAuto = toggleAuto, version = VERSION, places = PLACES, findFont = findFont }
 pcall(require, "dev")
 
 log(string.format("%s loaded: %d places, %d of mine; %s opens the panel, %s goes back", VERSION,
