@@ -1,6 +1,6 @@
 # Changelog: GamesOMG Teleport for Lord of Undead
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-13)
 - **The whole list, without typing.** F7 opens on the map's own headings, each with its found / all count. Open one with a click or
   Enter. Typing still searches, Enter still goes, and the search no longer stops at 200 places.
 - **Tick off what you've found.** Every place has a tick box: click it, or press Tab. A ticked place moves to the **Found** drawer at
@@ -11,9 +11,15 @@
   back on the copy from before the last tick.
 - Open the box again and it's where you left it, with the place you went to still picked, so a tick is one key away.
 - Everything 0.1.0 did works the same: the `/tp` line, F10, minions coming along, Copy where I stand, Esc without the pause menu.
-- No landing moved.
-- Built for build 27226147 (Update #7). Checked without the game so far: the offline tests play the box and its ticks through
-  the shipped code (each check proven able to fail), and every game member the DLL uses is in that build. **Not played yet.**
+- **Three more places:** the Ponds, the cave in the Spider queen's lair and the Low chest by the Guard tower. No other landing moved.
+- **Easier to read:** the grey text (counts, the line under a name, the hints) came out much darker in the game than it was meant to.
+- If you die with the box open, it closes, so the game's "Hold Space to resurrect" gets its key. F7 still opens the list while you're dead.
+- A name too wide for the box ("Enraged Berserker Spirit, Enraged Spirit · near Troll pyramid") no longer runs out of it: the "near" part
+  goes on the line below. F10 with nowhere to go says so in red, and "1000 m" reads "1.0 km".
+- **Played on build 27226147 (Update #7), 2026-12-13**, solo, in English: installed over 0.1.0; the headings, the search, Enter, ticking with
+  Tab and with a click, the Found drawer, unticking; the ticks after a restart; a second world and a new world in a deleted one's slot, both
+  starting with none; a `/tp` line, F10, two minions coming along, Copy where I stand, Esc without the pause menu; the three new
+  places, stood on. Not seen in the game: the box closing when you die (the offline tests play it).
 
 ## 0.1.0 (2026-12-02)
 - **Still fits build 27226147 (Update #7), checked 2026-12-08, no new download:** every game member the released DLL uses

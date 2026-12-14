@@ -171,10 +171,15 @@ namespace GamesOMG.LordOfUndeadTeleport
         }
 
         /// <summary>Why you can't be moved right now, or null.</summary>
+        public static bool Dead(GamePlayer p)
+        {
+            try { return p != null && p.Stats != null && p.Stats.IsDead(); } catch (Exception) { return false; }
+        }
+
         public static string Blocked(GamePlayer p)
         {
             if (p == null) return "Load a world first.";
-            try { if (p.Stats != null && p.Stats.IsDead()) return "You're dead. Nothing moved."; } catch (Exception) { }
+            if (Dead(p)) return "You're dead. Nothing moved.";
             try { if (p.Movement != null && !p.Movement.EnabledMove) return "The game has your movement locked right now (a menu or an action). Nothing moved."; }
             catch (Exception) { }
             return null;

@@ -109,6 +109,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             check(rows.All(r => r.P == null), "every heading starts folded");
             check(rows.Where(r => r.Kind == RowKind.Layer).All(r => r.Count == "0 / " + places.Count(p => p.Layer == r.Layer) + " found"), "each heading has its found / all count");
             check(g.Drawer == null, "nothing ticked: no Found drawer");
+            check(Faint(g) == null, "every word is readable on the screen, on the picked row too: " + Faint(g));
             check(g.Find("Rare chests") != null && g.Find("0 / " + places.Count(p => p.Layer == "rare") + " found") != null, "a heading and its count are drawn");
 
             check(g.ClickOn("Rare chests"), "a heading can be clicked");
@@ -232,6 +233,10 @@ namespace GamesOMG.LordOfUndeadTeleport
             check(Teleporter.Trips.Count == 1 && Teleporter.Trips[0].StartsWith("Rare chest"), "every match found already: Enter goes to the first of them");
             g.Open(); g.Key(KeyCode.Delete); g.Text("swamp");
             check(g.Rows.Count(r => r.P != null) == places.Count(p => p.Region == "Swamp") && g.Rows.Count > 300, "a search shows every match, however many (" + g.Rows.Count + ")");
+            var longest = places.OrderByDescending(p => p.Title.Length).First();
+            g.Key(KeyCode.Delete); g.Text(longest.Name.Split(',')[0]);
+            check(longest.Title.Length > 55 && g.Find(longest.Title) == null && g.Find(longest.Name) != null && g.Paint().Any(d => d.Text != null && d.Text.StartsWith("near " + longest.Near + " · ")), "a name too wide for the box gives its \"near\" to the line under it: " + longest.Title);
+            check(Faint(g) == null, "a search: every word is readable, on the picked row too: " + Faint(g));
             g.Key(KeyCode.Delete); g.Text("zzzz");
             check(g.Paint().Any(d => d.Text == "No place matches."), "nothing matches: the box says so");
             Teleporter.Trips.Clear(); g.Key(KeyCode.Return);
@@ -326,8 +331,36 @@ namespace GamesOMG.LordOfUndeadTeleport
             Teleporter.Player.transform.position = new Vector3(106.2f, 93.4f, 440.9f);
             g.ClickOn("Copy where I stand");
             check(GUIUtility.systemCopyBuffer == "/tp 106 93 441" && g.P.Status != null && g.P.Status.StartsWith("Copied /tp 106 93 441"), "Copy where I stand puts your own /tp line on the clipboard");
+            Teleporter.CanGoBack = false; g.ClickOn("Back (F10)");
+            check(g.P.StatusBad, "nowhere to go back to: said as a refusal");
+            Teleporter.CanGoBack = true; g.ClickOn("Back (F10)");
+            check(!g.P.StatusBad, "back: said as good news");
+            Teleporter.Player.Dead = true; g.Paint();
+            check(!g.P.Open && Keyboard.current.On, "you died with the box open: it closes, so the game gets its Hold Space");
+            g.Open(); g.Paint();
+            check(g.P.Open, "dead: F7 still opens the list");
+            Teleporter.Player.Dead = false; g.Paint();
+            check(g.P.Open, "alive again: the box stays as it was");
             Teleporter.Player = null; g.Paint();
             check(!g.P.Open && Keyboard.current.On, "left the world with the box open: it closes and the game has its keys");
+        }
+
+        // the hardest text to read, as the game shows it (Html.Seen): null when all of it has 4.5 to 1 on the box, 4 to 1 on the picked row
+        static string Faint(Rig g)
+        {
+            float L(Color c) => 0.2126f * Html.Lin(c.r) + 0.7152f * Html.Lin(c.g) + 0.0722f * Html.Lin(c.b);
+            var log = g.Paint();
+            var back = log.First(d => d.Kind == "tex").Tex.Px[0];
+            var pick = log.FirstOrDefault(d => d.Kind == "tex" && d.Tex.W == 1 && d.R.height > 20 && d.R.height < 60 && d.R.width > 300);
+            foreach (var d in log.Where(d => d.Kind == "label" && d.Text.Trim().Length > 0))
+            {
+                bool on = pick != null && d.R.y >= pick.R.y - 1 && d.R.y < pick.R.y + pick.R.height;
+                var p = on ? pick.Tex.Px[0] : back;
+                var under = on ? new Color(p.r * p.a + back.r * (1 - p.a), p.g * p.a + back.g * (1 - p.a), p.b * p.a + back.b * (1 - p.a)) : back;
+                float ratio = (L(Html.Seen(d.Style.normal.textColor)) + 0.05f) / (L(under) + 0.05f);
+                if (ratio < (on ? 4f : 4.5f)) return "\"" + d.Text + "\" " + ratio.ToString("0.0") + " to 1";
+            }
+            return null;
         }
 
         // exactly one highlighted row is drawn, so Enter never goes somewhere you can't see

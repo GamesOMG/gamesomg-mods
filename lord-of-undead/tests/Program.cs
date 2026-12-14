@@ -78,6 +78,7 @@ Check(Places.Search(places, "chest").Count > 10, "a layer word finds the layer")
 // how far and which way
 Check(Places.Away(0, 0, 0, 5) == "here", "under 15 m is here");
 Check(Places.Away(0, 0, 0, 1000) == "1.0 km north", "north is +Z: " + Places.Away(0, 0, 0, 1000));
+Check(Places.Away(0, 0, 0, 996) == "1.0 km north" && Places.Away(0, 0, 0, 994) == "990 m north", "just short of a kilometre: " + Places.Away(0, 0, 0, 996));
 Check(Places.Away(0, 0, 340, 0) == "340 m east", "east is +X: " + Places.Away(0, 0, 340, 0));
 Check(Places.Away(0, 0, -100, -100) == "140 m south-west", "south-west: " + Places.Away(0, 0, -100, -100));
 

@@ -60,6 +60,7 @@ namespace UnityEngine
         public GUIStyle(GUIStyle o) { }
         public int fontSize; public FontStyle fontStyle; public bool wordWrap, richText; public TextAnchor alignment;
         public GUIStyleState normal = new GUIStyleState(); public RectOffset padding = new RectOffset(0, 0, 0, 0);
+        public Vector2 CalcSize(GUIContent c) => new Vector2(c.text.Length * fontSize * 0.5f, fontSize * 1.15f);    // about Arial Bold
     }
     public class GUISkin { public GUIStyle label = new GUIStyle(), box = new GUIStyle(); }
     public class GUIContent { public string text; public GUIContent(string t) { text = t; } }
@@ -144,11 +145,14 @@ namespace GamesOMG.LordOfUndeadTeleport
         public bool BringSquad; public float SquadRadius;
         public Teleporter(Log log) { }
         public static GamePlayer FindPlayer() => Player;
+        public static bool Dead(GamePlayer p) => p != null && p.Dead;
         public static string Blocked(GamePlayer p) => p == null ? "Load a world first." : p.Dead ? "You're dead. Nothing moved." : null;
+        public static bool CanGoBack = true;
+        public bool HasBack => CanGoBack;
         public bool Resolve(GamePlayer p, TpTarget t, out Vector3 land, out string why, bool floorOk = false)
         { land = new Vector3(t.X, t.Y ?? 0f, t.Z); why = Refuse; return Refuse == null; }
         public string Go(GamePlayer p, Vector3 land, string label) { Trips.Add(label); p.transform.position = land; return label + ". F10 takes you back."; }
-        public string Back(GamePlayer p) { Trips.Add("back"); return "Back where you were. F10 again swaps back."; }
+        public string Back(GamePlayer p) { if (Blocked(p) != null) return Blocked(p); Trips.Add("back"); return "Back where you were. F10 again swaps back."; }
         public string Watch(GamePlayer p) => null;
     }
     internal static class EscGuard

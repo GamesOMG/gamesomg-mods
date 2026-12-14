@@ -14,6 +14,9 @@ namespace GamesOMG.LordOfUndeadTeleport
     internal static class Html
     {
         static string C(Color c) => "rgba(" + (int)(c.r * 255) + "," + (int)(c.g * 255) + "," + (int)(c.b * 255) + "," + c.a.ToString(CultureInfo.InvariantCulture) + ")";
+        // text as the game shows it: its colour is taken for a linear value (Panel.Ask)
+        internal static Color Seen(Color c) => new Color(Lin(c.r), Lin(c.g), Lin(c.b), c.a);
+        internal static float Lin(float v) => v <= 0.04045f ? v / 12.92f : (float)Math.Pow((v + 0.055) / 1.055, 2.4);
         static string N(float v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
         public static string Page(List<(string, List<Drawn>)> shots, int w, int h)
@@ -35,7 +38,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                         continue;
                     }
                     var s = d.Style; var a = s.alignment;
-                    sb.Append("<div style=\"" + at + "display:flex;color:" + C(s.normal.textColor) + ";font-size:" + s.fontSize + "px;");
+                    sb.Append("<div style=\"" + at + "display:flex;color:" + C(Seen(s.normal.textColor)) + ";font-size:" + s.fontSize + "px;");
                     if (s.fontStyle == FontStyle.Bold) sb.Append("font-weight:bold;");
                     if (!s.wordWrap) sb.Append("white-space:pre;");
                     if (a == TextAnchor.MiddleLeft || a == TextAnchor.MiddleRight) sb.Append("align-items:center;");

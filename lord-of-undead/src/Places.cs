@@ -124,7 +124,8 @@ namespace GamesOMG.LordOfUndeadTeleport
         public static string Away(float fromX, float fromZ, float toX, float toZ)
         {
             double dx = toX - fromX, dz = toZ - fromZ, d = Math.Sqrt(dx * dx + dz * dz);
-            string dist = d >= 1000 ? (d / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " km" : ((int)Math.Round(d / 10) * 10) + " m";
+            int m = (int)Math.Round(d / 10) * 10;
+            string dist = m >= 1000 ? (d / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " km" : m + " m";
             if (d < 15) return "here";
             // the game's own map: +Z up (north), +X right (east)
             double deg = (Math.Atan2(dx, dz) * 180 / Math.PI + 360) % 360;

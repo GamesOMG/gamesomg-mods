@@ -22,6 +22,11 @@ install and use guide: [gamesomg.com/lord-of-undead-teleport-mod/](https://games
 **0.2.0 is not released yet.** The version you can download is 0.1.0: it has the search, not the list, the ticks or the Found
 drawer.
 
+**Tested in game (0.2.0):** on build 27226147 (Update #7), 2026-12-13, solo, in English: installed over 0.1.0, the headings, the search, ticking
+with Tab and with a click, the Found drawer, the ticks after a restart, each world with its own, a `/tp` line, F10, minions coming
+along, Copy where I stand, Esc without the game's pause menu, and the three new places (the Ponds, the Spider queen's lair cave, the Low
+chest by the Guard tower).
+
 **Tested in game (0.1.0):** the whole player flow on build 26969408 (2026-11-28: F7, the search, Enter, a `/tp` line, F10, a refused
 line, Copy where I stand, minions coming along, Esc); every landing in the list stood on by a live character (2026-11-29);
 then on build 27054352 (2026-12-01, whose world moved no place) the hard ones and every cave teleported to again and
@@ -86,7 +91,7 @@ restart the game. The game itself uses F1 to F4 and F8 (photo mode), so leave th
   config turns it off.
 - **Not while the game has your movement locked** (a menu, an action), or while you're dead: it says so and moves nothing.
 - **The box takes the keyboard and mouse while it's open,** so typing "wood" never walks you forward. Close it and the
-  game has them back.
+  game has them back. Die with it open and it closes by itself, so you can hold Space.
 - It's a teleport and nothing else: no items, no unlocks, no cheats, and achievements are untouched. It makes no network
   calls and reads your clipboard only when you press F7 (or Ctrl+V in its box), and never keeps it.
 

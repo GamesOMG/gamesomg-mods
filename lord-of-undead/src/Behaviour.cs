@@ -21,7 +21,7 @@ namespace GamesOMG.LordOfUndeadTeleport
         float toastUntil;
         bool f7Held, f10Held;
         int lastF7Frame = -1, lastF10Frame = -1;
-        bool devicesOff;
+        bool devicesOff, wasDead;
         // the box closed on a key press: the game's keyboard comes back when that key is released (or after 1.5 s).
         // Re-enabled while the key is still down, the Input System reads it as a fresh press: Esc opened the game's pause
         // menu behind the closing box (sitting 2026-11-28, build 26969408).
@@ -44,7 +44,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             {
                 OnGo = (t, label) => Teleport(t, label, fromPanel: true),
                 PlayerPos = () => { var p = Teleporter.FindPlayer(); return p != null ? p.transform.position : (Vector3?)null; },
-                OnBack = () => Say(tp.Back(Teleporter.FindPlayer())),
+                OnBack = GoBack,
                 OnCopyHere = CopyHere,
                 Keys = o.TeleportKeyCode + " open · " + o.BackKeyCode + " back",
                 BackKey = o.BackKeyCode.ToString(),
@@ -101,6 +101,13 @@ namespace GamesOMG.LordOfUndeadTeleport
             string msg = tp.Go(p, land, label ?? t.ToString());
             if (panel.Open) ClosePanel();
             Say(msg);
+        }
+
+        void GoBack()
+        {
+            var p = Teleporter.FindPlayer();
+            bool no = !tp.HasBack || Teleporter.Blocked(p) != null;
+            Say(tp.Back(p), no);
         }
 
         // a line copied from the map names its pin: the place whose landing it is
@@ -182,7 +189,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                     var k7 = kb[Owner.TeleportInputKey];
                     if (k7 != null && k7.wasPressedThisFrame && Time.frameCount != lastF7Frame) { lastF7Frame = Time.frameCount; f7Held = true; PressTeleport(); }
                     var k10 = kb[Owner.BackInputKey];
-                    if (k10 != null && k10.wasPressedThisFrame && Time.frameCount != lastF10Frame) { lastF10Frame = Time.frameCount; f10Held = true; Say(tp.Back(Teleporter.FindPlayer())); }
+                    if (k10 != null && k10.wasPressedThisFrame && Time.frameCount != lastF10Frame) { lastF10Frame = Time.frameCount; f10Held = true; GoBack(); }
                 }
             }
             catch (Exception) { /* no Input System keyboard: OnGUI's events still work */ }
@@ -192,6 +199,10 @@ namespace GamesOMG.LordOfUndeadTeleport
             if (w != null) Say(w, true);
             // left the world (main menu, loading) with the box open: give the game its input back
             if (panel.Open && p == null) ClosePanel();
+            // you died with the box open (most places have enemies): out of the way, or the game's "Hold Space to resurrect" gets no key
+            bool isDead = Teleporter.Dead(p);
+            if (isDead && !wasDead && panel.Open) ClosePanel();
+            wasDead = isDead;
 #if SURVEY
             survey.Update(p, Say);
             // dead: nothing of ours over the game's death screen (the 11-28 Esc re-test had the box open over it)
@@ -223,7 +234,7 @@ namespace GamesOMG.LordOfUndeadTeleport
                 }
                 if (e.keyCode == Owner.BackKeyCode)
                 {
-                    if (!f10Held && Time.frameCount != lastF10Frame) { lastF10Frame = Time.frameCount; f10Held = true; Say(tp.Back(Teleporter.FindPlayer())); }
+                    if (!f10Held && Time.frameCount != lastF10Frame) { lastF10Frame = Time.frameCount; f10Held = true; GoBack(); }
                     e.Use();
                     return;
                 }

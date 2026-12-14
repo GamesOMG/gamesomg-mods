@@ -65,10 +65,17 @@ PLANTS = [
     # the 2026-11-28 defect itself: the key read after the event was used
     (B, 'KeyCode pressed = e.type == EventType.KeyDown ? e.keyCode : KeyCode.None;', 'KeyCode pressed = KeyCode.None;', "the game's keyboard stays off while Esc is down"),
     (B, 'reenableOnUp = KeyCode.None; SetDevices(true);\n                }', 'reenableOnUp = KeyCode.None;\n                }', "the game's keyboard is back when Esc is up"),
-    (B, 'f10Held = true; Say(tp.Back(Teleporter.FindPlayer())); }\n                    e.Use();', 'f10Held = true; }\n                    e.Use();', 'F10 goes back with the box closed'),
+    (B, 'f10Held = true; GoBack(); }\n                    e.Use();', 'f10Held = true; }\n                    e.Use();', 'F10 goes back with the box closed'),
     (P, 'OnBack?.Invoke(); e.Use();', 'e.Use();', 'the Back button goes back'),
     (P, 'OnCopyHere?.Invoke(); e.Use();', 'e.Use();', 'Copy where I stand puts your own /tp line'),
     (B, 'if (panel.Open && p == null) ClosePanel();', '', 'left the world with the box open'),
+    # seen in the game, 13 Dec 2026
+    (P, 'st.normal.textColor = Ask(c);', 'st.normal.textColor = c;', 'every word is readable on the screen'),
+    (P, 'r.Label.Length > r.P.Name.Length && row.CalcSize', 'false && row.CalcSize', 'a name too wide for the box'),
+    (B, 'if (isDead && !wasDead && panel.Open) ClosePanel();', '', 'you died with the box open'),
+    (B, 'if (isDead && !wasDead && panel.Open) ClosePanel();', 'if (isDead && panel.Open) ClosePanel();', 'dead: F7 still opens the list'),
+    (B, 'Say(tp.Back(p), no);', 'Say(tp.Back(p));', 'nowhere to go back to'),
+    (L, 'string dist = m >= 1000 ?', 'string dist = d >= 1000 ?', 'just short of a kilometre'),
     # the file
     (T, '"found-" + world + ".txt"', '"found-all.txt"', 'another world has its own list'),
     (T, '(made != null ? "-" + made : "")', '""', "a new world in a deleted world's slot"),

@@ -92,6 +92,12 @@ namespace GamesOMG.LordOfUndeadTeleport
 
         static Color Ink(Color c, float a) => new Color(c.r, c.g, c.b, Math.Max(0f, Math.Min(1f, a)) * c.a);
 
+        // The game draws in linear colour: a picture comes out as made, but IMGUI's text colour is taken for a linear value, so a
+        // grey of 0.66 landed on the screen at 0.39 (seen 2026-12-13: the counts and the line under a name were hard to read).
+        // This is what to ask for to get the colour you want.
+        internal static Color Ask(Color c) => new Color(Srgb(c.r), Srgb(c.g), Srgb(c.b), c.a);
+        static float Srgb(float v) => v <= 0.0031308f ? v * 12.92f : 1.055f * (float)Math.Pow(v, 1 / 2.4) - 0.055f;
+
         static Texture2D TickBox(bool on)
         {
             var edge = new Color(0.70f, 0.75f, 0.82f, 1f); var fill = new Color(0.16f, 0.55f, 0.30f, 1f); var mark = new Color(1f, 1f, 1f, 1f);
@@ -128,7 +134,7 @@ namespace GamesOMG.LordOfUndeadTeleport
             GUIStyle L(int size, Color c, FontStyle f = FontStyle.Normal, bool wrap = true, TextAnchor a = TextAnchor.UpperLeft)
             {
                 var st = new GUIStyle(GUI.skin.label) { fontSize = (int)(size * scale), fontStyle = f, wordWrap = wrap, richText = false, alignment = a };
-                st.normal.textColor = c;
+                st.normal.textColor = Ask(c);
                 return st;
             }
             var white = new Color(0.95f, 0.96f, 0.98f); var grey = new Color(0.62f, 0.66f, 0.72f);
@@ -363,9 +369,11 @@ namespace GamesOMG.LordOfUndeadTeleport
             {
                 Tex(new Rect(x + inset, y + 4 * scale, 18 * scale, 18 * scale), r.InDrawer ? tickOn : tickOff);
                 float tx = x + inset + TickW * scale, tw = iw - inset - TickW * scale - 8 * scale;
-                GUI.Label(new Rect(tx, y + 1 * scale, tw, 22 * scale), r.Label, row);
+                // a name too wide for its line gives its "near" to the line under it
+                bool split = r.Label.Length > r.P.Name.Length && row.CalcSize(new GUIContent(r.Label)).x > tw;
+                GUI.Label(new Rect(tx, y + 1 * scale, tw, 22 * scale), split ? r.P.Name : r.Label, row);
                 // under its own heading the layer's name would say it twice
-                string sub = string.Join(" · ", Parts(Text.Trim().Length > 0 ? r.P.LayerName : null, r.P.Region,
+                string sub = string.Join(" · ", Parts(split ? "near " + r.P.Near : null, Text.Trim().Length > 0 ? r.P.LayerName : null, r.P.Region,
                     me.HasValue ? Places.Away(me.Value.x, me.Value.z, r.P.X, r.P.Z) : null));
                 GUI.Label(new Rect(tx, y + 21 * scale, tw, 20 * scale), sub, rowSub);
                 if (hit) onTick = e.mousePosition.x < tx - 4 * scale;

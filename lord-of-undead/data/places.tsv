@@ -1,7 +1,7 @@
 # GamesOMG Teleport for Lord of Undead: every pin of gamesomg.com/lord-of-undead-map/ with a landing.
 # Written by gamesomg-site tools/lord-of-undead-map/tp/landings.py (client build 26969408). Do not hand-edit.
 # id	layer	layer name	name	near	region	x	y	z (the landing)	pin_x	pin_y	pin_z (the thing itself)
-# Surveyed in game: survey.py, build 27054352. Only the pins the survey stood beside: 1000, 1000 of them measured alive by the fixed survey.
+# Surveyed in game: survey.py, build 27226147. Only the pins the survey stood beside: 1003, 1003 of them measured alive by the fixed survey.
 a69hpe	place	Places	Ambush		Swamp	1255	5	858	1257.2	5.3	860.0
 s7c3kf	place	Places	Bandit ambush		Swamp	1656	5	756	1655.0	5.0	759.2
 08bvp7	place	Places	Bandit camp		Valley	198	19	756	200.5	19.7	758.3
@@ -60,6 +60,7 @@ fvdz5d	place	Places	Militia camp		Swamp	1097	26	735	1095.4	26.4	737.5
 nrmb3w	place	Places	Militia camp		Valley	411	28	856	410.6	29.8	853.3
 8mqp6n	place	Places	Morkanite mine		Swamp	1182	9	679	1180.5	8.9	680.6
 qeygyw	place	Places	Open mine		Swamp	1325	42	607	1322.2	41.2	607.1
+llfcau	place	Places	Ponds		Valley	702	162	87	705.9	96.7	86.9
 7fja9d	place	Places	Ruined house		Valley	215	84	451	212.3	88.5	449.7
 r6r6tm	place	Places	Ruined house		Valley	753	21	534	749.9	24.6	533.5
 ug3oll	place	Places	Ruined tower		Valley	208	49	573	208.9	47.7	576.1
@@ -109,6 +110,7 @@ rgu7hl	cave	Caves	Morkanite mine	Morkanite mine	Swamp	1190	11	656	1184.6	10.8	64
 czuvxk	cave	Caves	Small cave	Small cave	Valley	730	91	344	730.0	91.6	340.8
 pg9h43	cave	Caves	Small cave	Small cave	Valley	273	11	607	269.2	4.2	605.4
 e3js7h	cave	Caves	Spider cave	Spider cave	Swamp	1018	-2	915	1009.3	-7.9	924.0
+491j0b	cave	Caves	Spider queen's lair	Spider queen's lair	Swamp	1756	52	432	1756.5	24.7	429.4
 0vgeyz	rare	Rare chests	Rare chest	Crypt	Valley	541	55	837	541.0	54.6	834.1
 7w0zg6	rare	Rare chests	Rare chest	Spider queen's lair	Swamp	1755	52	466	1750.2	52.3	465.2
 at8iy1	rare	Rare chests	Rare chest	Copper mine	Valley	881	44	572	880.9	43.8	570.4
@@ -149,6 +151,7 @@ bba7sh	low	Low chests	Low chest	Ruined tower	Valley	208	48	574	207.7	52.5	577.5
 bcrhvy	low	Low chests	Low chest	Herbalist's hut	Valley	317	40	871	314.5	41.5	868.8
 e7f5cg	low	Low chests	Low chest	Gallows	Valley	325	26	313	324.6	26.0	309.6
 fybwu2	low	Low chests	Low chest	Bandit stash	Valley	126	34	823	125.8	33.8	820.1
+hh9cnp	low	Low chests	Low chest	Guard tower	Valley	464	58	219	465.6	59.0	216.8
 jijn4s	low	Low chests	Low chest	Militia camp	Swamp	1076	30	738	1074.4	30.2	735.4
 jt0iog	low	Low chests	Low chest	Bandit ambush	Swamp	1668	5	763	1667.7	5.0	759.9
 lgaqm7	low	Low chests	Low chest	House on the rock	Valley	529	40	296	529.6	39.5	293.7
