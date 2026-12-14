@@ -4,7 +4,8 @@
 --   F9  takes you back to where you were before your last teleport (press again to swap back).
 -- (Subnautica 2 keeps F8 for its feedback form and F10 for its debug settings, so the keys are F7 and F9.)
 -- Moves you with the engine's own teleport (Actor:K2_TeleportTo, which refuses a spot inside rock), K2_SetActorLocation as
--- a fallback. Watches the landing: if the game shoves you out of the spot, or you die, it puts you back where you were.
+-- a fallback. Watches the landing for 3 s: if the game shoves you out of the spot, it puts you back where you were. If you die in
+-- those 3 s it only stops watching: the game decides where you wake up.
 -- Swimming only: in a vehicle it says so and does nothing (the survey measured a swimmer's spots, not a sub's).
 -- Keys and the spoiler switch live in settings.txt next to this mod's folder name.
 
@@ -373,9 +374,19 @@ local function nameOf(p)
     return p.n
 end
 
--- a place whose landing is not beside it (the things in the hot cave: 100 °C water, so nobody lands in there) lands at a mouth,
--- p.m, one of PLACES.mouths: its name, how hot the water past it is, what you need for that. The row, the toast and a pasted
--- line all say it, from these fields: p.swim metres to swim, p.to which way ("" = right below), p.dn metres further down
+-- water past 50 °C hurts without the Heat Tolerance adaptation, which takes you to 100. The whole Graveyard is 85 (read on the game's
+-- own gauge). p.h = the water where you land, when it is past 50: the row, a pasted line and the arrival message all say it
+-- Without it 85 °C took 10 of 100 health every 2 s (a new Survival game, 12-13): dead 21 s after the first stroke. The game's second line
+-- is 75; between 50 and 75 nobody has timed it, so there the message only says what to bring
+local NEED, TOP, BURN = "Heat Tolerance", 100, 75
+local function hotRow(h) return string.format("%d °C water: bring %s", h, NEED) end
+local function hotHere(h)
+    return string.format(h >= BURN and "The water here is %d °C. Without %s you last about 20 seconds." or "The water here is %d °C. Bring %s.", h, NEED)
+end
+
+-- a place whose landing is not beside it (the things in the hot cave, where the water is hotter still) lands at a mouth, p.m, one of
+-- PLACES.mouths: its name. The row, the toast and a pasted line all say it, from these fields: p.swim metres to swim, p.to which way
+-- ("" = right below), p.dn metres further down, p.t the water at the thing
 local function mouthOf(p) return p.m and (PLACES.mouths or {})[p.m] or nil end
 local function wayText(p)
     local s, dn = string.format("%d m to swim, ", p.swim), p.dn or 0
@@ -383,12 +394,15 @@ local function wayText(p)
     if p.to == "" then return s .. depth end
     return s .. p.to .. (math.abs(dn) >= 3 and (" and " .. depth) or "")
 end
-local function heatText(M) return string.format("The water in there is %d °C: you need %s.", M.hot, M.need) end
--- the line under a row's name: what's in a crate, or that you land short of the thing
-local function underOf(p)
+-- how hot it is at the thing, and whether the adaptation is enough for it
+local function thereText(p)
+    return string.format("%d °C at the thing%s", p.t, p.t > TOP and (", too hot even with " .. NEED) or "")
+end
+-- the line across the foot of a row: how hot the water is, or that you land short of the thing. Nil in cool water
+local function noteOf(p)
     local M = mouthOf(p)
-    if M then return string.format("Lands at %s: %s. %s", M.n, wayText(p), heatText(M)) end
-    return p.c
+    if M then return string.format("Lands at %s: %s. %d °C where you land, %s.%s", M.n, wayText(p), p.h, thereText(p), p.t > TOP and "" or (" Bring " .. NEED .. ".")) end
+    return p.h and hotRow(p.h) or nil
 end
 
 -- ── the list, as data: the panel draws a page of it at a time, so its length costs nothing ─────────────────────────────
@@ -407,7 +421,7 @@ local function entryOf(p, s)
     local shown = s.mine and p.n or nameOf(p)
     local e = { p = p, sec = s, id = placeKey(p), shown = shown, name = shown:lower(), d = distTo(p) }
     local M = mouthOf(p)
-    e.key = (shown .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " " .. M.need) or "")):lower()
+    e.key = (shown .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " " .. NEED) or "")):lower()
     if SPOILERS and p.kind then e.key = e.key .. " " .. p.kind:lower() end
     return e
 end
@@ -553,7 +567,7 @@ end
 
 -- how far, in words
 local function farText(m)
-    if m < 1000 then return string.format("%d m from you", math.floor(m / 10 + 0.5) * 10) end
+    if m < 995 then return string.format("%d m from you", math.floor(m / 10 + 0.5) * 10) end
     return string.format("%.1f km from you", m / 1000)
 end
 
@@ -593,10 +607,14 @@ function FACE.more(tree)
     return f
 end
 
--- a place: [tick] name (wraps), what's in it under that  ·  area, depth on the right, and under it how far it is from you
+-- a place: [tick] name (wraps), what's in it under that  ·  area, depth on the right, and under it how far it is from you. Across the
+-- foot, the whole width: how hot it is there (in the name's column it took seven lines, 12-13)
 function FACE.place(tree)
     local hb = new("/Script/UMG.HorizontalBox", tree)
-    local f = { root = hb, pad = M(10, 6, 10, 6), vis = 0 }
+    local f = { root = new("/Script/UMG.VerticalBox", tree), pad = M(10, 6, 10, 6), vis = 0 }
+    vadd(f.root, hb)
+    f.note = wrapped(text(tree, "", 11, COL.accent))
+    vadd(f.root, f.note, M(30, 1, 0, 0))
     f.dot = sized(tree, text(tree, "●", 12, COL.orange), 22)
     hadd(hb, f.dot, M(0, 0, 8, 0))
     f.tick = box(tree, COL.field, M(0, 0), 4)
@@ -680,9 +698,11 @@ local function bind(sl, r)
             f.mine = mine
         end
         put(f, "name", r.e.shown)
-        local under, z = underOf(p), mouthOf(p) and p.pz or p.z      -- the depth is the thing's own where you land short of it
+        local under, note, z = p.c, noteOf(p), mouthOf(p) and p.pz or p.z      -- the depth is the thing's own where you land short of it
         if f.holding ~= (under ~= nil) then f.holding = under ~= nil; f.holds:SetVisibility(f.holding and 3 or 1) end
-        if under then put(f, "holds", under, mouthOf(p) and COL.accent or COL.dim) end
+        if under then put(f, "holds", under) end
+        if f.noting ~= (note ~= nil) then f.noting = note ~= nil; f.note:SetVisibility(f.noting and 3 or 1) end
+        if note then put(f, "note", note) end
         put(f, "where", ((p.a and p.a ~= "") and (p.a .. " · ") or "") .. depthOf(z), -z / 100 >= 200 and COL.deep or COL.muted)
         put(f, "far", S.here and farText(math.sqrt(r.e.d) / 100) or "")
         -- found places MOVE to the Found drawer; never dimmed or struck through (the GamesOMG panel standard)
@@ -693,6 +713,7 @@ local function bind(sl, r)
     r.w, r.slot = sl.w, sl
 end
 
+local HEAD_H = 40.0                     -- a heading's height and a bit: what stays in sight above the picked row
 local PANEL_W, SHUT = 480, 540          -- width; the slot's x when slid out of sight (alignment = its right edge)
 -- F7 closes just the panel. Esc closes it too, but the game also takes Esc and opens its pause menu (seen 12-02)
 local UI_HINT = "Enter go  ·  ↑ ↓ pick  ·  ← → fold  ·  " .. SET.PanelKey .. " close"
@@ -763,7 +784,7 @@ local function buildToast(pc)
     local canvas = new("/Script/UMG.CanvasPanel", tree)
     tree.RootWidget = canvas
     local b = box(tree, COL.panel, M(18, 10), 10)
-    centre(canvas, b, nil, nil, 0.0, 90)
+    centre(canvas, b, nil, nil, 0.0, 160)          -- under the game's compass and depth, over its key prompts
     local hb = new("/Script/UMG.HorizontalBox", tree)
     b:SetContent(hb)
     local mark = box(tree, COL.orange, M(7, 0), 5)
@@ -816,7 +837,7 @@ local function refresh(q, keep)
     S.sel = keep and math.min(S.sel, #rows) or target
     paint()
     if filt and not keep and S.sel > 0 then
-        pcall(function() S.ui.list:ScrollWidgetIntoView(S.vis[S.sel].w, false, 0, 24.0) end)
+        pcall(function() S.ui.list:ScrollWidgetIntoView(S.vis[S.sel].w, false, 0, HEAD_H) end)
     end
 end
 
@@ -866,6 +887,14 @@ end
 local function mouthAt(x, y, z)
     for _, p in ipairs(PLACES.places or {}) do
         if p.m and math.abs(p.x - x) <= 1 and math.abs(p.y - y) <= 1 and math.abs(p.z - z) <= 1 then return mouthOf(p) end
+    end
+    return nil
+end
+
+-- how hot the water is where a pasted line lands, when it is a landing of ours: nil = not past 50, or not one we know
+local function heatAt(x, y, z)
+    for _, p in ipairs(PLACES.places or {}) do
+        if p.h and math.abs(p.x - x) <= 1 and math.abs(p.y - y) <= 1 and math.abs(p.z - z) <= 1 then return p.h end
     end
     return nil
 end
@@ -935,7 +964,7 @@ local function openPanel()
     S.ui.w:SetVisibility(4)                            -- SelfHitTestInvisible: its rows take the mouse
     S.open = true
     S.ui.edit:SetText(FText(""))
-    S.lastText = ""
+    S.lastText, S.refocusBox = "", 0
     pcall(function() S.ui.list:ScrollToStart() end)
     status()
     slideTo(-18)
@@ -1043,14 +1072,17 @@ local function watch()
     if P.t == 2 then refocus(pc) end
     if P.t >= GUARD_TICKS then
         S.pending = nil
-        local M = P.dest.mouth
+        local M, H = P.dest.mouth, P.dest.hot
         S.lastDest = { x = l.X, y = l.Y, z = l.Z, n = M and M.n or P.dest.n }
         if P.isBack then
             toast((P.dest.n and ("Back at " .. P.dest.n) or "Back where you were") .. ".  " .. SET.BackKey .. " swaps again.", COL.good, 4)
         elseif M then
             -- not beside the thing: where it is from here, and what the water does, before the first stroke
-            toast("You're at " .. M.n .. "." .. (P.dest.far and (" " .. P.dest.n .. ": " .. wayText(P.dest.far) .. ".") or "") .. "\n"
-                .. heatText(M) .. "  " .. SET.BackKey .. " takes you back.", COL.accent, 12)
+            local far = P.dest.far
+            toast("You're at " .. M.n .. "." .. (far and (" " .. P.dest.n .. ": " .. wayText(far) .. ", " .. thereText(far) .. ".") or "") .. "\n"
+                .. (H and (hotHere(H) .. "  ") or "") .. SET.BackKey .. " takes you back.", COL.accent, 12)
+        elseif H then
+            toast("You're at " .. (P.dest.n or "the spot you copied") .. ".  " .. SET.BackKey .. " takes you back.\n" .. hotHere(H), COL.accent, 8)
         else
             local d = -l.Z / 100
             local where = "You're at " .. (P.dest.n or "the spot you copied")
@@ -1134,7 +1166,7 @@ local function act(it)
     if it.more then showMore(it); return end
     closePanel()
     local M = mouthOf(it.p)
-    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = it.e.shown, mouth = M, far = M and it.p or nil })
+    teleport({ x = it.p.x, y = it.p.y, z = it.p.z, yaw = it.p.yaw, n = it.e.shown, mouth = M, far = M and it.p or nil, hot = it.p.h })
 end
 
 local function go()
@@ -1146,6 +1178,7 @@ local function go()
         local t, err = parseTp(s)
         if not t then status(err, COL.bad); return end
         t.n, t.mouth = nameAt(t.x, t.y, t.z) or "the spot you copied", mouthAt(t.x, t.y, t.z)
+        t.hot = heatAt(t.x, t.y, t.z)
         closePanel()
         teleport(t)
         return
@@ -1165,7 +1198,7 @@ local function step(d)
     if i < 1 or i > #S.vis then return end
     S.sel = i
     paint()
-    pcall(function() S.ui.list:ScrollWidgetIntoView(S.vis[S.sel].w, false, 0, 24.0) end)
+    pcall(function() S.ui.list:ScrollWidgetIntoView(S.vis[S.sel].w, false, 0, HEAD_H) end)
 end
 
 local function hov(w)
@@ -1188,8 +1221,11 @@ local function hoverScan()
     return nil
 end
 
+-- the engine gives the keyboard to the list a click lands in, after this ran: what you type next would go nowhere. So the box gets it
+-- back on the next two ticks (the click itself may still be on its way through the engine on the first one)
 local function click()
     if not (S.open and S.ui) then return end
+    S.refocusBox = 2
     if hov(S.ui.saveBtn) then saveHere(); return end
     if hov(S.ui.backBtn) then goBack(); return end
     for i, it in ipairs(S.vis) do
@@ -1218,6 +1254,10 @@ local function tick()
     end
     if S.open and S.ui and not alive(S.ui.edit) then S.open, S.ui = false, nil end
     if S.open and S.ui then
+        if (S.refocusBox or 0) > 0 then
+            S.refocusBox = S.refocusBox - 1
+            pcall(function() S.ui.edit:SetKeyboardFocus() end)
+        end
         local s = boxText()
         if s ~= S.lastText then
             S.lastText = s
@@ -1225,8 +1265,8 @@ local function tick()
             if s:match("^%s*/?[Tt][Pp][%s]") then
                 local t, err = parseTp(s)
                 if t then
-                    local n = nameAt(t.x, t.y, t.z)
-                    status("Enter to go" .. (n and (" to " .. n) or " there") .. ", " .. depthOf(t.z) .. ".", COL.good)
+                    local n, H = nameAt(t.x, t.y, t.z), heatAt(t.x, t.y, t.z)
+                    status("Enter to go" .. (n and (" to " .. n) or " there") .. ", " .. depthOf(t.z) .. "." .. (H and (" " .. hotRow(H) .. ".") or ""), H and COL.accent or COL.good)
                 elseif err then status(err, COL.bad) end
             else
                 status()
@@ -1309,8 +1349,8 @@ end
 GOMG_TP = { uiTest = uiTest, S = S, teleport = teleport, back = goBack, open = openPanel, close = closePanel, go = go, step = step,
             toast = toast, parseTp = parseTp, pawnOf = pawnOf, move = move, movementMode = movementMode, saveHere = saveHere,
             toggleTick = toggleTick, setOpen = setOpen, showMore = showMore, sections = sections, measure = measure, plan = plan,
-            cleanQuery = cleanQuery, hoverScan = hoverScan, nameAt = nameAt, PAGE = PAGE, vehicleOf = vehicleOf, worldKey = worldKey, slotFrom = slotFrom,
-            depthOf = depthOf, farText = farText, underOf = underOf, mouthOf = mouthOf, nameOf = nameOf, nearestName = nearestName, isA = isA, PLAYER = PLAYER,
+            cleanQuery = cleanQuery, hoverScan = hoverScan, nameAt = nameAt, heatAt = heatAt, hotHere = hotHere, PAGE = PAGE, vehicleOf = vehicleOf, worldKey = worldKey, slotFrom = slotFrom,
+            depthOf = depthOf, farText = farText, noteOf = noteOf, mouthOf = mouthOf, nameOf = nameOf, nearestName = nearestName, isA = isA, PLAYER = PLAYER,
             VEHICLE = VEHICLE, clsAny = clsAny, className = className,
             filter = refresh, log = log, version = VERSION, places = PLACES, findFont = findFont, SET = SET }
 pcall(require, "dev")

@@ -25,6 +25,7 @@ local function click(w)
     local o = w
     while o do o.hovered = true; o = o.parent end
     key("LEFT_MOUSE_BUTTON")
+    T.focus = "the list"                           -- what the engine does with a click, after the mod's own key code ran (seen 12-13)
     o = w
     while o do o.hovered = false; o = o.parent end
 end
@@ -36,7 +37,7 @@ local function landed() ticks(35) end             -- let the landing guard finis
 local function mouth(p) return p.m and PL.mouths and PL.mouths[p.m] end
 local function keyText(p)
     local M = mouth(p)
-    return (title(p) .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " " .. M.need) or "")):lower()
+    return (title(p) .. " " .. (p.a or "") .. " " .. (p.k or "") .. " " .. (p.c or "") .. (M and (" " .. M.n .. " heat tolerance") or "")):lower()
 end
 local groupOf, byId = {}, {}
 for _, g in ipairs(PL.groups) do groupOf[g.id] = { label = g.label, list = {} } end
@@ -123,6 +124,20 @@ if MODE == "list" then
     S.ui.pool[target].w.hovered = false
     ticks(1); ok(S.hover == nil, "and lets go of it")
     for _, g in ipairs(PL.groups) do clickRow(headRow(g.label)) end
+
+    -- ── a click leaves the keyboard in the box: what you type next is a search (12-13, in the game: it went nowhere) ──
+    reopen()
+    clickRow(headRow("Story")); ticks(2)
+    ok(T.focus == S.ui.edit, "after a click on a heading the box has the keyboard")
+    typed("salvage")
+    for i, r in ipairs(S.vis) do if r.more then clickRow(i); break end end
+    ticks(2); ok(T.focus == S.ui.edit, "after a click on Show more too")
+    T.focus = "elsewhere"; ticks(3); ok(T.focus == "elsewhere", "and it is left alone when nobody clicked")
+    typed(""); clickRow(headRow("Story"))
+    -- what the panel keeps in sight above the row it picked: the whole heading (33 units high in the game)
+    typed("crate"); ok((T.pad or 0) >= 36, "the heading over the picked row is not cut (" .. tostring(T.pad) .. ")")
+    ok(G.farText(994) == "990 m from you" and G.farText(996) == "1.0 km from you", "no \"1000 m\" beside \"1.0 km\": " .. G.farText(996))
+    typed("")
 
     -- ── search: every name in the list, from three spots: Enter goes to the nearest place called that ──
     local names = {}
@@ -358,45 +373,62 @@ elseif MODE == "old" then                          -- a ticks file and a my-plac
     for id in pairs(was) do if not back[id] then lost = lost + 1 end end
     ok(back[first.p.id] and lost == 0, "a new tick keeps every old one in the file (" .. lost .. " lost)")
 
-elseif MODE == "mouth" then                        -- things you land short of: three made-up ones at one mouth (listtest.py adds them)
-    local HEAT = "The water in there is 100 °C: you need Heat Tolerance."
-    local A, B, C = byId.feed0001, byId.feed0002, byId.feed0003
+elseif MODE == "mouth" then                        -- hot water: three made-up things at one mouth, and one you land beside (listtest.py adds them)
+    local A, B, C, D = byId.feed0001, byId.feed0002, byId.feed0003, byId.feed0004
     local function row(p) for i, r in ipairs(S.vis) do if r.p and r.p.id == p.id then return i, table.concat(texts(i), " | ") end end return nil, "no row" end
     T.at = { X = A.x + 4000.0, Y = A.y + 0.0, Z = A.z + 0.0 }
     local from = T.at.X
     key("F7"); slide()
     typed("hot cave's mouth")
     local i, t = row(A)
-    ok(i and t:find("Lands at the hot cave's mouth: 85 m to swim, southeast and 62 m down. " .. HEAT, 1, true), "the row says how far, which way, how deep, how hot, what you need: " .. t)
+    ok(i and t:find("Lands at the hot cave's mouth: 85 m to swim, southeast and 62 m down. 85 °C where you land, 100 °C at the thing. Bring Heat Tolerance.", 1, true), "the row says how far, which way, how deep, how hot here and there, what to bring: " .. t)
     ok(t:find("220 m down", 1, true) and not t:find("158 m down", 1, true), "its depth is the thing's, not the landing's: " .. t)
     ok(not t:find("Secret", 1, true) and t:find("Blackbox", 1, true), "and its title stays hidden: " .. t)
     i, t = row(B)
-    ok(i and t:find("115 m to swim, 98 m straight down. " .. HEAT, 1, true), "one right below: " .. t)
+    ok(i and t:find("115 m to swim, 98 m straight down. 85 °C where you land, 118 °C at the thing, too hot even with Heat Tolerance.", 1, true) and not t:find("Bring", 1, true), "one right below, past what it takes: " .. t)
     i, t = row(C)
-    ok(i and t:find("40 m to swim, west. " .. HEAT, 1, true), "one on the level says no depth: " .. t)
+    ok(i and t:find("40 m to swim, west. 85 °C", 1, true), "one on the level says no depth: " .. t)
     typed("heat tolerance"); ok(row(A) and row(B) and row(C), "a search for Heat Tolerance finds them")
-    -- a place beside its thing says none of it, in a row that was a mouth's before
-    typed("coral jar"); t = table.concat(texts(S.sel), " | "); ok(S.vis[S.sel].p and not t:find("Lands at", 1, true) and not t:find("°C", 1, true), "an ordinary row says none of it: " .. t)
+    -- one you land beside, in hot water: its row says so beside what is in it
+    typed("made-up crate"); i, t = row(D)
+    ok(i and t:find("Nutrient Block | ", 1, true) and t:find("85 °C water: bring Heat Tolerance", 1, true), "a row in hot water, beside what is in it: " .. t)
+    -- a cool place says none of it, in a row that was a hot one's before
+    local cool
+    for _, p in ipairs(PL.places) do if not p.h and not p.m and p.n == "Coral Jar" then cool = p; break end end
+    T.at = { X = cool.x + 100.0, Y = cool.y + 0.0, Z = cool.z + 0.0 }
+    reopen(); typed("coral jar"); t = table.concat(texts(S.sel), " | "); ok(S.vis[S.sel].p and not S.vis[S.sel].p.h and not t:find("Lands at", 1, true) and not t:find("°C", 1, true), "a cool row says none of it: " .. t)
+    T.at = { X = from, Y = A.y + 0.0, Z = A.z + 0.0 }
     -- Enter: where you are going, and what it says when you are there
-    typed("hot cave's mouth"); i = row(A); S.sel = i; key("RETURN")
+    reopen(); typed("hot cave's mouth"); i = row(A); S.sel = i; key("RETURN")
     local function toast() return S.toast.t.str end
     ok(toast() == "Going to the hot cave's mouth…", "going: " .. toast())
     landed()
     ok(T.at.X == A.x, "Enter goes to the mouth")
-    ok(toast() == "You're at the hot cave's mouth. Blackbox: 85 m to swim, southeast and 62 m down.\n" .. HEAT .. "  F9 takes you back.", "there: " .. toast())
+    ok(toast() == "You're at the hot cave's mouth. Blackbox: 85 m to swim, southeast and 62 m down, 100 °C at the thing.\nThe water here is 85 °C. Without Heat Tolerance you last about 20 seconds.  F9 takes you back.", "there: " .. toast())
     ok(S.toastLeft > 60, "and it stays up long enough to read (" .. S.toastLeft / 10 .. " s left)")
     key("F9"); landed(); ok(T.at.X == from, "F9 goes back")
     key("F9"); landed(); ok(toast():find("Back at the hot cave's mouth", 1, true) == 1, "and back again, by name: " .. toast())
     -- the map's line for any of them: the same spot, so no one thing is named, and the heat still is
     T.at = { X = from, Y = A.y + 0.0, Z = A.z + 0.0 }
     key("F7"); slide(); typed(string.format("/tp %d %d %d %d", A.x, A.y, A.z, A.yaw))
-    ok(S.ui.status.str == "Enter to go to the hot cave's mouth, 158 m down.", "a pasted line: " .. S.ui.status.str)
+    ok(S.ui.status.str == "Enter to go to the hot cave's mouth, 158 m down. 85 °C water: bring Heat Tolerance.", "a pasted line: " .. S.ui.status.str)
     key("RETURN"); landed()
-    ok(toast() == "You're at the hot cave's mouth.\n" .. HEAT .. "  F9 takes you back.", "and there: " .. toast())
+    ok(toast() == "You're at the hot cave's mouth.\nThe water here is 85 °C. Without Heat Tolerance you last about 20 seconds.  F9 takes you back.", "and there: " .. toast())
     ok(G.nearestName(A.x, A.y, A.z, 5000) == "the hot cave's mouth", "a spot saved there is near the mouth, not near a thing 85 m off")
+    -- an ordinary landing in hot water: said before you go and when you are there, by Enter and by a pasted line
+    reopen(); typed("made-up crate"); key("RETURN"); landed()
+    ok(toast() == "You're at Made-up Crate.  F9 takes you back.\nThe water here is 85 °C. Without Heat Tolerance you last about 20 seconds.", "a hot landing: " .. toast())
+    ok(S.toastLeft > 40, "and it stays up (" .. S.toastLeft / 10 .. " s left)")
+    T.at = { X = from, Y = A.y + 0.0, Z = A.z + 0.0 }
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", D.x, D.y, D.z))
+    ok(S.ui.status.str:find("85 °C water: bring Heat Tolerance.", 1, true), "its pasted line: " .. S.ui.status.str)
+    key("RETURN"); landed(); ok(toast():find("The water here is 85 °C", 1, true), "and there: " .. toast())
+    ok(G.hotHere(69) == "The water here is 69 °C. Bring Heat Tolerance.", "under the game's second line nobody timed it: " .. G.hotHere(69))
     -- an ordinary trip still says what it said
     local w = byId["a1847838"]
-    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z)); key("RETURN"); landed()
+    key("F7"); slide(); typed(string.format("/tp %d %d %d", w.x, w.y, w.z))
+    ok(not S.ui.status.str:find("°C", 1, true), "a cool place's pasted line: " .. S.ui.status.str)
+    key("RETURN"); landed()
     ok(not toast():find("°C", 1, true) and toast():find("^You're at "), "an ordinary place: " .. toast())
 
 elseif MODE == "spoilers" then                     -- ShowSpoilers = yes
@@ -426,7 +458,9 @@ elseif MODE == "dev" then                          -- the sitting's harness (gam
     ok(all:find("bench done", 1, true) ~= nil and not all:find("ERROR", 1, true), "bench runs to its end, no errors")
     ok(all:find("more: Axum glyphs, rows ", 1, true) ~= nil, "head and more")
     ok(all:find(id .. " Stool -> true", 1, true) and all:find(id .. " Stool -> false", 1, true) and next(S.ticks) == nil, "tick and untick")
-    ok(all:find("Show more 10 in .-rows 827") ~= nil, "bench presses Show more to the end")
+    local most = 0
+    for _, g in ipairs(PL.groups) do most = math.max(most, #groupOf[g.id].list) end
+    ok(all:find("Show more " .. math.ceil(most / 40) - 1 .. " in ") ~= nil and not all:find("Show more " .. math.ceil(most / 40) .. " in "), "bench presses Show more to the end")
 elseif MODE == "time" then
     local function ms(f) local t = os.clock(); f(); return (os.clock() - t) * 1000 end
     local t = ms(function() key("F7") end)

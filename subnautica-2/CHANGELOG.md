@@ -1,6 +1,6 @@
 # Changelog: GamesOMG Teleport for Subnautica 2
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-13)
 - **The list has the rest of the map in it.** New headings: Gateway spires, Axum glyphs, The Bloom (its cores and nodes, and the
   angel comb), Supplies (crates, lockers, first aid kits), Rare materials (Metal Salvage, Enamel Husks, Collector Curio and the
   like), Blueprints: base & power, Blueprints: decor. Every pin with a Copy Teleport Command button on our map is in the list
@@ -11,6 +11,11 @@
   Small Coral Jar that's closer). A crate or a locker says what's in it on its row, and you can search for that (*distraction flare*).
 - Axum glyphs are listed by kind, like blackboxes and audiologs: what they say is story. `ShowSpoilers = yes` in
   `settings.txt` shows the words.
+- **Hot water says so.** The whole Graveyard is 85 °C, landings included (read on the game's own gauge). Those rows say it, a pasted
+  line says it before you press Enter, and the mod says it when you arrive. Without Heat Tolerance you last about 20 seconds in it.
+- **The hot cave is in the list.** You don't land beside things in it: you land at one of its mouths, and the row says how far it is
+  to swim, which way, how deep and how hot it is there.
+- After a click in the list you can type again straight away. Before, the box had lost the keyboard until you clicked it.
 - A click on a row goes to that row, also with a `/tp` line still in the box. A panel you open again starts at the top with
   nothing picked.
 - Save here never names a spot after a stool: an unnamed spot is "Near" a place, a spire, a cave, a glyph, a find of the story,

@@ -47,13 +47,16 @@ def run(mode, files, settings=None, extra=None):
         shutil.rmtree(top, ignore_errors=True)
 
 
-# three things that land at one mouth, made up and far from every real one, so this is tested whether or not the list has real ones yet
-MOUTH = ' hotx = { n = "the hot cave\'s mouth", hot = 100, need = "Heat Tolerance" },\n'
-FAR_ROWS = ''.join(f'  {{ id = "feed000{i}", g = "{g}", n = "{n}"{kind}, m = "hotx", swim = {swim}, to = "{to}", dn = {dn}, a = "Graveyard", k = "x", '
-                   f'x = -250000, y = 400000, z = -15767, yaw = 45, px = {px}, py = {py}, pz = {pz} }},\n' for i, g, n, kind, swim, to, dn, px, py, pz in (
-                       (1, 'story', 'Secret Rowboat Title', ', kind = "Blackbox"', 85, 'southeast', 62, -247962, 402038, -21967),
-                       (2, 'base', 'Made-up Plant', '', 115, '', 98, -250000, 400300, -25567),
-                       (3, 'decor', 'Made-up Stool', '', 40, 'west', 0, -254000, 400000, -15767)))
+# three things that land at one mouth and one that lands beside itself, all in hot water, made up and far from every real one, so this is
+# tested whatever the list has
+MOUTH = ' hotx = { n = "the hot cave\'s mouth" },\n'
+FAR_ROWS = ''.join(f'  {{ id = "feed000{i}", g = "{g}", n = "{n}"{kind}, m = "hotx", swim = {swim}, to = "{to}", dn = {dn}, t = {t}, h = 85, a = "Graveyard", k = "x", '
+                   f'x = -250000, y = 400000, z = -15767, yaw = 45, px = {px}, py = {py}, pz = {pz} }},\n' for i, g, n, kind, swim, to, dn, t, px, py, pz in (
+                       (1, 'story', 'Secret Rowboat Title', ', kind = "Blackbox"', 85, 'southeast', 62, 100, -247962, 402038, -21967),
+                       (2, 'base', 'Made-up Plant', '', 115, '', 98, 118, -250000, 400300, -25567),
+                       (3, 'decor', 'Made-up Stool', '', 40, 'west', 0, 100, -254000, 400000, -15767)))
+FAR_ROWS += ('  { id = "feed0004", g = "supplies", n = "Made-up Crate", c = "Nutrient Block", h = 85, a = "Graveyard", k = "x", '
+             'x = -245000, y = 405000, z = -9000, yaw = 0, px = -245000, py = 405300, pz = -9000 },\n')
 
 
 def with_mouths(files):
@@ -116,13 +119,19 @@ if '--plant' in sys.argv:
         'a glyph listed by its words': swap('places.lua', ', kind = "Axum glyph"', '', 500),
         'a place from 0.1.1 gone': lambda files: files.__setitem__('places.lua', re.sub(r'(?m)^\s*\{ id = "' + gone + r'".*\n', '', files['places.lua'])),
         'a place id changed': swap('places.lua', f'id = "{gone}"', 'id = "deadbeef"'),
-        "what's in a crate not shown": swap('main.lua', '    return p.c\nend', '    return nil\nend'),
+        "what's in a crate not shown": swap('main.lua', 'if under then put(f, "holds", under) end', ''),
         'a row left over from the last text': swap('main.lua', 'for i = #rows + 1, #S.ui.pool do show(S.ui.pool[i], S.ui.pool[i].w, 1) end', ''),
         'a row that keeps quiet about landing short': swap('main.lua', 'if M then return string.format("Lands at', 'if false then return string.format("Lands at'),
         "the landing's depth in place of the thing's": swap('main.lua', 'mouthOf(p) and p.pz or p.z', 'p.z'),
         'a toast that says you are at the thing': swap('main.lua', 'elseif M then', 'elseif false then'),
         'a pasted line that keeps quiet about the heat': swap('main.lua', ', mouthAt(t.x, t.y, t.z)', ''),
-        'the heat left in a row used again': swap('main.lua', 'if f.holding ~= (under ~= nil) then', 'if under and not f.holding then'),
+        'the heat left in a row used again': swap('main.lua', 'if f.noting ~= (note ~= nil) then', 'if note and not f.noting then'),
+        'a hot landing whose row keeps quiet': swap('main.lua', 'return p.h and hotRow(p.h) or nil', 'return nil'),
+        'a hot landing that says nothing when you are there': swap('main.lua', 'elseif H then', 'elseif false then'),
+        'a pasted line into hot water that keeps quiet': swap('main.lua', 't.hot = heatAt(t.x, t.y, t.z)', ''),
+        'too hot even with the adaptation, not said': swap('main.lua', 'p.t > TOP and (', 'false and ('),
+        'a click that keeps the keyboard in the list': swap('main.lua', 'S.refocusBox = 2', 'S.refocusBox = 0'),
+        'the heading over the picked row cut': swap('main.lua', 'local HEAD_H = 40.0', 'local HEAD_H = 24.0'),
         'saved spots named after a stool': swap('main.lua', 'local SMALL = { base = true, decor = true, supplies = true, materials = true }', 'local SMALL = {}'),
     }
     red = 0

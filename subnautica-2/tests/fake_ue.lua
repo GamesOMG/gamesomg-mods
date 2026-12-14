@@ -28,11 +28,12 @@ local function child(o, w) T.sent = T.sent + 1; o.kids[#o.kids + 1] = w; w.paren
 for _, k in ipairs({ "SetContent", "AddChild", "AddChildToVerticalBox", "AddChildToHorizontalBox", "AddChildToCanvas" }) do M[k] = child end
 for _, k in ipairs({ "SetFont", "SetColorAndOpacity", "SetAutoWrapText", "SetClipping", "SetBrush", "SetBrushColor", "SetPadding",
                      "SetSize", "SetVerticalAlignment", "SetHorizontalAlignment", "SetAnchors", "SetAlignment", "SetAutoSize",
-                     "SetPosition", "SetOffsets", "SetWidthOverride", "SetHeightOverride", "SetHintText", "SetKeyboardFocus",
+                     "SetPosition", "SetOffsets", "SetWidthOverride", "SetHeightOverride", "SetHintText",
                      "SetInputMode_GameOnly", "SetInputMode_UIOnlyEx", "ScrollToStart", "SetControlRotation" }) do
     M[k] = function() T.sent = T.sent + 1 end
 end
-function M.ScrollWidgetIntoView(_, w) T.scrolledTo = w end
+function M.ScrollWidgetIntoView(_, w, _, _, pad) T.scrolledTo, T.pad = w, pad end
+function M.SetKeyboardFocus(o) T.sent = T.sent + 1; T.focus = o end
 function M.Create() return object("host") end
 
 -- what a player would read in a widget: the text of everything in it that isn't collapsed or hidden

@@ -29,6 +29,16 @@ def read(p):
     return open(p, encoding='utf-8').read()
 
 
+# the Graveyard's water, read in the game 2026-12-13 (gamesomg-site tools/sn2-map/hotwater.py): three boxes set 85 °C and fall off over
+# 45 m at their sides, so the water passes 50 °C 20.8 m inside each
+SEA85 = [(-277521, 441862, -8938, 18030, 17488, 13244), (-300646, 443816, -8938, 16383, 15183, 13244), (-296671, 457148, -8938, 17965, 8846, 13244)]
+
+
+def graveyard(x, y, z):
+    """how far inside the 50 °C line a point is, in cm (negative: outside)"""
+    return max(min(b[3] - abs(x - b[0]), b[4] - abs(y - b[1]), b[5] - abs(z - b[2])) for b in SEA85) - 2077
+
+
 def checks(files):
     bad = []
     main, places, settings, changelog = files['main'], files['places'], files['settings'], files['changelog']
@@ -54,7 +64,7 @@ def checks(files):
     if not rows:
         bad.append('places.lua has no rows')
     seen, used = set(), {}
-    mouths = {m[0]: m[1] for m in re.findall(r'(?m)^  ([a-z]+) = \{ (n = "[^"]+", hot = \d+, need = "[^"]+") \},$', places)}
+    mouths = {m[0]: m[1] for m in re.findall(r'(?m)^  ([a-z]+) = \{ (n = "[^"]+") \},$', places)}
     at_mouth = set()
     for pid, g, rest in rows:
         if pid in seen:
@@ -72,7 +82,7 @@ def checks(files):
         if not re.search(r'\bn = "[^"]+"', rest):
             bad.append(f'place {pid} has no name')
         off = math.dist((num['x'], num['y'], num['z']), (num['px'], num['py'], num['pz']))
-        M = re.search(r'\bm = "([a-z]+)", swim = (\d+), to = "([a-z]*)", dn = (-?\d+)\b', rest)
+        M = re.search(r'\bm = "([a-z]+)", swim = (\d+), to = "([a-z]*)", dn = (-?\d+), t = \d+\b', rest)
         if off > FAR and not M:
             bad.append(f'place {pid} lands {off / 100:.0f} m from the thing and its row does not say so')
         if ' m = "' in rest and (not M or M.group(1) not in mouths):
@@ -85,6 +95,16 @@ def checks(files):
                 bad.append(f'place {pid} says {M.group(3) or "below"}, {M.group(4)} m down: it is {to or "below"}, {dn} m down')
             if int(M.group(2)) < off / 100 - 3:
                 bad.append(f'place {pid} says {M.group(2)} m to swim, shorter than the {off / 100:.0f} m straight line')
+        # hot water: a landing in it says so, with a number Heat Tolerance takes (over 100 nobody lands), and no cool one claims it
+        H = re.search(r'\bh = (\d+)\b', rest)
+        deg = int(H.group(1)) if H else 0
+        inside = graveyard(num['x'], num['y'], num['z'])
+        if H and not 50 <= deg <= 100:
+            bad.append(f'place {pid} lands in water of {deg} °C: 50 to 100 is what a row may say, over 100 there is no landing')
+        if inside > 150 and not H:
+            bad.append(f"place {pid} lands in the Graveyard's 85 °C water and its row does not say so")
+        if inside < -150 and H:
+            bad.append(f'place {pid} says {deg} °C, outside the Graveyard, where the game reads 20')
         if off < 150:
             bad.append(f'place {pid} lands {off:.0f} cm from the thing: a landing is beside it, never on it')
         if num['z'] > 0:
@@ -127,9 +147,9 @@ def load():
 
 def with_mouth(f):
     """the list with one made-up thing landing at a made-up mouth, so these checks are tested before the list has real ones"""
-    row = ('  { id = "feed0001", g = "story", n = "T", kind = "Blackbox", m = "hotx", swim = 85, to = "southeast", dn = 62, a = "A", k = "k", '
+    row = ('  { id = "feed0001", g = "story", n = "T", kind = "Blackbox", m = "hotx", swim = 85, to = "southeast", dn = 62, t = 100, h = 85, a = "A", k = "k", '
            'x = -300038, y = 453262, z = -15767, yaw = 45, px = -298000, py = 455300, pz = -21967 },\n')
-    f['places'] = f['places'].replace(' places = {\n', ' mouths = {\n  hotx = { n = "a mouth", hot = 100, need = "X" },\n },\n places = {\n' + row, 1)
+    f['places'] = f['places'].replace(' places = {\n', ' mouths = {\n  hotx = { n = "a mouth" },\n },\n places = {\n' + row, 1)
     return f
 
 
@@ -139,6 +159,7 @@ if '--plant' in sys.argv:
         sys.exit('the made-up mouth row does not pass: fix that first')
     first = next(r for r in re.findall(r'(?m)^\s*\{ id = "[0-9a-f]{8}".*$', base['places']) if ' m = "' not in r)
     pid = re.search(r'id = "([0-9a-f]{8})"', first).group(1)
+    cool = next(r for r in re.findall(r'(?m)^\s*\{ id = "[0-9a-f]{8}".*$', base['places']) if ' h = ' not in r and ' a = "Shallows"' in r)
     px = re.search(r'px = (-?[\d.]+), py = (-?[\d.]+), pz = (-?[\d.]+)', first)
 
     def on_thing(f):
@@ -159,7 +180,10 @@ if '--plant' in sys.argv:
         'every row on one page': lambda f: f.__setitem__('main', f['main'].replace('SHARE_MIN = 40,', 'SHARE_MIN = 4000,')),
         'a count of the places in the README': lambda f: f.__setitem__('readme', f['readme'] + f'\nAll {checks(base)[1]:,} places.\n'),
         '"free, no account" in the README': lambda f: f.__setitem__('readme', f['readme'] + '\nFree, no account.\n'),
-        'a landing far off that does not say so': lambda f: f.__setitem__('places', f['places'].replace(' m = "hotx", swim = 85, to = "southeast", dn = 62,', '')),
+        'a landing far off that does not say so': lambda f: f.__setitem__('places', f['places'].replace(' m = "hotx", swim = 85, to = "southeast", dn = 62, t = 100,', '')),
+        'a landing in hot water that does not say so': lambda f: f.__setitem__('places', f['places'].replace(' h = 85, a = "A"', ' a = "A"')),
+        'a landing in water nothing protects from': lambda f: f.__setitem__('places', f['places'].replace(' h = 85, a = "A"', ' h = 112, a = "A"')),
+        'a cool landing called hot': lambda f: f.__setitem__('places', f['places'].replace(cool, cool.replace(', a = "', ', h = 85, a = "', 1))),
         'the wrong way to it': lambda f: f.__setitem__('places', f['places'].replace('to = "southeast"', 'to = "northwest"')),
         'the wrong depth': lambda f: f.__setitem__('places', f['places'].replace('dn = 62', 'dn = 6')),
         'a swim shorter than the straight line': lambda f: f.__setitem__('places', f['places'].replace('swim = 85', 'swim = 8')),

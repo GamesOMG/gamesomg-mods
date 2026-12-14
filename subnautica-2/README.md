@@ -16,10 +16,11 @@ Using the [GamesOMG Subnautica 2 map](https://gamesomg.com/subnautica-2-map/)? C
 
 The code was written with Anthropic's Claude and OpenAI's Codex and ChatGPT, directed by us and tested in the game.
 
-**0.2.0 is not released yet.** The version you can download is 0.1.1, and its list is shorter: no spires, glyphs, supplies, rare
-materials or base and decor blueprints, and no Bloom.
+**Tested in game (0.2.0)** on Subnautica 2 v0.2.0.2 (Tar Trek Hotfix 2, Steam build 27219222, 13 Dec 2026), single player, on an AMD
+card (RX 7800 XT): the panel, search, ticks and saved spots from 0.1.1, and every landing that hadn't been through the mod's own
+teleport before, one after the other, with no failure and no crash. 0.1.1 was tested on the same build on an NVIDIA card (RTX 4080).
 
-**Tested in game (0.1.1)** on Subnautica 2 v0.2.0.2 (Tar Trek Hotfix 2, Steam build 27219222, 10 Dec 2026), single player, on an NVIDIA card (RTX 4080); v0.2.0.1 (Hotfix 1, build 26960618) also on an AMD card (RX 7800 XT). **Languages:** the panel and
+**Languages:** the panel and
 the place list are in English (the game's English names). A pasted `/tp` line is only numbers, so it works whatever
 language your game is set to.
 
@@ -59,15 +60,18 @@ Not F8: Subnautica 2 keeps F8 for its feedback form and F10 for its debug settin
 A heading shows its nearest places first, a page at a time. **Show more** at the bottom of it gets you the next page. A search
 looks through all of them, shown or not.
 
-The pause screen's own coordinates work too: `/tp X: -293889 Y: 435701 Z: -11600` goes where the numbers say.
+The pause screen's own numbers work too, the way it prints them: `/tp -293889, 435701, -11600`.
 
 ## Read this before you complain
 
 - **It lands you beside the place, in open water, not on it.** Every place in the list and every map pin with a Copy
   Teleport button lands on a spot our in-game survey proved: the game let a swimmer in there without nudging it, a swim
-  from the spot to the place and back hit nothing, and the swimmer held still there. Never inside rock, under the
-  seabed or in water hot enough to hurt.
-- **It watches the landing.** If the game shoves you out of the spot, it puts you back where you were.
+  from the spot to the place and back hit nothing, and the swimmer held still there. Never inside rock or under the seabed.
+- **The Graveyard is hot.** Its water is 85 °C from the surface down, so every landing there is in it. The row says so, and so does
+  the mod when you arrive. Without Heat Tolerance you last about 20 seconds in it, so get that first.
+- **The hot cave** under it is hotter still, 100 °C and up, so you don't land beside anything in there. You land at one of the cave's
+  mouths, and the row says how far the thing is to swim, which way, how deep and how hot it is there.
+- **It watches the landing for 3 seconds.** If the game shoves you out of the spot, it puts you back where you were.
 - **Deep is deep.** Each row says how far down it is. The mod moves you; it doesn't top up your air. Check your oxygen
   before a trip to the bottom, and remember F9 is a way home.
 - **Swimming only.** In the Tadpole (or anything else you drive) it says so and does nothing. Get out first: the sub stays
@@ -76,8 +80,8 @@ The pause screen's own coordinates work too: `/tp X: -293889 Y: 435701 Z: -11600
   only. Saved spots (My places) show in every save: it's the same sea.
 - **Spoilers are off.** Blackboxes, audiologs, data cards, signals and Axum glyphs are listed by kind, not by title or by what
   they say. Set `ShowSpoilers = yes` in `settings.txt` to see the words.
-- **Not everything on the map has a row.** Ordinary resources and creatures don't, and neither does a place we found no safe
-  water beside: most of those are in the hot cave under the Graveyard.
+- **Not everything on the map has a row.** Ordinary resources and creatures don't, and neither does a place where no
+  spot beside it passed our check. Its card on the map says why.
 - **Co-op:** the host can teleport; a guest can't (the host's game decides where everyone is). It moves only you.
 - It's a teleport and nothing else: no item spawns, no unlocks, no console, no cheat menu. It makes no network calls and
   never reads your clipboard: you paste into the box yourself.
