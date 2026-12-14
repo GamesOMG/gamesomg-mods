@@ -16,9 +16,13 @@
     <Compile Include="../src/PlaceStore.cs" Link="PlaceStore.cs" />
     <Compile Include="../src/PlaceFile.cs" Link="PlaceFile.cs" />
     <Compile Include="../src/PoiCatalog.cs" Link="PoiCatalog.cs" />
+    <Compile Include="../src/Danger.cs" Link="Danger.cs" />
     <!-- 0.3.3: the distance line's height rule and its fit on a one-line row -->
     <Compile Include="../src/RowMeta.cs" Link="RowMeta.cs" />
     <Compile Include="../src/PlacesTree.cs" Link="PlacesTree.cs" />
+    <!-- 0.3.6: a row's lines, and the way back to where you died -->
+    <Compile Include="../src/RowFit.cs" Link="RowFit.cs" />
+    <Compile Include="../src/DeathSpot.cs" Link="DeathSpot.cs" />
     <Compile Include="../src/FoundSet.cs" Link="FoundSet.cs" />
     <!-- 0.3.0: the Unity-free half of the look, controls, settings and data pass -->
     <Compile Include="../src/Strings.cs" Link="Strings.cs" />

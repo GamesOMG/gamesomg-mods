@@ -40,13 +40,15 @@ namespace GamesOMG.PlanetCrafterTeleport
 
         // landingPockets: the pockets the landing will stand in. Null: worked out here from the target (its height when it
         // has one; a ~ height keeps the pockets loaded now).
+        // reach (0.3.6, the way back to where you died): the landing may be anywhere this far round the target, so every sector
+        // that close loads, not only the ones over it.
         public static bool TryStart(PlayerMainController player, TeleportRequest target,
-            out DestinationSectors loading, out string reason, ICollection<Sector> landingPockets = null)
+            out DestinationSectors loading, out string reason, ICollection<Sector> landingPockets = null, float reach = 0)
         {
             reason = null;
             loading = new DestinationSectors(player);
             var body = player.GetComponent<CharacterController>();
-            loading.margin = body != null ? body.bounds.extents.magnitude + 1f : 3f;
+            loading.margin = (body != null ? body.bounds.extents.magnitude + 1f : 3f) + reach;
             loading.snap = PocketScan.Take();
             if (landingPockets != null) loading.landing = new HashSet<Sector>(landingPockets);
             else if (!loading.Guess(target)) { reason = L.T("land.pocketEdge"); return false; }
@@ -74,6 +76,14 @@ namespace GamesOMG.PlanetCrafterTeleport
         public bool Retarget(TeleportRequest target, ICollection<Sector> landingPockets, out string reason)
         {
             landing = new HashSet<Sector>(landingPockets);
+            snap = PocketScan.Take();
+            return Add(target, out reason) >= 0;
+        }
+
+        // look further round the same target
+        public bool Widen(TeleportRequest target, float more, out string reason)
+        {
+            margin += more;
             snap = PocketScan.Take();
             return Add(target, out reason) >= 0;
         }

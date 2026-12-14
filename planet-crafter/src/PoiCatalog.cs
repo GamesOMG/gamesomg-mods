@@ -22,8 +22,24 @@ namespace GamesOMG.PlanetCrafterTeleport
         public float X, Z;
         public bool HasLanding;
         public float LX, LY, LZ;
-        // 0.2.5: past the near rings (13 m) a landing is the far ring's: the notice says how far from the place it is
-        public TeleportRequest Landing => new TeleportRequest(LX, LY, LZ, false, LandingOffset > 13.5f ? ", " + (int)Math.Round(LandingOffset) + " m from it" : null);
+        // 0.3.6: Later = the place, or the ground at its landing, comes with terraforming (TeleportRequest.Later). Over = how
+        // far over the landing the place is (metres, 0 when it is on about the same level; negative: under it)
+        public bool Later;
+        public int Over;
+        // 0.3.6: the landing stands in one of the game's damage zones (Harm.cs: what it is, and when); 0 = it doesn't
+        public int Harm;
+        // 0.2.5: past the near rings (13 m) a landing is the far ring's: the notice says how far from the place it is.
+        // 0.3.6: and when the place floats well over (or lies well under) the landing, that too: look up
+        public TeleportRequest Landing => new TeleportRequest(LX, LY, LZ, false, Away, Later);
+        private string Away
+        {
+            get
+            {
+                string far = LandingOffset > 13.5f ? ", " + (int)Math.Round(LandingOffset) + " m from it" : "";
+                string high = Over == 0 ? "" : ", it's " + Math.Abs(Over) + " m " + (Over > 0 ? "above" : "below") + " you";
+                return far.Length + high.Length == 0 ? null : far + high;
+            }
+        }
         public float LandingOffset => (float)Math.Sqrt((LX - X) * (LX - X) + (LZ - Z) * (LZ - Z));
         public float Distance2D(float x, float z) => (float)Math.Sqrt((X - x) * (X - x) + (Z - z) * (Z - z));
     }
@@ -67,6 +83,10 @@ namespace GamesOMG.PlanetCrafterTeleport
                 {
                     poi.HasLanding = true;
                     poi.LX = (float)MiniJson.N(r[5]); poi.LY = (float)MiniJson.N(r[6]); poi.LZ = (float)MiniJson.N(r[7]);
+                    // 0.3.6, on the rows that need it: 1 = Later, then Over (an older pack has neither)
+                    if (r.Count >= 9) poi.Later = MiniJson.N(r[8]) == 1;
+                    if (r.Count >= 10) poi.Over = (int)MiniJson.N(r[9], 0);
+                    if (r.Count >= 11) poi.Harm = Danger.Known((int)MiniJson.N(r[10], 0));
                 }
                 w.Pins.Add(poi);
                 w.ById[poi.Id] = poi;

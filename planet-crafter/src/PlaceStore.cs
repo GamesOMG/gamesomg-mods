@@ -72,12 +72,13 @@ namespace GamesOMG.PlanetCrafterTeleport
         public uint Seed;
         public readonly Dictionary<string, PlanetPlaces> Planets = new Dictionary<string, PlanetPlaces>(StringComparer.Ordinal);
         public BackSpot Back;
+        public DeathSpot Death;   // 0.3.6: where you last died in this save, till you've gone back
 
         public bool Empty
         {
             get
             {
-                if (Back != null) return false;
+                if (Back != null || Death != null) return false;
                 foreach (var p in Planets.Values) if (!p.Empty) return false;
                 return true;
             }
@@ -185,6 +186,35 @@ namespace GamesOMG.PlanetCrafterTeleport
             var data = Data;
             if (data.Back != null && data.Back.World != WorldOf(world)) data.Back = null;
             return data.Back;
+        }
+
+        // ── 0.3.6 the last death: one per save, kept until you've gone back or died again. A death on another planet stays
+        // kept but isn't offered: no teleport leaves the planet. Return's own spot is untouched by a death, and by going back
+        // to it; only with no Return spot on this planet does where you came from become one, so the key leads home again. ──
+        public void Died(DeathSpot death)
+        {
+            if (death == null) { Data.Death = null; return; }
+            death.World = WorldOf(death.World);
+            death.X = (float)Math.Round(death.X, 2); death.Y = (float)Math.Round(death.Y, 2); death.Z = (float)Math.Round(death.Z, 2);
+            Data.Death = death;
+        }
+
+        // the game leaves your things a moment after you died; false when that death has been replaced since
+        public bool ThingsAt(DeathSpot death, float x, float y, float z)
+        {
+            if (death == null || Data.Death != death) return false;
+            death.HasThings = true;
+            death.TX = (float)Math.Round(x, 2); death.TY = (float)Math.Round(y, 2); death.TZ = (float)Math.Round(z, 2);
+            return true;
+        }
+
+        public DeathSpot Death(string world) => Data.Death != null && Data.Death.World == WorldOf(world) ? Data.Death : null;
+
+        // you're back there: x, y, z = where you came from
+        public void WentBack(string world, float x, float y, float z, string name)
+        {
+            Data.Death = null;
+            if (Back(world) == null) Teleported(world, x, y, z, name);
         }
 
         private static bool SameName(Place p, string name) => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase);
@@ -389,6 +419,14 @@ namespace GamesOMG.PlanetCrafterTeleport
                     if (b.Name.Length > 0) bo["n"] = b.Name;
                     o["back"] = bo;
                 }
+                // 0.3.6. "v" stays 4: 0.3.5 reads every other line of this file as its own and passes over this one
+                var d = kv.Value.Death;
+                if (d != null)
+                {
+                    var dead = new Dictionary<string, object>(StringComparer.Ordinal) { ["w"] = d.World, ["x"] = d.X, ["y"] = d.Y, ["z"] = d.Z };
+                    if (d.HasThings) { dead["tx"] = d.TX; dead["ty"] = d.TY; dead["tz"] = d.TZ; }
+                    o["death"] = dead;
+                }
                 all[kv.Key] = o;
             }
             root["saves"] = all;
@@ -486,6 +524,12 @@ namespace GamesOMG.PlanetCrafterTeleport
                                 Name = SpotSet.Clean(MiniJson.S(MiniJson.Get(b, "n")), NameMax) };
                         else store.Unreadable++;
                     }
+                    object deathRaw = MiniJson.Get(o, "death");
+                    if (deathRaw != null)
+                    {
+                        data.Death = ReadDeath(MiniJson.O(deathRaw), out bool whole);
+                        if (!whole) store.Unreadable++;
+                    }
                     store.saves[kv.Key] = data;
                 }
                 object waiting = MiniJson.Get(root, "legacy");
@@ -499,6 +543,23 @@ namespace GamesOMG.PlanetCrafterTeleport
             foreach (var p in old.Values)
                 if (!p.Empty) { store.legacy = old; break; }
             return store;
+        }
+
+        // a death with no usable spot or planet is none at all; one whose things can't be read is the spot alone
+        private static DeathSpot ReadDeath(Dictionary<string, object> o, out bool whole)
+        {
+            whole = false;
+            double x = MiniJson.N(MiniJson.Get(o, "x")), y = MiniJson.N(MiniJson.Get(o, "y")), z = MiniJson.N(MiniJson.Get(o, "z"));
+            string world = WorldOf(MiniJson.S(MiniJson.Get(o, "w")));
+            if (o == null || world.Length == 0 || !Usable(x) || !Usable(y) || !Usable(z)) return null;
+            var d = new DeathSpot { World = world, X = (float)x, Y = (float)y, Z = (float)z };
+            object tx = MiniJson.Get(o, "tx"), ty = MiniJson.Get(o, "ty"), tz = MiniJson.Get(o, "tz");
+            whole = tx == null && ty == null && tz == null;
+            if (whole) return d;
+            double a = MiniJson.N(tx), b = MiniJson.N(ty), c = MiniJson.N(tz);
+            whole = Usable(a) && Usable(b) && Usable(c);
+            if (whole) { d.HasThings = true; d.TX = (float)a; d.TY = (float)b; d.TZ = (float)c; }
+            return d;
         }
 
         private static bool Usable(double v) => !double.IsNaN(v) && !double.IsInfinity(v) && Math.Abs(v) <= CoordMax;

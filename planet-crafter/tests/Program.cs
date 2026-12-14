@@ -269,6 +269,21 @@ var farPoi = new Poi { X = 10.4f, Z = -3f, HasLanding = true, LX = 34, LY = 5, L
 Check(farPoi.Landing.Away == ", 24 m from it" && !farPoi.Landing.AutomaticHeight, "a far-ring landing's notice says how far from the place: 24 m");
 Check(new Poi { X = 0, Z = 0, HasLanding = true, LX = 12, LY = 5, LZ = 5 }.Landing.Away == null, "a landing 13 m out says nothing more");
 Check(TeleportRequest.TryParse("/tp 34 5 -3", out var copiedFar) && copiedFar.Away == null, "a copied line never carries a distance");
+// 0.3.6: a place that floats over its landing says how far up it is; one that comes with terraforming carries that to the
+// refusal line; an older row (no such fields) says neither
+Check(new Poi { HasLanding = true, LX = 2, Over = 24 }.Landing.Away == ", it's 24 m above you", "a place 24 m over its landing: look up");
+Check(new Poi { HasLanding = true, LX = 20, Over = -8 }.Landing.Away == ", 20 m from it, it's 8 m below you", "far out and under: both");
+Check(new Poi { HasLanding = true, LX = 2, Later = true }.Landing.Later && !new Poi { HasLanding = true, LX = 2 }.Landing.Later, "a late place's landing says so, any other does not");
+Check(TeleportRequest.TryParse("/tp 2 5 0", out var copiedLate) && !copiedLate.Later, "a copied line never says late");
+{
+    string rows = "{\"v\":1,\"world\":\"x\",\"build\":1,\"cats\":[[\"crate\",\"Crates\",\"\",1,0]],\"pins\":["
+        + "[\"a\",0,\"\",0,0],[\"b\",0,\"\",0,0,1,2,3],[\"c\",0,\"\",0,0,1,2,3,1],[\"d\",0,\"\",0,0,1,2,3,0,-12]]}";
+    var raw = new System.IO.MemoryStream();
+    using (var z = new System.IO.Compression.DeflateStream(raw, System.IO.Compression.CompressionLevel.Optimal, true)) z.Write(System.Text.Encoding.UTF8.GetBytes(rows));
+    var late = PoiWorld.Read(raw.ToArray());
+    Check(!late.ById["a"].HasLanding && late.ById["b"].HasLanding && !late.ById["b"].Later && late.ById["b"].Over == 0
+        && late.ById["c"].Later && late.ById["c"].Over == 0 && !late.ById["d"].Later && late.ById["d"].Over == -12, "the pack's two optional fields read, and a row without them reads as before");
+}
 var noLanding = prime.Pins.Find(p => !p.HasLanding);
 Check(noLanding != null && !noLanding.HasLanding, "a pin the landing check refused has no teleport");
 var startOn = prime.StartLayers();
@@ -517,5 +532,9 @@ Console.WriteLine("0.3.4 shared-rule checks: passed");
 var failsRN = ReturnName.Run(w => PoiWorld.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "pois-" + w + ".json.z"))));
 if (failsRN.Count > 0) throw new Exception("FAIL " + failsRN.Count + " of the Return name checks:\n  FAIL " + string.Join("\n  FAIL ", failsRN));
 Console.WriteLine("Return name checks: passed");
+// 0.3.6: every place's name in full, and back to where you died (tests/Polish036.cs)
+var fails036 = Polish036.Run(w => PoiWorld.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "pois-" + w + ".json.z"))));
+if (fails036.Count > 0) throw new Exception("FAIL " + fails036.Count + " of the 0.3.6 checks:\n  FAIL " + string.Join("\n  FAIL ", fails036));
+Console.WriteLine("0.3.6 checks: passed");
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine(checks + " parser/geometry checks passed; no game assembly loaded");

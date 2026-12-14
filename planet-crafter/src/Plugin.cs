@@ -14,6 +14,10 @@
 // InputHold) from the first such load until the move; the landing check sees the world as the landing will have it, and a
 // landing that stands in other pockets than the first answer is checked once more with those. After the move the pockets
 // are put where the player stands (DestinationSectors.Reconcile). One DLL for 26411416 and the Magnetaris build.
+// 0.3.6: the mod notices when you die (DeathWatch) and keeps the spot for this save. Back on your feet, a line says which key
+// takes you there, and the same thing is the top button in Places. Return's key goes there first while a death is waiting;
+// the Return button keeps its own spot all along. The landing is looked for round the spot (DeathSearch), in the same frame
+// and by the same checks as any other.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -49,6 +53,9 @@ namespace GamesOMG.PlanetCrafterTeleport
         private AudioClip okClip, noClip;
         private bool reopenAfter;   // the teleport came from the panel and "Close after teleport" is off
         private InputHold tpHold;   // 0.3.4: holds the player while a pocket (Pockets.cs) loads for a teleport
+        private DeathWatch deaths;  // 0.3.6
+        private readonly WalkBack walk = new WalkBack();
+        private string deathLine;   // what to say about a death as soon as the player can move again
 
         private void Awake()
         {
@@ -61,7 +68,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 "Opens and closes Places: Save here, your places, the map's places for this planet, Return, and Settings.");
             // F10 (0.2.6): unbound in the game's 57 keyboard bindings, and not F3/F7 (ours), F5, F6, F11 (other mods) or F12 (Steam)
             keys[Panel.ActReturn] = Key(Prefs.Controls, "BackKey", "<Keyboard>/f10",
-                "Return to previous spot: back to where you stood before your last teleport on this planet, through the same landing checks. Press it again to swap back (two spots, not a history).");
+                "Return to previous spot: back to where you stood before your last teleport on this planet, through the same landing checks. Press it again to swap back (two spots, not a history). After a death it takes you back to where you died first.");
             // 0.3.0: the controller. View (Xbox) / Share (PlayStation) is the one button build 26411416 binds to nothing in play
             // (tests/bindings-all.json); not a chord, not a hold. Change it here or in the panel's Settings > Controls.
             keys[Panel.ActPadPlaces] = Key(Prefs.Controls, "PadPanelButton", "<Gamepad>/select",
@@ -99,6 +106,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 Path.Combine(Paths.ConfigPath, "gamesomg-teleport"), prefs, line => Logger.LogWarning(line));
             panel = new Panel(Logger, library, this, Path.Combine(Paths.CachePath, "gamesomg-teleport"));
             tpHold = new InputHold(Logger);
+            deaths = new DeathWatch(Logger);
         }
 
         private ConfigEntry<string> Key(string section, string key, string def, string about)
@@ -120,29 +128,34 @@ namespace GamesOMG.PlanetCrafterTeleport
             teleportKey.Tick(); panelKey.Tick(); backKey.Tick(); padPanelKey.Tick(); padBackKey.Tick();
             bool tp = teleportKey.Pressed(out var via), pk = panelKey.Pressed(out var viaPanel) | padPanelKey.Pressed(out _);
             bool bk = backKey.Pressed(out var viaBack) | padBackKey.Pressed(out _);
+            deaths.Tick();
+            KeepDeath();
             if (panel.Open)
             {
-                if (bk) { Logger.LogInfo("Return pressed in the panel (" + viaBack + ")."); GoBack(true); return; }
+                if (bk) { Logger.LogInfo("Return pressed in the panel (" + viaBack + ")."); GoBack(true, true); return; }
                 panel.Update(tp || pk);
                 return;
             }
             // 0.1.1 (2026-11-19: F7 seemed to do nothing): a silent mod looks like a missing one. 0.3.0: the first time, the
             // first-run tip with the real keys; after that a short line on each save you load (when the places move to it).
-            if (Time.frameCount % 30 == 0 && TryContext(out _, out _, out _))
+            if (Time.frameCount % 30 == 0 && TryContext(out _, out var here, out _))
             {
                 string said = BindSave(out bool changed);
                 if (changed)
                 {
                     Logger.LogInfo("Player is in a world: ready notice shown.");
                     if (!firstRunShown.Value) FirstRunTip(said);
+                    // 0.3.6: a death still waiting from last time: Return's key goes there, so that is what there is to say
+                    else if (said == null && deathLine == null && panel.Store.Death(here.id) != null) deathLine = DeathLine();
                     else Notice((said != null ? said + "\n" : "") + L.T("ready.short", KeyLabel(Panel.ActPlaces), KeyLabel(Panel.ActTeleport)), said != null ? 10f : 4f);
                 }
+                AfterDeath();
             }
             if (bk)
             {
                 if (!Application.isFocused) return;
                 Logger.LogInfo("Return pressed (" + viaBack + ").");
-                GoBack(false);
+                GoBack(false, true);
                 return;
             }
             if (pk)
@@ -181,6 +194,64 @@ namespace GamesOMG.PlanetCrafterTeleport
             Logger.LogInfo("Key pressed (" + via + "): teleport started.");
             reopenAfter = false;
             StartCoroutine(Teleport(player, planet, request, Label(request), false));
+        }
+
+        // ── 0.3.6 the last death: kept the moment it happens (nothing here waits for the respawn), its canister as it turns up ──
+        private void KeepDeath()
+        {
+            try
+            {
+                var died = deaths.Take(out bool wreck);
+                if (died != null)
+                {
+                    BindSave(out _);
+                    // a portal's wreck: only the portal leads in. It is still your last death, so it takes the older one's place
+                    panel.Store.Died(wreck ? null : died);
+                    panel.Lib.Save();
+                    deathLine = wreck ? L.T("death.wreck") : DeathLine();
+                }
+                if (deaths.ThingsFound(out var death, out var at) && panel.Store.ThingsAt(death, at.x, at.y, at.z))
+                {
+                    panel.Lib.Save();
+                    Logger.LogInfo("Death: the canister with the things is kept with it.");
+                }
+            }
+            catch (Exception error) { Logger.LogWarning("Death not kept: " + error.GetType().Name); }
+        }
+
+        // "Press F10 to go back to where you died", with the key as it is set; no Return key: the button in Places. A
+        // controller has no Return button of its own till you pick one, and Places has the button on top.
+        private string DeathLine()
+        {
+            string key = keys[Panel.ActReturn].Value, list = keys[Panel.ActPlaces].Value, pad = keys[Panel.ActPadPlaces].Value, padKey = keys[Panel.ActPadReturn].Value;
+            string said = !KeyCheck.Empty(key) ? L.T("death.line", KeyCheck.Label(key, false)) : !KeyCheck.Empty(list) ? L.T("death.lineList", KeyCheck.Label(list, false)) : "";
+            if (Gamepad.current != null)
+            {
+                string more = !KeyCheck.Empty(padKey) ? L.T("death.padLine", KeyCheck.Label(padKey, panel.PlayStation)) : !KeyCheck.Empty(pad) ? L.T("death.padList", KeyCheck.Label(pad, panel.PlayStation)) : "";
+                if (more.Length > 0) said += (said.Length > 0 ? " " : "") + more;
+            }
+            return said;
+        }
+
+        // every half second or so while the player is free to move: say it once; and someone who walked back there has been back
+        private void AfterDeath()
+        {
+            try
+            {
+                if (!TryContext(out var player, out var planet, out _)) return;
+                var death = panel.Store.Death(planet.id);
+                if (deathLine != null && !busy)
+                {
+                    if (deathLine.Length > 0) Notice(deathLine, 15f);
+                    deathLine = null;
+                }
+                var feet = Panel.Feet(player);
+                if (busy || !walk.Check(death, feet.x, feet.y, feet.z)) return;
+                panel.Store.Died(null);
+                panel.Lib.Save();
+                Logger.LogInfo("Death: the player is back there, so it is done with.");
+            }
+            catch (Exception error) { Logger.LogWarning("Death not followed: " + error.GetType().Name); }
         }
 
         private string KeyLabel(string action) => KeyCheck.Label(keys[action].Value, panel != null && panel.PlayStation);
@@ -304,6 +375,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 new("Screen", Screen.width + "x" + Screen.height),
                 new("Input hold available", InputHold.Available.ToString()),
                 new("Destination far switches readable", FarSwitches.Available.ToString()),
+                new("Rock shapes readable", RockShapes.Available.ToString()),
                 new("Pocket sectors readable", PocketScan.Readable.ToString()),
                 new("Pocket lists", PocketScan.RuleName),
                 new("Panel font", "the game's own (as 0.2.6)"),
@@ -361,17 +433,20 @@ namespace GamesOMG.PlanetCrafterTeleport
         }
 
         // ── Return to previous spot: from the key or the panel. Resolved once the player can move, then the same checked path. ──
-        public void GoBack() => GoBack(true);
+        public void GoBack() => GoBack(true, false);
+        public void GoToDeath() => GoBack(true, true);
 
-        private void GoBack(bool fromPanel)
+        // deathFirst (0.3.6): Return's key, or the button for it: to where you last died while that is waiting. The Return
+        // button never is: its own spot is there all along
+        private void GoBack(bool fromPanel, bool deathFirst)
         {
             if (fromPanel) panel.Hide("return chosen");
             if (busy) { Notice(L.T("tp.preparing")); return; }
             reopenAfter = fromPanel && !closeAfter.Value;
-            StartCoroutine(BackWhenFree(fromPanel));
+            StartCoroutine(BackWhenFree(fromPanel, deathFirst));
         }
 
-        private IEnumerator BackWhenFree(bool fromPanel)
+        private IEnumerator BackWhenFree(bool fromPanel, bool deathFirst)
         {
             float deadline = Time.realtimeSinceStartup + 1f;
             string blocked = null;
@@ -381,6 +456,14 @@ namespace GamesOMG.PlanetCrafterTeleport
                 if (busy) { Notice(L.T("tp.preparing")); yield break; }
                 if (!TryContext(out var player, out var planet, out blocked)) continue;
                 BindSave(out _);
+                var death = deathFirst ? panel.Store.Death(planet.id) : null;
+                if (death != null)
+                {
+                    Logger.LogInfo("Return: back to where you died (" + (death.HasThings ? "things at " : "spot ") + Label(new TeleportRequest(death.HasThings ? death.TX : death.X, death.HasThings ? death.TY : death.Y, death.HasThings ? death.TZ : death.Z, false)) + ").");
+                    var to = death.HasThings ? new TeleportRequest(death.TX, death.TY + .1f, death.TZ, false) : new TeleportRequest(death.X, death.Y, death.Z, false);
+                    StartCoroutine(Teleport(player, planet, to, null, true, fromPanel, death));
+                    yield break;
+                }
                 var spot = panel.Store.Back(planet.id);
                 if (spot == null)
                 {
@@ -502,6 +585,20 @@ namespace GamesOMG.PlanetCrafterTeleport
             catch (NullReferenceException) { return false; }
         }
 
+        // 0.3.6: why a trip ended before the move. A menu of the game's that opened meanwhile (never our own hold's marker) is said
+        // as that; else the player or the world isn't the one it started with
+        private static string Stopped()
+        {
+            try
+            {
+                var windows = InputHold.SafeManager<WindowsHandler>();
+                var open = windows != null ? windows.GetOpenedUi() : DataConfig.UiType.Null;
+                if (open != DataConfig.UiType.Null && open != DataConfig.UiType.TextInput) return L.T("tp.menuOpen");
+            }
+            catch (Exception) { }
+            return L.T("tp.cancelled");
+        }
+
         // from the first pocket this teleport loads until the move: the game's own hold (single player: no movement update
         // at all, so no fall; co-op: no input). The load keeps what it hides on until the check, so the ground stays too.
         private void HoldFor(DestinationSectors sectors, PlayerMainController player)
@@ -521,13 +618,13 @@ namespace GamesOMG.PlanetCrafterTeleport
             catch (Exception error) { Logger.LogWarning("Player hold release failed: " + error.GetType().Name); }
         }
 
-        private bool TryStartSectors(PlayerMainController player, TeleportRequest request, out DestinationSectors sectors, out string why)
+        private bool TryStartSectors(PlayerMainController player, TeleportRequest request, float reach, out DestinationSectors sectors, out string why)
         {
             sectors = null;
             why = null;
             try
             {
-                bool okay = DestinationSectors.TryStart(player, request, out sectors, out var reason);
+                bool okay = DestinationSectors.TryStart(player, request, out sectors, out var reason, null, reach);
                 if (!okay) why = reason;
                 return okay;
             }
@@ -595,6 +692,65 @@ namespace GamesOMG.PlanetCrafterTeleport
             }
         }
 
+        // 0.3.6: nothing to stand on close by where you died. Look further round it, with the sectors that far round loaded
+        private bool TryWiden(DestinationSectors sectors, TeleportRequest request, float more)
+        {
+            try
+            {
+                if (sectors.Widen(request, more, out var reason)) return true;
+                Logger.LogWarning("Death: not looked further round it (" + L.IdOf(reason) + ").");
+            }
+            catch (Exception error) { Logger.LogWarning("Destination streaming check failed: " + error.GetType().Name); }
+            return false;
+        }
+
+        private bool TryLandByDeath(PlayerMainController player, DeathSpot death, DestinationSectors sectors, DestinationWake wake, bool far,
+            out Vector3 landing, out Quaternion facing, out string line)
+        {
+            landing = default;
+            facing = player.transform.rotation;
+            line = null;
+            try
+            {
+                Physics.SyncTransforms();
+                var things = deaths.Things(death);
+                var found = DeathSearch.Find(new DeathGround(player, sectors, wake, things), death, far);
+                if (found == null) { Logger.LogInfo("Death: no safe ground within " + (far ? DeathSearch.FarReach : DeathSearch.NearReach) + " m of it."); return false; }
+                landing = new Vector3(found.At.X, found.At.Y, found.At.Z);
+                Vector3 to = new Vector3(found.Goal.X - found.At.X, 0, found.Goal.Z - found.At.Z);
+                if (to.sqrMagnitude > .01f) facing = Quaternion.LookRotation(to, Vector3.up);   // what you came for is in front of you
+                line = !found.Beside ? L.T("death.doneNear", Mathf.Max(1, Mathf.RoundToInt(found.Away))) : L.T(things != null ? "death.doneThings" : "death.done");
+                return true;
+            }
+            catch (Exception error)
+            {
+                Logger.LogWarning("Landing check failed: " + error.GetType().Name);
+                return false;
+            }
+        }
+
+        // 0.3.6 (the in-game side by side with 0.3.5, 2026-12-14): nothing but the shape a rock takes once you are close is in the way,
+        // or too steep.
+        // 0.3.5 looked at the rocks as they are from afar and set you down between them, and you stand there fine. So the same
+        // question once more, the rocks left as they are: no landing that worked is lost to the closer look. Never for a spot
+        // that is inside a rock: that is the other refusal, and it stays.
+        private bool TryLandAsFromAfar(PlayerMainController player, TeleportRequest request, DestinationSectors sectors, DestinationWake wake, Collider inTheWay,
+            out Vector3 landing, ref string refused)
+        {
+            landing = default;
+            try
+            {
+                if (refused != L.T("land.noRoom") && refused != L.T("land.steep") || inTheWay == null || !RockShapes.IsDrawn(inTheWay)) return false;
+                wake.Undo(Logger.LogWarning);
+                wake.Wake(FarSwitches.Now(false), request);
+                if (!TryLand(player, request, sectors.LeavingScenes(), out landing, out _, out _)) return false;
+                Logger.LogInfo("Landing at " + Label(request) + ": only the near shape of '" + inTheWay.name + "' was in the way; taken with the rocks as they are from afar.");
+                refused = null;
+                return true;
+            }
+            catch (Exception error) { Logger.LogWarning("Second look at the landing failed: " + error.GetType().Name); return false; }
+        }
+
         private void WakeDestination(DestinationWake wake, TeleportRequest request)
         {
             try
@@ -605,10 +761,11 @@ namespace GamesOMG.PlanetCrafterTeleport
             catch (Exception error) { Logger.LogWarning("Destination far switches not prepared: " + error.GetType().Name); }
         }
 
-        private bool TryLand(PlayerMainController player, TeleportRequest request, ICollection<int> leaving, out Vector3 landing, out string why)
+        private bool TryLand(PlayerMainController player, TeleportRequest request, ICollection<int> leaving, out Vector3 landing, out string why, out Collider blocker)
         {
             landing = default;
             why = null;
+            blocker = null;
             try
             {
                 Physics.SyncTransforms();
@@ -616,6 +773,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 if (!okay)
                 {
                     why = reason;
+                    blocker = probe.Inside ? null : probe.Blocker ?? probe.Ground;   // in the way, or too steep to stand on
                     // 0.3.2 (11-20 20:48-20:57: every teleport, Return too, said "No safe ground was found"; cause never
                     // found): what the ray met, so the next refusal names its cause. Places and coordinates only, no clipboard.
                     Logger.LogWarning("Landing refused (" + L.IdOf(reason) + ") at " + Label(request) + ": " + probe.Trace);
@@ -639,9 +797,10 @@ namespace GamesOMG.PlanetCrafterTeleport
             Notice(why, 6f, true);
         }
 
-        private IEnumerator Teleport(PlayerMainController player, PlanetData planet, TeleportRequest request, string label, bool back, bool fromPanel = false)
+        private IEnumerator Teleport(PlayerMainController player, PlanetData planet, TeleportRequest request, string label, bool back, bool fromPanel = false, DeathSpot death = null)
         {
             busy = true;
+            bool far = false;   // 0.3.6: the second, wider look round where you died
             DestinationSectors sectors = null;
             DestinationWake wake = null;
             var pockets = new PocketSwitch();
@@ -651,7 +810,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             {
                 // "Preparing destination…": a slow load never looks like an ignored press, and a second press waits
                 Notice(L.T("tp.preparing"), 15f);
-                if (!TryStartSectors(player, request, out sectors, out refused)) yield break;
+                if (!TryStartSectors(player, request, death != null ? DeathSearch.NearReach : 0, out sectors, out refused)) yield break;
                 HoldFor(sectors, player);
                 float deadline = Time.realtimeSinceStartup + 15f;
                 // 0.3.4: pass 1 checks with the pockets the target's own height stands in; a landing that stands in others is
@@ -662,7 +821,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                     {
                         while (!sectors.Ready && Alive(player, planet) && Time.realtimeSinceStartup < deadline)
                             yield return null;
-                        if (!Alive(player, planet)) { refused = L.T("tp.cancelled"); yield break; }
+                        if (!Alive(player, planet)) { refused = Stopped(); yield break; }
                         if (!sectors.Ready)
                         {
                             EndHold("destination still loading");
@@ -681,13 +840,36 @@ namespace GamesOMG.PlanetCrafterTeleport
                     }
                     // Allow newly loaded components their first update before checking current collisions.
                     yield return null;
-                    if (!Alive(player, planet)) { refused = L.T("tp.cancelled"); yield break; }
+                    if (!Alive(player, planet)) { refused = Stopped(); yield break; }
                     // one frame from here to the move: the pockets as the landing has them, then 0.3.0's far-switched floors
                     // (Codex C61 F7), on as they will be on arrival; the game's own switches can't run in between
                     if (!TrySwitchPockets(pockets, sectors, out refused)) yield break;
                     wake = new DestinationWake();
                     WakeDestination(wake, request);
-                    if (!TryLand(player, request, sectors.LeavingScenes(), out var landing, out refused)) yield break;
+                    Vector3 landing;
+                    var facing = player.transform.rotation;
+                    string line = null;
+                    if (death != null)
+                    {
+                        if (!TryLandByDeath(player, death, sectors, wake, far, out landing, out facing, out line))
+                        {
+                            wake.Undo(Logger.LogWarning);
+                            pockets.Undo(Logger.LogWarning);
+                            if (far || !TryWiden(sectors, request, DeathSearch.FarReach - DeathSearch.NearReach)) { refused = L.T("death.noSpot"); yield break; }
+                            far = true;
+                            HoldFor(sectors, player);
+                            deadline = Time.realtimeSinceStartup + 15f;
+                            pass = -1;   // the same question again, with more of the world loaded
+                            continue;
+                        }
+                    }
+                    else if (!TryLand(player, request, sectors.LeavingScenes(), out landing, out refused, out var inTheWay)
+                        && !TryLandAsFromAfar(player, request, sectors, wake, inTheWay, out landing, ref refused))
+                    {
+                        // 0.3.6: no ground, or the place's own arrival still in the way: it isn't there yet
+                        if (request.Later && (refused == L.T("land.noGround") || refused == L.T("land.noRoom") || refused == L.T("land.steep"))) refused = L.T("land.later");
+                        yield break;
+                    }
                     if (sectors.HasPockets)
                     {
                         var at = sectors.PocketsAt(landing, out bool edge);
@@ -721,10 +903,10 @@ namespace GamesOMG.PlanetCrafterTeleport
                     string fromName = panel.NameForSpot(PlaceStore.WorldOf(planet.id), from.x, from.z);
                     // The game's UiWindowTeleporter uses teleport=true, including the owner-authoritative co-op path.
                     moveAttempted = true;
-                    if (MovePlayer(player, landing, label, request.Away, back))
+                    if (MovePlayer(player, landing, facing, label, request.Away, back, line))
                     {
                         moved = true;
-                        Remember(planet, label, landing, from, fromName, back);
+                        Remember(planet, label, landing, from, fromName, back, death != null);
                     }
                     break;
                 }
@@ -762,6 +944,8 @@ namespace GamesOMG.PlanetCrafterTeleport
                     }
                     catch (Exception error) { Logger.LogWarning("Pocket sectors not settled: " + error.GetType().Name); }
                     // here, not after the try: a yield break inside it ends the coroutine and skips anything below
+                    // the landing lines speak of a destination you picked; this one you didn't
+                    if (refused != null && death != null && L.IdOf(refused) is string id && id.StartsWith("land.", StringComparison.Ordinal)) refused = L.T("death.noSpot");
                     if (refused != null) Refuse(refused, fromPanel);
                     else if (moved && fromPanel && reopenAfter) StartCoroutine(ReopenSoon());
                 }
@@ -816,15 +1000,18 @@ namespace GamesOMG.PlanetCrafterTeleport
             if (!panel.Open) OpenPanel(null, null, false);
         }
 
-        private bool MovePlayer(PlayerMainController player, Vector3 landing, string label, string away, bool back)
+        private bool MovePlayer(PlayerMainController player, Vector3 landing, Quaternion facing, string label, string away, bool back, string line)
         {
             try
             {
-                player.SetPlayerPlacement(landing, player.transform.rotation, true);
+                player.SetPlayerPlacement(landing, facing, true);
                 Managers.GetManager<MeshOccluderHandler>()?.SpeedUpProcess(5);
                 // 0.2.4: no under-water line (11-19). 0.2.5: a far-ring landing says how far from the place.
-                Notice(back ? (string.IsNullOrEmpty(label) ? L.T("return.done") : L.T("return.doneTo", label))
-                    : L.T("tp.done", (string.IsNullOrEmpty(label) ? L.T("tp.copiedSpot") : label) + (away ?? "")));
+                string hurts = null;
+                try { if (TeleportSafety.Hurts(player, landing, out float bite, out float every) && bite > 0) hurts = " " + Danger.Here(bite, every); }
+                catch (Exception error) { Logger.LogWarning("Damage zones not read: " + error.GetType().Name); }
+                Notice((line ?? (back ? (string.IsNullOrEmpty(label) ? L.T("return.done") : L.T("return.doneTo", label))
+                    : L.T("tp.done", (string.IsNullOrEmpty(label) ? L.T("tp.copiedSpot") : label) + (away ?? "")))) + hurts, hurts != null ? 9f : 5f, hurts != null);
                 Sound(true);
                 return true;
             }
@@ -840,12 +1027,14 @@ namespace GamesOMG.PlanetCrafterTeleport
         // 0.2.0: each completed teleport is a Recently travelled row, at the checked landing (a real height, even for ~).
         // 0.2.6: and where you stood before it is this save's Return (Return's own move too: the next one swaps back).
         // Arriving NEVER marks anything found (ChatGPT R4, held): Mark found is by hand.
-        private void Remember(PlanetData planet, string label, Vector3 landing, Vector3 from, string fromName, bool back)
+        // 0.3.6: back at where you died: that is done with, and Return keeps the spot it had (PlaceStore.WentBack).
+        private void Remember(PlanetData planet, string label, Vector3 landing, Vector3 from, string fromName, bool back, bool toDeath)
         {
             try
             {
                 var store = panel.Store;
-                store.Teleported(planet.id, from.x, from.y, from.z, fromName);
+                if (toDeath) store.WentBack(planet.id, from.x, from.y, from.z, fromName);
+                else store.Teleported(planet.id, from.x, from.y, from.z, fromName);
                 store.Arrived(planet.id, label, landing.x, landing.z);   // the next teleport's Return is named for it
                 if (!back) store.AddRecent(planet.id, string.IsNullOrEmpty(label) ? L.T("recent.teleport") : label, landing.x, landing.y, landing.z);
                 string failed = panel.Lib.Save();
@@ -892,6 +1081,7 @@ namespace GamesOMG.PlanetCrafterTeleport
         private void OnDestroy()
         {
             panel?.Hide("the mod was unloaded");
+            deaths?.Drop();
             EndHold("the mod was unloaded");
             teleportKey?.Dispose();
             panelKey?.Dispose();

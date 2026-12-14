@@ -4,11 +4,11 @@
 the places of all seven planets (Magnetaris included) are built in, nearest first. No coordinates, no map needed.
 
 Use our map too? Copy a spot on the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), go back to the game, press **F7**.
-You're standing there. No app running in the background, no account, no menu to dig through, free.
+You're standing there.
 
 It checks the landing before it moves you: a floor under your feet and room to stand (what that can't see is below).
 **F3** (or **View / Share** on a controller) opens Places: the map's crates, wrecks, keys and the rest for the planet
-you're on, plus your own saved spots. **F10** takes you back to where you were.
+you're on, plus your own saved spots. **F10** takes you back to where you were. Died? **F10** takes you back to your things.
 
 **Installed it with a mod manager?** Start the game with the manager's **Start modded** button. A normal Steam launch skips it.
 
@@ -17,8 +17,8 @@ you're on, plus your own saved spots. **F10** takes you back to where you were.
 
 The code was written with OpenAI's Codex and ChatGPT and Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on v2.208, Magnetaris Patch #1 (Steam build 27285103): Prime and Magnetaris, single player. Before it, on
-v2.206 (27227092): Prime, Humble, Toxicity and Magnetaris. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
+**Tested in game** on v2.208, Magnetaris Patch #1 (Steam build 27285103), single player: every landing that is new or moved in 0.3.6,
+on all seven planets, and the whole panel on Prime and Magnetaris. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
 and check it still happens. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever
 language your game is set to.
 
@@ -48,7 +48,7 @@ Full guide: **[gamesomg.com/planet-crafter-teleport-mod](https://gamesomg.com/pl
 |---|---|---|
 | **F7** | (none) | Teleport to the `/tp` line on your clipboard. Nothing copied? A box opens to paste or type one. |
 | **F3** | **View** (Xbox) / **Share** (PlayStation) | **Places**: Save here, My places (saved and recently travelled), Map places (the map's POIs for this planet, nearest first), Return, Settings. |
-| **F10** | (none: set one in Settings) | **Return to previous spot**: back to where you stood before your last teleport. Press it again to swap back (two spots, not a history). |
+| **F10** | (none: set one in Settings) | **Return to previous spot**: back to where you stood before your last teleport. Press it again to swap back (two spots, not a history). After a death it goes to where you died first. |
 
 View / Share is the one controller button the game leaves free while you play, so it's ours by default. Every other
 button already does something in the game, which is why Return has no controller button until you pick one.
@@ -57,6 +57,13 @@ button already does something in the game, which is why Return has no controller
 back · **Tab** moves on · **LB / RB** switch tabs · **X** saves where you stand · **Y** opens a place's actions (rename,
 favourite, Mark found, Show on map, delete, with Undo). A mouse click on a place teleports there; right-click selects
 it without going (Settings → Behaviour → "Selects it" makes a click select instead).
+
+**Back to where you died:** the mod keeps the spot of your last death, per save and planet. Once you're up again, **F10** takes
+you there; so does the top button in Places (View, then A on a controller). With the world set to drop some items, the game
+leaves them in a canister on the ground and you land beside it. Where you can't stand (you fell out of the world, or into
+something that kills) it's the nearest safe ground, and with none around you don't move. Once you've been back, by key or on
+foot, F10 is plain Return again. Nothing is kept in a world that deletes its save on death, and a portal's wreck can only be
+entered through its portal.
 
 **Notes:** the small **+** at the right of a place opens a one-line note (Enter saves, Esc cancels, an empty note is
 deleted); **→** (keyboard) or **D-pad →** opens it too, and a controller picks **Come back later**, **Locked** or **Delete
@@ -93,9 +100,16 @@ backup file (Settings → Data → Export), not a link.
   **Found** drawer at the bottom of Places, under the same headings. Teleporting somewhere never marks it, and
   the mod doesn't know what you picked up. Crate and ore marks stay in the game: the map's link only carries the
   collectibles it tracks (keys, chips, cards, golden crates and so on).
-- **It checks the landing, not the neighbourhood.** Floor and room to stand: yes. Oxygen, toxic water, heat, enemies, or a
+- **Some landings hurt, and they say so.** A find in lava, on hot lava rock, in liquid magnetar or in toxic water often has no
+  spot beside it that isn't. Its row has a red line with how long full health lasts there (about 14 seconds in lava, 28 on
+  hot lava rock), and so does the bar for the picked place. The trip still runs and nothing shields you: land, grab it, get out.
+- **It checks the landing, not the neighbourhood.** Floor and room to stand: yes. Oxygen, toxic air, enemies, or a
   floor that moves after you land: that's still your problem. So, on Magnetaris, are magnetic storms away from a lightning
-  rod, plasma orbs and no-gravity zones. Under water is allowed (you're wearing a space suit).
+  rod and no-gravity zones. Under water is allowed (you're wearing a space suit).
+- **Plasma orbs keep their loot.** An orb throws out anyone who lands in it, so the mod won't put you in one. Empty it with
+  a Plasma collector first: it's gone for good then, and the places inside it work like any other.
+- **Some places open up later.** Flying islands that haven't come down yet, wrecks that haven't floated up: the list shows
+  them from the start, and the mod says so when there's nothing to stand on there yet.
 - **Magnetaris's swapped-in areas.** Most of Magnetaris's areas (the Rift, the Fracture and the Island Archive among them)
   hide land around them while you're inside (the game swaps them in as you enter; where areas overlap, only what all of
   them hide stays hidden). A teleport into one holds you still while it loads, then checks the
@@ -105,7 +119,7 @@ backup file (Settings → Data → Export), not a link.
   on the map, gets only the live check. Landed somewhere wrong? F10.
 - **The panel doesn't pause the game.** Single player or co-op, the world keeps going while Places is open, and you can
   still be hurt.
-- **Co-op:** it moves only you, never another player. Tested as the host. A guest's places are kept per host world (its
+- **Co-op:** it moves only you, never another player, and only your own death counts. Tested as the host. A guest's places are kept per host world (its
   seed), so each host's world has its own list.
 - **Achievements stay on.** The game turns them off only for worlds with Free Craft or Everything Unlocked, mods or not.
 - **Your places are kept per save** in `BepInEx/config/gamesomg.planetcrafter.teleport.places.json`. A new world started

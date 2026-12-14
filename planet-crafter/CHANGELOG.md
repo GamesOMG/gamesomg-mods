@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.3.6
+
+14 December 2026. Tested in game on v2.208, Magnetaris Patch #1 (Steam build 27285103): every new landing and every one that moved, on
+all seven planets, single player.
+
+- **Far fewer places say "no checked landing yet".** 1,102 did in 0.3.5, 634 do now. Most of the gain is on Magnetaris, then
+  Skeo and Humble: crates, lockers, machines, magnetar fruit and water bubbles on flying islands, between the
+  crystal spikes, or hanging over open ground.
+- **Rocks count as the rock you see.** Up close, the game swaps a rock's rough outline for its real shape. The landing check
+  ran before that swap, so ore beside a big rock had "no room to stand", and here and there you arrived on the outline and dropped.
+  The check looks at the real shape now. Landings that were wrong because of it moved by some metres or are
+  gone (see below); every other one from 0.3.5 is where it was.
+- **Places inside a plasma orb.** Some of Magnetaris's best spots sit inside one, and an orb throws you straight back out.
+  Those places have a landing too. While the orb is still there the mod refuses, and says so. Empty the orb with a Plasma
+  collector and the same click takes you in. A `/tp` line into an orb gets the same answer.
+- **Places that open up later.** Some finds, and the ground under them, only arrive as you terraform: islands come down,
+  wrecks float up, rocks clear. Try one too early and you stay where you are, with a line saying it opens up later.
+- **Places that hurt say so.** Some finds lie in lava, on hot lava rock, in liquid magnetar or in toxic water, and so does the
+  spot beside them. Each of those rows has a red line now, like "In lava: about 14 s": that's how long full health lasts there.
+  The bar for the picked place says it too, and so does the line you get on arrival. The trip still runs, so know your way out
+  before you click.
+- **Look up.** When a place hangs well above its landing, or lies well below it, the line you get on arrival says how far.
+- **634 places still have no landing.** They sit inside solid rock, over nothing you could stand on, or the only spot looked like
+  the inside of a rock. **53 of them had one in 0.3.5.** We tried 34 of those spots again and all 34 failed: the mod turned us
+  away, or we dropped. At the other 19 the rock beside you takes its real shape when you arrive, and we have no spot there we can
+  vouch for. Their rows say "no checked landing yet" now.
+- **Back to where you died.** Die, and the mod keeps the spot. Back on your feet, a line says "Press F10 to go back to where you
+  died" (your Return key, whatever it is), and the same thing is the top button in Places, controller included. If the game left
+  your things in a canister you land beside it, facing it. Fell somewhere you can't stand? The nearest safe ground. There isn't
+  any? You stay where you are, and it says so.
+  - It's kept, per save and planet, until you've been back (walking there counts) or die again. Your Return spot isn't touched:
+    the Return button still goes there, and F10 does too once you've been back.
+  - A world set to delete the save when you die shows nothing. Die inside a portal's wreck and the portal is the only way back
+    in: the mod says that instead. In co-op it's only ever your own death.
+- **No more cut-off names.** "Amber Dead Forest to Mycellium Cave: mushrooms disappear" used to stop about halfway, with no sign
+  there was more. A long name goes on over a second line now: in the list, the Found drawer, the bar for the picked place and the
+  Return button, at every text size. Your notes do the same. Short names look as they did.
+- **A menu in the way is named.** Open one while a trip is loading and the trip stops, as before. The line says to close the menu
+  now, instead of "the player or world changed".
+
 ## 0.3.5
 
 10 December 2026. For **Magnetaris Patch #1** (v2.208). Tested in game on that update: Prime and Magnetaris.

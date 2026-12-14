@@ -21,9 +21,10 @@ namespace GamesOMG.PlanetCrafterTeleport
         public static bool Available => Registered != null;
 
         // the game's registered switches now (a copy); empty when the field is gone or the set is not made yet
-        public static List<IFarSwitch> Now()
+        public static List<IFarSwitch> Now(bool rocks = true)
         {
             var list = new List<IFarSwitch>();
+            if (rocks) RockShapes.AddTo(list);   // 0.3.6: the rocks that change shape by distance go with them
             if (Registered == null) return list;
             if (!(Registered.GetValue(null) is IEnumerable set)) return list;
             foreach (var o in set)

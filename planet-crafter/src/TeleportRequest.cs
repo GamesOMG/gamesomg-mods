@@ -14,14 +14,18 @@ namespace GamesOMG.PlanetCrafterTeleport
         // 0.2.5: a POI landing out on the far ring (16-30 m, the last resort of the landing search) says how far it set you
         // down from the place: ", 24 m from it". Null for every other landing and for a copied line.
         public readonly string Away;
+        // 0.3.6: a place that only turns up (or only comes to rest) as the planet is terraformed, and the ground at it with it:
+        // a landing check that finds nothing there says so (land.later). Never set for a copied line.
+        public readonly bool Later;
 
-        public TeleportRequest(float x, float y, float z, bool automaticHeight, string away = null)
+        public TeleportRequest(float x, float y, float z, bool automaticHeight, string away = null, bool later = false)
         {
             X = x;
             Y = y;
             Z = z;
             AutomaticHeight = automaticHeight;
             Away = away;
+            Later = later;
         }
 
         public static bool TryParse(string text, out TeleportRequest request) => Parse(text, out request, out _);

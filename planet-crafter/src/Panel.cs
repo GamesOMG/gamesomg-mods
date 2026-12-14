@@ -14,6 +14,8 @@
 // box (InputHold): the world is NOT paused, and in co-op the game goes on around you (Help says so).
 // 0.3.2 (player feedback 2026-11-21 08:19, "we can do it now" 08:33): narrower (360 at 1080p, 0.2.6 was 380, 0.3.0 420), compact by
 // default, one click teleports again (right-click selects), and every place row has a + for a short note of your own.
+// 0.3.6: no name is ever cut: a long one goes on over a second line (RowFit), in the rows, the headings, the Found drawer,
+// the bar for the picked place and the Return button. Where you last died has the top button till you've been back.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,6 +30,7 @@ namespace GamesOMG.PlanetCrafterTeleport
     {
         void Go(TeleportRequest request, string label);   // closes the panel, then the checked teleport path
         void GoBack();
+        void GoToDeath();                                 // 0.3.6: back to where you last died on this planet
         bool Busy { get; }
         string Binding(string action);
         string SetBinding(string action, string path);    // null when set, else why not (another of our actions, or 0.3.3 the game's own)
@@ -176,7 +179,8 @@ namespace GamesOMG.PlanetCrafterTeleport
                 note = null;
             }
             if (note != null) Say(note, noteBad);
-            if (string.IsNullOrEmpty(nav.Focus) || dlg == Dlg.None && view == View.Places && !nav.Focus.StartsWith("r", StringComparison.Ordinal)) nav.Set("a:clip");
+            if (dlg == Dlg.None && view == View.Places && Store.Death(world) != null) nav.Set("a:death");   // 0.3.6: one press from there
+            else if (string.IsNullOrEmpty(nav.Focus) || dlg == Dlg.None && view == View.Places && !nav.Focus.StartsWith("r", StringComparison.Ordinal)) nav.Set("a:clip");
             nav.Visible = input.UsingPad;
             host.Opened("Panel opened on " + world + ": " + Store.For(world).Saved.Count + " places, " + Store.For(world).Recent.Count + " recent.");
             return true;
@@ -702,14 +706,14 @@ namespace GamesOMG.PlanetCrafterTeleport
                 searchUsed = search ?? "";
             }
             float s = theme.S, margin = theme.Px(16);
-            float width = Mathf.Min(Mathf.Round(360 * s), Screen.width - margin * 2);   // 0.3.2: 360 (0.2.6 380, 0.3.0 420)
+            float width = Mathf.Min(Mathf.Round(RowFit.PanelWidth * s), Screen.width - margin * 2);   // 0.3.2: 360 (0.2.6 380, 0.3.0 420)
             float eased = 1f - (1f - slide) * (1f - slide);
             float hidden = (1 - eased) * (width + margin);
             float x = look.Left() ? margin - hidden : Screen.width - width - margin + hidden;
             var area = new Rect(x, margin, width, Screen.height - margin * 2);
             theme.Plate(area, Theme.A(Theme.Panel, theme.Opacity), theme.Px(14));
             theme.Fill(new Rect(area.x + theme.Px(14), area.y, area.width - theme.Px(28), Mathf.Max(2, theme.Px(2.5f))), Theme.Orange);
-            var inner = new Rect(area.x + theme.Px(16), area.y + theme.Px(14), area.width - theme.Px(32), area.height - theme.Px(28));
+            var inner = new Rect(area.x + theme.Px(RowFit.PanelPad), area.y + theme.Px(14), area.width - theme.Px(RowFit.PanelPad * 2), area.height - theme.Px(28));
             innerWidth = inner.width;
             GUILayout.BeginArea(inner);
             Header();
@@ -770,10 +774,34 @@ namespace GamesOMG.PlanetCrafterTeleport
             GUILayout.Label(text, style, opts);
         }
 
+        // ── 0.3.6: how wide a text is in a style, how high one line of it is, and how much of the panel a list row has ──
+        private readonly GUIContent measured = new GUIContent();
+        private Func<string, float> WidthIn(GUIStyle style, bool strong = false)
+        {
+            style.font = theme.FontFor("", strong);
+            return text => { measured.text = text; return style.CalcSize(measured).x; };
+        }
+        private float LineOf(GUIStyle style) { measured.text = "Ag"; return Mathf.Ceil(style.CalcSize(measured).y); }
+        // always as if the scroll bar were there: a row's lines must not depend on whether the list is long enough for one
+        private float RowWidth { get { var bar = GUI.skin.verticalScrollbar; return innerWidth - bar.fixedWidth - bar.margin.left; } }
+        // the key label on the focused row ("Enter"): the name keeps clear of it
+        private string GoKey => input.UsingPad ? KeyCheck.Label("<Gamepad>/buttonSouth", input.PlayStation) : "Enter";
+        private float GoKeyWidth => WidthIn(theme.Key, true)(GoKey) + theme.Px(4);
+
         // a button: kind 0 = plain, 1 = primary (orange), 2 = danger, 3 = ghost (no plate until hover)
-        private bool Button(string id, string label, Icon? icon, int kind, Action act, float width = -1, bool enabled = true, string sub = null)
+        private bool Button(string id, string label, Icon? icon, int kind, Action act, float width = -1, bool enabled = true, string sub = null, bool wholeLabel = false)
         {
             float h = sub != null ? theme.ButtonSubH : theme.ButtonH;
+            // 0.3.6: a label with a place's name in it is never cut: the button grows by a line instead
+            List<string> lines = null;
+            float lineH = 0;
+            if (wholeLabel)
+            {
+                var ls = kind == 1 || kind == 2 ? theme.TextStrong : theme.Text;
+                lines = RowFit.Lines(label, WidthIn(ls, kind == 1), (width > 0 ? width : innerWidth) - theme.Px(10) * 2 - (icon.HasValue ? theme.Px(18) + theme.Px(8) : 0));
+                lineH = LineOf(ls);
+                h += (lines.Count - 1) * lineH;
+            }
             var r = width > 0 ? GUILayoutUtility.GetRect(width, h, GUILayout.Width(width)) : GUILayoutUtility.GetRect(10, h, GUILayout.ExpandWidth(true));
             if (enabled) Reg(id, act);
             bool hover = enabled && r.Contains(Event.current.mousePosition);
@@ -789,6 +817,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             float iconSize = theme.Px(18), pad = theme.Px(10);
             style.font = theme.FontFor(label, kind == 1);
             var size = style.CalcSize(new GUIContent(label));
+            if (lines != null && lines.Count > 1) { var wide = WidthIn(style, kind == 1); size.x = 0; foreach (var line in lines) size.x = Mathf.Max(size.x, wide(line)); }
             float total = Mathf.Min(r.width - pad * 2, size.x + (icon.HasValue ? iconSize + theme.Px(8) : 0));
             float cx = r.x + (r.width - total) / 2;
             if (icon.HasValue)
@@ -798,13 +827,23 @@ namespace GamesOMG.PlanetCrafterTeleport
             }
             var tr = new Rect(cx, sub != null ? r.y + theme.Px(theme.Compact ? 2 : 4) : r.y, r.xMax - pad - cx, sub != null ? theme.Px(22) : r.height);
             style.alignment = TextAnchor.MiddleLeft;
-            GUI.Label(tr, label, style);
+            float more = 0;
+            if (lines == null || lines.Count == 1) GUI.Label(tr, label, style);
+            else
+            {
+                more = (lines.Count - 1) * lineH;
+                float top = sub != null ? tr.y + (tr.height - lineH) / 2 : r.y + (r.height - lines.Count * lineH) / 2;
+                for (int i = 0; i < lines.Count; i++) GUI.Label(new Rect(tr.x, top + i * lineH, tr.width, lineH), lines[i], style);
+            }
             style.normal.textColor = old;
             if (sub != null)
             {
-                var sr = new Rect(r.x + pad, r.y + theme.Px(theme.Compact ? 23 : 25), r.width - pad * 2, theme.Px(16));
+                var sr = new Rect(r.x + pad, r.y + more + theme.Px(theme.Compact ? 23 : 25), r.width - pad * 2, theme.Px(16));
                 theme.Small.alignment = TextAnchor.MiddleCenter;
+                var was = theme.Small.normal.textColor;
+                if (enabled && (kind == 1 || kind == 2)) theme.Small.normal.textColor = ink;   // grey on orange can't be read
                 Text(sr, sub, theme.Small);
+                theme.Small.normal.textColor = was;
                 theme.Small.alignment = TextAnchor.UpperLeft;
             }
             Ring(id, r, theme.Px(8));
@@ -878,6 +917,14 @@ namespace GamesOMG.PlanetCrafterTeleport
         // ── the Places view ──
         private void DrawPlaces()
         {
+            // 0.3.6: you died on this planet and haven't been back: the first thing here, whatever the list below shows
+            bool died = Store.Death(world) != null;
+            string key = KeyCheck.Empty(host.Binding(ActReturn)) ? null : KeyCheck.Label(host.Binding(ActReturn));
+            if (died)
+            {
+                Button("a:death", L.T("act.toDeath"), Icon.Return, 1, host.GoToDeath, -1, !host.Busy, key != null ? L.T("death.key", key) : null);
+                GUILayout.Space(theme.Px(8));
+            }
             // main actions
             GUILayout.BeginHorizontal();
             Button("a:clip", L.T("act.fromClipboard"), Icon.Clipboard, 0, FromClipboard);
@@ -888,7 +935,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             var back = Store.Back(world);
             string to = back == null ? null : back.Name.Length > 0 ? back.Name : Mathf.RoundToInt(back.X) + ", " + Mathf.RoundToInt(back.Z);
             Button("a:return", back == null ? L.T("act.return") : L.T("act.returnTo", to), Icon.Return, 0, host.GoBack, -1, back != null,
-                back == null ? L.T("return.none") : L.T("return.swaps", KeyCheck.Label(host.Binding(ActReturn))));
+                back == null ? L.T("return.none") : died || key == null ? L.T("return.swapsNoKey") : L.T("return.swaps", key), true);
             GUILayout.Space(theme.Px(12));
 
             // My places | Map places
@@ -1031,7 +1078,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                     foreach (var p in rest)
                     {
                         if (p.Group != g) continue;
-                        if (!any && g.Length > 0) LayoutText(g, theme.Small);
+                        if (!any && g.Length > 0) LayoutText(g, theme.SmallWrap);
                         any = true;
                         PlaceRow(p, me, false);
                     }
@@ -1061,14 +1108,29 @@ namespace GamesOMG.PlanetCrafterTeleport
         // hand), never set by arriving. 0.3.2: the + opens a one-line note box under the name (Right / D-pad right too); a
         // noted row shows its note under the name in yellow, with a yellow edge, so it stands out while you scroll.
         private void Row(string id, object item, string name, string meta, Icon? icon, Color iconTint, bool selected, bool muted, bool canGo,
-            float indent, Action go, Action left = null, Action right = null, string foundId = null, bool found = false, bool noteable = true, string metaTail = null)
+            float indent, Action go, Action left = null, Action right = null, string foundId = null, bool found = false, bool noteable = true, string metaTail = null, string danger = null)
         {
-            float h = theme.Row;
+            // 0.3.6: the lines first (RowFit): a row is as high as its name needs, one line for nearly all of them
+            var ns = muted ? theme.RowNameMuted : theme.RowName;
+            float room = RowFit.NameRoom(theme.Px, RowWidth, indent, foundId != null, noteable, theme.Compact);
+            bool ownLine = !theme.Compact && !string.IsNullOrEmpty(meta);
+            var say = ownLine ? RowFit.Comfortable(name, meta, metaTail, WidthIn(ns, !muted), WidthIn(theme.Meta), room)
+                : RowFit.Compact(name, meta, metaTail, WidthIn(ns, !muted), WidthIn(theme.Meta), room, theme.Px(8), canGo ? GoKeyWidth : 0);
+            float lineH = LineOf(ns), metaH = LineOf(theme.Meta);
+            int extra = say.Name.Count - 1;
+            float h = theme.Row + (ownLine ? extra * lineH : 0);
+            if (!ownLine && (extra > 0 || say.MetaBelow)) h = Mathf.Max(theme.Row, say.Name.Count * lineH + (say.MetaBelow ? metaH + theme.Px(1) : 0) + theme.Px(12));
             string note = noteable ? NoteOf(item) ?? "" : "";
             bool editing = noteable && noteRow == id;
             bool hasNote = note.Length > 0 && !editing;
+            var noteLines = hasNote ? RowFit.Lines(note, WidthIn(theme.NoteText), room - theme.Px(16)) : null;
+            float noteH = theme.Px(15);
             float chipH = theme.Px(26);
-            float total = h + (editing ? theme.Field.fixedHeight + chipH + theme.Px(12) : hasNote ? theme.Px(13) : 0);
+            // 0.3.6: what hurts at the landing, whole, on a line of its own under the name
+            var dangerLines = danger != null ? RowFit.Lines(danger, WidthIn(theme.Warning), room - theme.Px(16)) : null;
+            float dangerH = danger != null ? dangerLines.Count * theme.Px(15) + theme.Px(2) : 0, rowH = h;
+            h += dangerH;
+            float total = h + (editing ? theme.Field.fixedHeight + chipH + theme.Px(12) : hasNote ? theme.Px(13) + (noteLines.Count - 1) * noteH : 0);
             var r = GUILayoutUtility.GetRect(10, total, GUILayout.ExpandWidth(true));
             var ev = Event.current;
             if (layoutPass) rowItems[id] = item;
@@ -1081,7 +1143,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             else if (hasNote) theme.Plate(r, Theme.A(Theme.Note, .07f), theme.Px(8));
             if (hasNote && !selected) theme.Fill(new Rect(r.x, r.y + theme.Px(5), theme.Px(3), r.height - theme.Px(10)), Theme.Note);
             float rightEdge = noteable ? r.xMax - theme.Px(30) : r.xMax;   // the + sits beyond this
-            float x = r.x + theme.Px(10) + indent;
+            float x = r.x + theme.Px(10) + indent;   // where the name starts: RowFit.NameLeft, worked up to below
             float iz = theme.Px(16);
             if (foundId != null)
             {
@@ -1106,40 +1168,50 @@ namespace GamesOMG.PlanetCrafterTeleport
                 theme.Plate(new Rect(x + (iz - d) / 2, r.y + (h - d) / 2, d, d), iconTint, d / 2);
                 x += iz + theme.Px(10);
             }
-            // 0.3.1: a found place is not dimmed; it has moved to the Found drawer, and its green tick says so
-            var ns = muted ? theme.RowNameMuted : theme.RowName;
-            bool twoLines = !theme.Compact && !string.IsNullOrEmpty(meta);
-            if (twoLines)
+            if (danger != null)
             {
-                Text(new Rect(x, r.y + theme.Px(4), rightEdge - x - theme.Px(8), theme.Px(22)), name, ns, !muted);
-                Text(new Rect(x, r.y + theme.Px(23), rightEdge - x - theme.Px(8), theme.Px(17)), RowMeta.Join(meta, metaTail), theme.Meta);
+                theme.DrawIcon(new Rect(x, r.y + rowH - theme.Px(5), theme.Px(12), theme.Px(12)), Icon.Warn, Theme.BadText);
+                theme.Warning.alignment = TextAnchor.MiddleLeft;
+                for (int i = 0; i < dangerLines.Count; i++)
+                    Text(new Rect(x + theme.Px(16), r.y + rowH - theme.Px(7) + i * theme.Px(15), rightEdge - x - theme.Px(16), theme.Px(16)), dangerLines[i], theme.Warning);
+                h = rowH;   // name and grey line keep the place they have in any other row
+            }
+            // 0.3.1: a found place is not dimmed; it has moved to the Found drawer, and its green tick says so
+            float keyY = r.y + theme.Px(3);   // the focused row's key label sits on the grey line's height, never on the name
+            if (ownLine)
+            {
+                for (int i = 0; i < say.Name.Count; i++)
+                    Text(new Rect(x, r.y + theme.Px(4) + i * lineH, rightEdge - x, i == extra ? theme.Px(22) : lineH), say.Name[i], ns, !muted);
+                var mr = new Rect(x, r.y + theme.Px(23) + extra * lineH, rightEdge - x, theme.Px(17));
+                Text(mr, say.Meta, theme.Meta);
+                keyY = mr.y;
             }
             else
             {
-                float mw = 0, maxMeta = (rightEdge - x) * .55f;
-                if (!string.IsNullOrEmpty(meta))
-                {
-                    theme.Meta.font = theme.FontFor(meta, false);
-                    // 0.3.3: "Storage crates · 115 m · 26 m below you" loses the height first, then "Storage crates · "
-                    meta = RowMeta.Fit(meta, metaTail, m => theme.Meta.CalcSize(new GUIContent(m)).x, maxMeta);
-                    mw = Mathf.Min(theme.Meta.CalcSize(new GUIContent(meta)).x, maxMeta);
-                }
+                // one line: name left, grey line right. More: each whole, the grey line beside the last or under it
+                bool one = extra == 0 && !say.MetaBelow;
+                float top = one ? r.y : r.y + (h - say.Name.Count * lineH - (say.MetaBelow ? metaH + theme.Px(1) : 0)) / 2, each = one ? h : lineH;
+                float mw = say.Meta.Length > 0 ? WidthIn(theme.Meta)(say.Meta) : 0;
                 ns.alignment = TextAnchor.MiddleLeft;
-                Text(new Rect(x, r.y, rightEdge - x - mw - theme.Px(12), h), name, ns, !muted);
+                for (int i = 0; i < say.Name.Count; i++)
+                    Text(new Rect(x, top + i * each, rightEdge - x - (i == extra && !say.MetaBelow && mw > 0 ? mw + theme.Px(4) + theme.Px(8) : 0), each), say.Name[i], ns, !muted);
                 ns.alignment = TextAnchor.UpperLeft;
-                if (mw > 0) { theme.Meta.alignment = TextAnchor.MiddleRight; Text(new Rect(rightEdge - mw - theme.Px(4), r.y, mw, h), meta, theme.Meta); theme.Meta.alignment = TextAnchor.UpperLeft; }
+                var mr = say.MetaBelow ? new Rect(rightEdge - mw - theme.Px(4), top + say.Name.Count * each + theme.Px(1), mw, metaH)
+                    : new Rect(rightEdge - mw - theme.Px(4), top + extra * each, mw, each);
+                if (mw > 0) { theme.Meta.alignment = TextAnchor.MiddleRight; Text(mr, say.Meta, theme.Meta); theme.Meta.alignment = TextAnchor.UpperLeft; }
+                if (!one) keyY = mr.y + (mr.height - theme.Px(16)) / 2;
             }
-            if (nav.Visible && nav.Is(id) && canGo && ev.type == EventType.Repaint)
+            if (nav.Visible && nav.Is(id) && canGo && say.KeyFits && ev.type == EventType.Repaint)
             {
                 // the focused row says what Enter / A does
-                string hint = input.UsingPad ? KeyCheck.Label("<Gamepad>/buttonSouth", input.PlayStation) : "Enter";
+                string hint = GoKey;
                 var hs = theme.Key;
-                hs.font = theme.FontFor(hint, true);
-                float hw = hs.CalcSize(new GUIContent(hint)).x + theme.Px(4);
-                var hr = new Rect(rightEdge - hw - theme.Px(4), r.y + theme.Px(3), hw, theme.Px(16));
+                float hw = GoKeyWidth;
+                var hr = new Rect(rightEdge - hw - theme.Px(4), keyY, hw, theme.Px(16));
                 theme.Plate(hr, Theme.A(Theme.Blue, .25f), theme.Px(4));
                 GUI.Label(hr, hint, hs);
             }
+            h = rowH + dangerH;
             Ring(id, new Rect(r.x, r.y, r.width, h), theme.Px(8));
             if (noteable)
             {
@@ -1163,10 +1235,10 @@ namespace GamesOMG.PlanetCrafterTeleport
             if (hasNote)
             {
                 // the note, under the name: click it to change it
-                var nr = new Rect(x, r.y + h - theme.Px(5), rightEdge - x - theme.Px(4), theme.Px(16));
+                var nr = new Rect(x, r.y + h - theme.Px(5), rightEdge - x - theme.Px(4), theme.Px(16) + (noteLines.Count - 1) * noteH);
                 theme.DrawIcon(new Rect(nr.x, nr.y + theme.Px(2), theme.Px(12), theme.Px(12)), Icon.Pencil, Theme.Note);
                 theme.NoteText.alignment = TextAnchor.MiddleLeft;
-                Text(new Rect(nr.x + theme.Px(16), nr.y, nr.width - theme.Px(16), nr.height), note, theme.NoteText);
+                for (int i = 0; i < noteLines.Count; i++) Text(new Rect(nr.x + theme.Px(16), nr.y + i * noteH, nr.width - theme.Px(16), theme.Px(16)), noteLines[i], theme.NoteText);
                 if (GUI.Button(nr, GUIContent.none, GUIStyle.none)) { nav.Set(id); pending = openNote; }
             }
             if (editing) NoteBox(new Rect(x - theme.Px(4), r.y + h, r.xMax - x - theme.Px(4), total - h), note);
@@ -1233,7 +1305,15 @@ namespace GamesOMG.PlanetCrafterTeleport
         // a group / layer header in the Map places tree: a chevron, the name, a count; Left folds, Right opens
         private void FoldRow(string id, string label, bool open, string count, float indent, Action toggle, bool strong, Action tick = null, bool on = false)
         {
+            var st = strong ? theme.Head : theme.Text;
+            float iz = theme.Px(14);
+            // 0.3.6: a layer's name whole, as a place's is (RowFit)
+            var say = RowFit.Compact(strong ? label.ToUpperInvariant() : label, count, null, WidthIn(st, strong), WidthIn(theme.Meta),
+                RowFit.HeadRoom(theme.Px, RowWidth, indent, tick != null), theme.Px(6), 0);
+            float lineH = LineOf(st), metaH = LineOf(theme.Meta);
+            int extra = say.Name.Count - 1;
             float h = Mathf.Round((theme.Compact ? 30 : 36) * theme.S);
+            if (extra > 0 || say.MetaBelow) h = Mathf.Max(h, say.Name.Count * lineH + (say.MetaBelow ? metaH : 0) + theme.Px(10));
             var r = GUILayoutUtility.GetRect(10, h, GUILayout.ExpandWidth(true));
             Reg(id, toggle, open ? toggle : null, open ? null : toggle);
             bool hover = r.Contains(Event.current.mousePosition);
@@ -1251,16 +1331,21 @@ namespace GamesOMG.PlanetCrafterTeleport
                 if (GUI.Button(box, GUIContent.none, GUIStyle.none)) { nav.Set(tid); pending = tick; }
                 x += theme.Px(30);
             }
-            float iz = theme.Px(14);
             theme.DrawIcon(new Rect(x, r.y + (h - iz) / 2, iz, iz), open ? Icon.ChevronDown : Icon.ChevronRight, Theme.Muted);
             x += iz + theme.Px(8);
-            var st = strong ? theme.Head : theme.Text;
             st.alignment = TextAnchor.MiddleLeft;
-            float cw = 0;
-            if (!string.IsNullOrEmpty(count)) { theme.Meta.font = theme.FontFor(count, false); cw = theme.Meta.CalcSize(new GUIContent(count)).x; }
-            Text(new Rect(x, r.y, r.xMax - x - cw - theme.Px(16), h), strong ? label.ToUpperInvariant() : label, st, strong);
+            float cw = say.Meta.Length > 0 ? WidthIn(theme.Meta)(say.Meta) : 0;
+            bool one = extra == 0 && !say.MetaBelow;
+            float each = one ? h : lineH, top = one ? r.y : r.y + (h - say.Name.Count * lineH - (say.MetaBelow ? metaH : 0)) / 2;
+            for (int i = 0; i < say.Name.Count; i++)
+                Text(new Rect(x, top + i * each, r.xMax - x - (i == extra && !say.MetaBelow && cw > 0 ? cw + theme.Px(10) + theme.Px(6) : theme.Px(4)), each), say.Name[i], st, strong);
             st.alignment = TextAnchor.UpperLeft;
-            if (cw > 0) { theme.Meta.alignment = TextAnchor.MiddleRight; Text(new Rect(r.xMax - cw - theme.Px(10), r.y, cw, h), count, theme.Meta); theme.Meta.alignment = TextAnchor.UpperLeft; }
+            if (cw > 0)
+            {
+                theme.Meta.alignment = TextAnchor.MiddleRight;
+                Text(new Rect(r.xMax - cw - theme.Px(10), say.MetaBelow ? top + say.Name.Count * each : top + extra * each, cw, say.MetaBelow ? metaH : each), say.Meta, theme.Meta);
+                theme.Meta.alignment = TextAnchor.UpperLeft;
+            }
             Ring(id, r, theme.Px(8));
             var hit = tick != null ? new Rect(r.x + theme.Px(38) + indent, r.y, r.width - theme.Px(38) - indent, r.height) : r;
             Hit(id, hit, toggle);
@@ -1313,7 +1398,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                         string meta = p.HasLanding ? Meta(p.LX, p.LZ, p.LY, me, r.Depth >= 2 ? null : cat.Name, RowMeta.Underground(name, cat.Name), out tail) : L.T("poi.noLandingShort");
                         string kind = r.InFound ? "d" : r.Depth == 0 ? "f" : r.Depth == 1 ? "n" : "l";
                         Row(RowId(p, kind), p, name, meta, null, Theme.Faint, selPoi == p, !p.HasLanding, p.HasLanding,
-                            theme.Px(r.Depth == 3 ? 42 : r.Depth == 2 ? 30 : r.Depth == 1 ? 12 : 0), () => host.Go(p.Landing, name), null, null, cat.Findable ? p.Id : null, found, metaTail: tail);
+                            theme.Px(RowFit.Indent(r.Depth)), () => host.Go(p.Landing, name), null, null, cat.Findable ? p.Id : null, found, metaTail: tail, danger: p.HasLanding ? Danger.Row(p.Harm) : null);
                         break;
                     }
                     case RowKind.More:
@@ -1350,7 +1435,8 @@ namespace GamesOMG.PlanetCrafterTeleport
             GUILayout.Space(theme.Px(8));
             theme.Fill(GUILayoutUtility.GetRect(10, 1, GUILayout.ExpandWidth(true)), Theme.Line);
             GUILayout.Space(theme.Px(8));
-            LayoutText(name, theme.TextStrong, true);
+            foreach (var line in RowFit.Lines(name, WidthIn(theme.TextStrong, true), innerWidth)) LayoutText(line, theme.TextStrong, true);
+            if (selPlace == null && selPoi != null && selPoi.HasLanding && selPoi.Harm != 0) LayoutText(Danger.Bar(selPoi.Harm), theme.StatusBad);
             GUILayout.Space(theme.Px(6));
             bool canGo = selPlace != null || selPoi != null && selPoi.HasLanding;
             GUILayout.BeginHorizontal();
@@ -1802,7 +1888,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             GUILayout.Space(theme.Px(6));
             LayoutText(L.T("help.startModded"), theme.Wrap);
             Heading(L.T("help.honestHead"));
-            foreach (var k in new[] { "help.notPaused", "help.samePlanet", "help.tilde", "help.transfer", "help.found", "help.landing", "help.noNetwork" })
+            foreach (var k in new[] { "help.death", "help.notPaused", "help.samePlanet", "help.tilde", "help.transfer", "help.found", "help.landing", "help.noNetwork" })
             {
                 LayoutText("• " + L.T(k), theme.SmallWrap);
                 GUILayout.Space(theme.Px(3));

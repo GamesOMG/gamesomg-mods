@@ -140,8 +140,8 @@ namespace GamesOMG.PlanetCrafterTeleport
         }
 
         // Merge (the default): add what's new, union the found marks, a favourite stays a favourite; conflicts keep yours.
-        // Replace (only when chosen): the destination save becomes exactly the source save. Recently travelled and the Return
-        // spot are history: a merge leaves yours, a replace takes theirs.
+        // Replace (only when chosen): the destination save becomes exactly the source save. Recently travelled, the Return
+        // spot and where you last died (0.3.6) are history: a merge leaves yours, a replace takes theirs.
         public static void Apply(ImportPlan plan, PlaceStore into, bool replace)
         {
             if (replace)
@@ -178,6 +178,8 @@ namespace GamesOMG.PlanetCrafterTeleport
         {
             var c = new SaveData { Seed = s.Seed };
             if (s.Back != null) c.Back = new BackSpot { World = s.Back.World, Name = s.Back.Name, X = s.Back.X, Y = s.Back.Y, Z = s.Back.Z };
+            var d = s.Death;
+            if (d != null) c.Death = new DeathSpot { World = d.World, X = d.X, Y = d.Y, Z = d.Z, HasThings = d.HasThings, TX = d.TX, TY = d.TY, TZ = d.TZ };
             foreach (var kv in s.Planets)
             {
                 var p = new PlanetPlaces();

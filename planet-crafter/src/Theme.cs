@@ -130,7 +130,7 @@ namespace GamesOMG.PlanetCrafterTeleport
         }
 
         // ── styles, rebuilt when the scale or a look setting changes ──
-        public GUIStyle Title, Sub, Text, TextStrong, Small, SmallWrap, Head, Meta, Button, Primary, Ghost, Tab, TabOn, Field, Placeholder,
+        public GUIStyle Warning, Title, Sub, Text, TextStrong, Small, SmallWrap, Head, Meta, Button, Primary, Ghost, Tab, TabOn, Field, Placeholder,
             RowName, RowNameMuted, NoteText, Status, StatusBad, Prompt, Key, Danger, Wrap;
         private float builtFor = -1;
         private bool builtCompact;
@@ -161,6 +161,7 @@ namespace GamesOMG.PlanetCrafterTeleport
             RowName = Style(15f, Ink, false);   // 0.3.2: regular weight, as 0.2.6's rows
             RowNameMuted = Style(15f, Muted, false);   // 0.3.3: was Faint, 3.1:1
             NoteText = Style(12.5f, Note, false);
+            Warning = Style(12.5f, BadText, false);
             Status = Style(13f, Good, false, true);
             StatusBad = Style(13f, BadText, false, true);
             Prompt = Style(12f, Muted, false);

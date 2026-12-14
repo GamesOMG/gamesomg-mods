@@ -11,6 +11,7 @@ namespace GamesOMG.PlanetCrafterTeleport
     {
         public float GroundY, NormalY;
         public Collider Ground, Blocker;
+        public bool Inside;   // 0.3.6: the blocker is a hollow rock the spot is in, not something it touches
         // 0.3.2: what the check met, for the log line on a refusal: the ray, every hit it passed (and why), the ground, the
         // blocker. Names, scenes, layers and heights only.
         public string Trace;
@@ -73,8 +74,49 @@ namespace GamesOMG.PlanetCrafterTeleport
                 + ", scene '" + c.gameObject.scene.name + "'" + (c.enabled ? "" : ", disabled") + "]";
         }
 
+        // a trigger whose ConstantForceArea pushes away from its own centre (the plasma orbs; lifts and geysers push one way
+        // and are left alone). By name and reflection: the game before Magnetaris has no such type.
+        private static bool IsPlasmaOrb(Collider trigger)
+        {
+            var area = trigger.GetComponent("ConstantForceArea");
+            if (area == null) return false;
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var fromCentre = area.GetType().GetField("_directionalFromCenterForce", any);
+            var force = area.GetType().GetField("_force", any);
+            return fromCentre != null && fromCentre.GetValue(area) is bool outward && outward
+                && (force == null || !(force.GetValue(area) is float f) || f > 0);
+        }
+
         private static bool Leaving(Collider c, ICollection<int> leaving) =>
             leaving != null && leaving.Count > 0 && c != null && leaving.Contains(c.gameObject.scene.handle);
+
+        // 0.3.6, the way back to where you died (DeathGround.cs): what the check below counts as solid for the player
+        internal static bool Solid(PlayerMainController player, Collider c, ICollection<int> leaving)
+        {
+            if (c == null || c.isTrigger || OwnCollider(player, c) || Leaving(c, leaving) || c.GetComponentInParent<WaterVolume>() != null) return false;
+            var body = player.GetComponent<CharacterController>();
+            return body == null || !TryContact(body, c, out bool contact) || contact;
+        }
+
+        // would standing there hurt you: inside one of the game's damage zones (lava, acid, a drop that kills)
+        internal static bool Hurts(PlayerMainController player, Vector3 at) => Hurts(player, at, out _, out _);
+
+        // and how much: the zone that takes the most per second
+        internal static bool Hurts(PlayerMainController player, Vector3 at, out float bite, out float every)
+        {
+            bite = every = 0;
+            bool hurts = false;
+            var box = PocketScan.Capsule(player, at);
+            var low = new Vector3(box.MinX, box.MinY, box.MinZ);
+            var high = new Vector3(box.MaxX, box.MaxY, box.MaxZ);
+            foreach (var c in Physics.OverlapBox((low + high) / 2, (high - low) / 2, Quaternion.identity, ~0, QueryTriggerInteraction.Collide))
+                if (c != null && c.isTrigger && c.TryGetComponent<DamageZone>(out var zone) && zone.enabled && (zone.damagePerHit > 0 || zone.instantDeath))
+                {
+                    hurts = true;
+                    if (zone.damageHitInterval > 0 && (every <= 0 || zone.damagePerHit / zone.damageHitInterval > bite / every)) { bite = zone.damagePerHit; every = zone.damageHitInterval; }
+                }
+            return hurts;
+        }
 
         private static string F(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -174,7 +216,16 @@ namespace GamesOMG.PlanetCrafterTeleport
                 // Water around the standing spot is fine (the suit has air). WaterHandler is a
                 // render/energy query and may ignore static water volumes, so the volume itself is what is read.
                 if (collider.GetComponentInParent<WaterVolume>() != null) continue;
-                if (collider.isTrigger) continue;
+                if (collider.isTrigger)
+                {
+                    // 0.3.6: a plasma orb (Magnetaris) still there throws out whoever lands in it. Emptied, the game switches
+                    // it off for good, and the spot is a landing like any other.
+                    if (!IsPlasmaOrb(collider)) continue;
+                    trace.Append("; standing capsule at y " + F(destination.y) + " inside the plasma orb " + Where(collider));
+                    probe.Blocker = collider;
+                    reason = L.T("land.orb");
+                    return false;
+                }
                 if (!TryContact(body, collider, out bool contact) || contact)
                 {
                     trace.Append("; standing capsule at y " + F(destination.y) + " blocked by " + Where(collider));
@@ -182,6 +233,16 @@ namespace GamesOMG.PlanetCrafterTeleport
                     reason = L.T("land.noRoom");
                     return false;
                 }
+            }
+            // 0.3.6: the rocks near the landing have their own drawn shape now (RockShapes), and that is hollow
+            var around = RockShapes.Around(player, leaving, center, top);
+            if (around != null)
+            {
+                trace.Append("; standing capsule at y " + F(destination.y) + " inside the rock " + Where(around));
+                probe.Blocker = around;
+                probe.Inside = true;
+                reason = L.T("land.noRoom");
+                return false;
             }
             return true;
         }
