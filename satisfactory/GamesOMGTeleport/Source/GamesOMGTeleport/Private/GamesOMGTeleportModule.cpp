@@ -42,6 +42,7 @@ void FGamesOMGTeleportModule::StartupModule()
 {
 	UE_LOG(LogGamesOMGTeleport, Log, TEXT("GamesOMG Teleport %s loaded%s"), *VersionString(), IsRunningDedicatedServer() ? TEXT(" (dedicated server)") : TEXT(""));
 	ReadServerSettings();
+	GOMGServer::InstallCover();
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FGamesOMGTeleportModule::Tick), 0.1f);
 	if (!IsRunningDedicatedServer()) GOMGClient::Startup();
 }

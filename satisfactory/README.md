@@ -31,6 +31,13 @@ both refused. As a guest on a dedicated server:
 the server's doggos in the list, one brought and petted, and guests turned off. A 1.2.0 player on a 1.3.0 server and the other way
 round: connected, teleports work, no Doggos heading. Not tested: two players at once, and the Linux server build in play.
 
+**1.3.1, tested in game** by us on 14 Dec 2026 on the same build. Solo, with God Mode off: at seven landings beside creatures, in gas
+and in radiation nothing hurt us while the teleport held us, nor for five seconds after, and then it did. A second trip within a
+minute gave one second. The red lines for gas, radiation and a combat zone were on the row, in the bar and in the line on arrival.
+The first 72 landings that moved were all stood on. As a guest on a dedicated server: the same protection with 1.3.1 on the server,
+and none with 1.3.0 on it; of 57 later landings, map pins among them, 52 ended exactly on their spot and five a step beside it.
+Not tested: two players at once, the Linux server build in play, and the Epic version.
+
 **The versions before it:** 1.1.1 was played by us on 1.2.5.2, FICSMAS (Steam build 27064678).
 First on 1.2.5.1 (build 520140) with SML 3.12.1, 23 Nov 2026: solo (the host path: a cave, an
 overhang, under a factory, a far hard drive, Back, a pasted /tp line, from a vehicle, German and Japanese, switching worlds)
@@ -160,11 +167,18 @@ press it at your base. No tamed doggo, no heading.
   you can stand on, room for you, and a clear view of the place. An item stack or your crate: a step or two away, never on it.
 - **It waits for the world to load.** Far trips hold you at the destination for a moment while the area streams in (on the
   server and on your side), then put you down. You can't move during that.
+- **Nothing hurts you while it holds you, nor for 5 seconds after** (from 1.3.1, and in co-op it's the server that needs 1.3.1). That's
+  creatures, gas, radiation and falls. Where something would hurt you, the line on arrival says so. Land again within a minute and it's
+  1 second, so it gets you out of a fight, not through one. After that you're on your own: your God Mode setting stays as you had it.
 - **No safe spot, no teleport.** If there's nothing to stand on, you're put straight back where you were and told so. A place
-  the survey found no landing for says "no checked landing yet" and can't be clicked. That's eight of them, high up on rock
-  arches and in treetops.
-- **It checks the landing, not the neighbourhood.** Gas, radiation, Stingers, a drop you walk off after landing: still your
-  problem.
+  the survey found no landing for says "no checked landing yet" and can't be clicked. A few are: high up on rock arches, in
+  treetops, inside a rock.
+- **It says what's bad there, and still lands you in it.** Gas, spores and radiation are in red on the place's row; pick the place and it
+  says what to put on first, and what else is there: a drop one step away, deep water, clouds close by, creatures that attack. The
+  line when you arrive says the gear and the drop again. It's from our survey of the list's own landings (and the map's `/tp` lines for
+  them), so your own coordinates get no warning, and a Stinger you shot last week is still in it.
+- **"Combat zone, enter at your own risk"** is red too: three or more strong creatures within 50 m (alpha hogs and spitters, cliff hogs,
+  alpha and gas stingers). "At night" in it means that's when they come. Pick the place and the bar names the ones close to the landing.
 - **Coordinates without a height** look for the ground from the sky down, so you land on the highest thing there: a hill, a rock
   arch, the roof of your factory. Never in the cave under it.
 - **Not from a vehicle**, not while down or respawning.

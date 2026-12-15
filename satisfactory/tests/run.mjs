@@ -5,7 +5,7 @@
 //   --suite rows | doggos: only that half · --time: how long each compile took
 // Needs: Visual Studio (or its Build Tools) with C++, 2019 or newer. names.tsv and widths.tsv (the game's names in every language
 // and its font's letter widths) are made by the map's tools in GamesOMG's own site repo: --data <folder>, or SF_TEST_DATA.
-// What it covers. rows: GOMGRowText.h, GOMGPlaces.cpp (+ .inl), GOMGStore.cpp, GOMGStoreTest.cpp, GOMGLine.h and the functions of
+// What it covers. rows: GOMGRowText.h, GOMGPlaces.cpp (+ .inl), GOMGHurts.cpp (+ .inl), GOMGFacing.h, GOMGLanding.h, GOMGShield.h, GOMGStore.cpp, GOMGStoreTest.cpp, GOMGLine.h and the functions of
 // GOMGClient.cpp that send a line off. doggos: GOMGDoggos.cpp,
 // GOMGDoggosClient.cpp, GOMGDoggoRCO.cpp, GOMGDoggoText.h over a made-up world (world_shim.h), and the functions of SGOMGPanel.cpp that
 // build the rows and answer a click. The widgets, the rest of the player's side and the server's side need the engine: those are
@@ -21,7 +21,7 @@ try { setPriority(0, constants.priority.PRIORITY_LOW); } catch { /* as it is */ 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'GamesOMGTeleport', 'Source', 'GamesOMGTeleport');
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-const DATA = arg('--data') || process.env.SF_TEST_DATA || 'C:/Git/gamesomg-site/tools/satisfactory-tp-mod/test';
+const DATA = arg('--data') || process.env.SF_TEST_DATA || join(HERE, '..', '..', '..', 'gamesomg-site', 'tools', 'satisfactory-tp-mod', 'test')   /* beside this repo */;
 for (const f of ['names.tsv', 'widths.tsv']) if (!existsSync(join(DATA, f))) { console.error(`no ${f} in ${DATA}: give its folder with --data`); process.exit(2); }
 
 // ── the compiler that's here ──
@@ -43,7 +43,7 @@ function compilerEnv() {
   return env;
 }
 
-const OWN = ['GOMGPlaces.h', 'GOMGPlaces.cpp', 'GOMGPlaces.inl', 'GOMGStore.h', 'GOMGStore.cpp', 'GOMGStoreTest.cpp', 'GOMGRowText.h', 'GOMGLine.h'];
+const OWN = ['GOMGPlaces.h', 'GOMGPlaces.cpp', 'GOMGPlaces.inl', 'GOMGHurts.h', 'GOMGHurts.cpp', 'GOMGHurts.inl', 'GOMGFacing.h', 'GOMGLanding.h', 'GOMGShield.h', 'GOMGStore.h', 'GOMGStore.cpp', 'GOMGStoreTest.cpp', 'GOMGRowText.h', 'GOMGLine.h'];
 const read = (f) => readFileSync(join(SRC, existsSync(join(SRC, 'Public', f)) ? 'Public' : 'Private', f), 'utf8').replace(/\r\n/g, '\n');
 const DOGGOS = ['GOMGDoggoRCO.h', 'GOMGDoggoRCO.cpp', 'GOMGDoggos.h', 'GOMGDoggos.cpp', 'GOMGDoggosClient.cpp', 'GOMGDoggoText.h', 'GOMGClient.h'];
 const SUITES = {
@@ -56,6 +56,56 @@ const panel = read('SGOMGPanel.cpp'), tests = readFileSync(join(HERE, 'tests.cpp
 const body = (t, name) => { const i = t.indexOf(`\tFString ${name}(`); const j = t.indexOf('\n\t}\n', i); if (i < 0 || j < 0) throw new Error(`${name} not found`); return t.slice(i, j); };
 for (const n of ['PlaceName', 'PlaceWords']) if (body(panel, n) !== body(tests, n)) { console.error(`RED: ${n} in SGOMGPanel.cpp isn't the one in tests.cpp any more: copy it over`); process.exit(1); }
 if (!/GOMGRows::Lay\(Name, Words, bPlace && \(IsPod\(i\) \|\| GOMGPlaces::IsNamed\(i\)\), Dist, Height, LeadW, bNoteable,/.test(panel)) { console.error('RED: the panel no longer lays its rows out with GOMGRows::Lay the way the test does'); process.exit(1); }
+
+// where the warnings and the way you look are used: the widgets and the trip itself need the engine, so here it's the text that's held to it.
+// [what it is, the file, the piece that must be there exactly once]
+const WIRED = [
+  ['the red line is worked out for the place you would land at', 'SGOMGPanel.cpp', 'const FGOMGHurtDef Hurt = GOMGHurts::Of(LandsAt(Spot, i));'],
+  ['a found place has no red line', 'SGOMGPanel.cpp', 'const FString Red = Row->bInFound ? FString() : GOMGHurts::Red(Hurt);'],
+  ['the red line is red, whole and wrapped beside its sign', 'SGOMGPanel.cpp', 'SNew(STextBlock).Text(Tx(Red)).Font(SmallFont).ColorAndOpacity(BadText).WrapTextAt(Look.UnderW - RedIcon - RedGap)'],
+  ['a row with nothing but the red line under it is laid out for two lines', 'SGOMGPanel.cpp', 'MinDesiredHeight(bUnder || bRed ? RowTopH : RowH)'],
+  ["the bar's warnings are the picked place's", 'SGOMGPanel.cpp', 'const FGOMGHurtDef Hurt = GOMGHurts::Of(LandsAt(Spot, SelIndex));'],
+  ["the bar's red line", 'SGOMGPanel.cpp', 'SNew(STextBlock).Text(Tx(Land)).Font(Font(12.5f)).ColorAndOpacity(BadText).AutoWrapText(true)'],
+  ["the bar's quiet line", 'SGOMGPanel.cpp', 'SNew(STextBlock).Text(Tx(Quiet)).Font(Font(12.5f)).ColorAndOpacity(Muted).AutoWrapText(true)'],
+  ['a place saved from the map warns as the place does', 'SGOMGPanel.cpp', 'return !Spot ? Place : !Spot->Pin.IsEmpty() ? GOMGPlaces::FindById(Spot->Pin) : GOMGHurts::PlaceAt(Spot->Feet);'],
+  ['the arrival line takes its colour along', 'GOMGClient.cpp', 'GPending.Hurt = Hurt;'],
+  ['and is drawn in it', 'GOMGClient.cpp', 'GRoot->ShowToast(Message, bBad || bHurts, Seconds);'],
+  ['and wraps', 'SGOMGPanel.cpp', 'SAssignNew(ToastText, STextBlock).Font(Font(14.5f)).ColorAndOpacity(Ink).WrapTextAt(ToastW)'],
+  ['one exact spot is tried first, and right beside it, for a landing and for plain numbers', 'GOMGServer.cpp', 'const FVector* Spot = Hint ? Hint : bExact && !(Flags & GOMGFlags::FromSky) ? &Target : nullptr;'],
+  ['and that is where you land', 'GOMGServer.cpp', 'if (bThere) return true;'],
+  ['a moved landing that has no room is refused, not looked for round the place', 'GOMGServer.cpp', 'if (Hint && GOMGPlaces::IsOnlyThere(GOMGHurts::PlaceAt(*Hint)))'],
+  ['a look begun inside something solid finds no floor', 'GOMGServer.cpp', 'if (Hit.bStartPenetrating) return false;'],
+  ['with a look both ways at what stops one', 'GOMGServer.cpp', 'return !W->LineTraceSingleByChannel(Hit, A, B, ECC_Visibility, Params(Ch)); }, OutFeet, bExactly);'],
+  ['every blow at a player asks the list', 'GOMGServer.cpp', 'SUBSCRIBE_METHOD_VIRTUAL(AFGCharacterPlayer::ShouldTakeDamage, GetMutableDefault<AFGCharacterPlayer>(),'],
+  ["for anybody not on it the game's own answer stands", 'GOMGServer.cpp', 'if (!IsCovered(Self)) return;'],
+  ['and so it does for what even God Mode lets through', 'GOMGServer.cpp', 'if (Type && Type->mPlayerIsAlwaysVulnerable) return;'],
+  ['on the list: no', 'GOMGServer.cpp', 'Scope.Override(false);'],
+  ['that is put in at start', 'GamesOMGTeleportModule.cpp', 'GOMGServer::InstallCover();'],
+  ['let go: what is round the landing has to be there, sixty metres', 'GOMGServer.cpp', 'Q.Radius = 6000.f;'],
+  ['all of it in the world, not only read', 'GOMGServer.cpp', 'WP->IsStreamingCompleted(EWorldPartitionRuntimeCellState::Activated, { Q }, false) && FindLanding(W, Ch, Target, Hint, Flags, Feet, nullptr, true);'],
+  ['and the landing the same, look after look', 'GOMGServer.cpp', 'if (!N.Looks.Add(bFound, Feet)) return false;'],
+  ['not from the sky down', 'GOMGServer.cpp', 'if (!W || !Ch || (Flags & GOMGFlags::FromSky)) return false;'],
+  ["and on the guest's side too", 'GOMGServer.cpp', 'if (Held < MinHoldSeconds || (!(bServerReady && J.bClientDone) && !bTimedOut)) continue;'],
+  ['covered from before you are moved', 'GOMGServer.cpp', '\t\tGShield.Hold(Job.Character, WorldNow(Ch));\n'],
+  ['and on every tick of the hold', 'GOMGServer.cpp', '\t\t\tGShield.Hold(J.Character, WorldNow(Ch));\n'],
+  ['landed: the last seconds', 'GOMGServer.cpp', 'const double Safe = GShield.Land(J.Character, WorldNow(Ch), FVector::Dist(J.OriginLocation, Dest));'],
+  ['told to those who ask, before the landing', 'GOMGServer.cpp', 'if (J.bAsksCover) Reply(Rco, GOMGShield::NumberFor(J.RequestId), EGOMGResult::Ok, FVector(Safe, 0, 0));'],
+  ['no trip, no cover', 'GOMGServer.cpp', 'GShield.End(J.Character, WorldNow(Ch));   // no trip, no cover'],
+  ['left or died: no cover', 'GOMGServer.cpp', '{ GShield.End(J.Character, WorldNow(Ch)); J.State = EJobState::Done; continue; }   // left, died, respawned'],
+  ['what the server said is what you read', 'GOMGClient.cpp', 'if (GPending.Id && RequestId == GOMGShield::NumberFor(GPending.Id)) { GPending.Safe = Where.X; return; }'],
+  ['on arrival', 'GOMGClient.cpp', 'else SayArrival(Done.Label, Done.After, Done.Hurt, Done.Safe);'],
+  ['and no longer than it is so', 'GOMGClient.cpp', 'EndCover(FPlatformTime::Seconds());'],
+  ['you are set down looking the way GOMGFacing.h says', 'GOMGServer.cpp', 'const double Yaw = GOMGFacing::Yaw(GOMGFacing::Thing(J.Target, bHint), Dest, J.OriginRotation.Yaw, (J.Flags & GOMGFlags::IsBack) != 0);'],
+  ['your body is turned that way', 'GOMGServer.cpp', 'Ch->TeleportTo(Dest, FRotator(0, Yaw, 0), false, true);'],
+  ['and your view', 'GOMGServer.cpp', 'PC->ClientSetRotation(FRotator(0, Yaw, 0), true);'],
+];
+// the cover is a list of times: nothing in the mod may ever write to a character's own safety, or somebody could keep it
+const SWITCHES = /SetGodMode|\bGodMode\s*=|CanBeDamaged|DamageModifier|AdjustDamageListener|ResetHealth|SetMaxHealth|RadiationImmunity|->Heal\(|->Kill\(|Scope\.Override\(true\)/;
+const ALL = readdirSync(join(SRC, 'Private')).map((f) => join('Private', f)).concat(readdirSync(join(SRC, 'Public')).map((f) => join('Public', f))).filter((f) => /\.(cpp|h)$/.test(f));
+const switched = (more = '') => ALL.filter((f) => SWITCHES.test(readFileSync(join(SRC, f), 'utf8').replace(/\/\/.*$/gm, ''))).concat(SWITCHES.test(more) ? ['planted'] : []);
+for (const f of switched()) { console.error(`RED: ${f} writes to a player's God Mode, health or damage: the cover must be nothing but a list of times`); process.exit(1); }
+const unwired = (get) => WIRED.filter(([, f, piece]) => get(f).split(piece).length !== 2).map(([what]) => what);
+for (const what of unwired(read)) { console.error(`RED: not so any more in the panel or the trip: ${what}`); process.exit(1); }
 
 // the panel's own functions behind the doggos' rows, as they stand: cut out by their first line, up to the brace that closes them
 const PANEL_FNS = ['bool SGOMGRoot::IsOpen(', 'void SGOMGRoot::Flip(', 'FGOMGSpot* SGOMGRoot::SpotOf(', 'TSharedPtr<FGOMGRow> SGOMGRoot::Focused(', 'void SGOMGRoot::BuildMine(',
@@ -71,7 +121,7 @@ function cut(t, first, end) {
   return t.slice(i, j + end.length + 2);
 }
 // the client's own functions between the box and the request to the server, as they stand
-const CLIENT_FNS = ['FText PlaceLabel(int32 Index)', 'static void GoTo(', 'void GoToPlace(', 'bool IsLine(', 'bool SubmitLine('];
+const CLIENT_FNS = ['FText PlaceLabel(int32 Index)', 'static void GoTo(', 'void GoToPlace(', 'void GoToSpot(', 'static void SayArrival(', 'static void EndCover(', 'bool IsLine(', 'bool SubmitLine('];
 function clientPart(t) {
   const flags = read('GOMGTeleportRCO.h'), at = flags.indexOf('namespace GOMGFlags'), server = read('GOMGServer.cpp');
   return `${flags.slice(at, flags.indexOf('\n}', at) + 2)}\nnamespace GOMGServer\n{\n${cut(server, '\tuint8 FlagsFor(', '\t}')}}\n#include "client_stand_ins.h"\nnamespace GOMGClient\n{\n${CLIENT_FNS.map((f) => cut(t, '\t' + f, '\t}')).join('\n')}}\n`;
@@ -138,10 +188,16 @@ try {
   }
 
   if (process.argv.includes('--plant') && !bad) {
+    // each wire cut once: the check on the text has to miss exactly that one
+    let cuts = 0;
+    for (const [what, f, piece] of WIRED) { const hit = unwired((g) => (g === f ? read(g).replace(piece, '') : read(g))); cuts++; if (hit.length !== 1 || hit[0] !== what) { bad = 1; console.log(`  STILL GREEN        cut: ${what} (${hit.join(', ') || 'nothing missed'})`); } }
+    for (const s of ['Ch->SetCanBeDamaged(false);', 'PS->SetGodMode(true);', 'PS->GodMode = true;', 'Scope.Override(true);', 'Health->AddDamageModifier(M);']) if (!switched(s).length) { bad = 1; console.log(`  STILL GREEN        ${s}`); }
+    if (!bad) console.log(`  red as it should be  ${cuts} wires from the warnings and the facing to the panel and the trip, each cut once`);
     const { PLANTS } = await import('./plants.mjs');
     let n = 0;
     const only = arg('--only');
-    for (const p of PLANTS.filter((x) => (!only || x.name.includes(only)) && suites.includes(x.suite || 'rows'))) {
+    const from = Number(arg('--from') || 0);   // the first so many are left out: they ran before
+    for (const p of PLANTS.filter((x) => (!only || x.name.includes(only)) && suites.includes(x.suite || 'rows')).slice(from)) {
       const s = p.suite || 'rows';
       const q = run(build(join(root, 'p' + n++), s, p.change, join(root, s)), s, true);
       const hit = q.out.includes(p.red);

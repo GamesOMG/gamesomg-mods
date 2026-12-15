@@ -41,7 +41,7 @@ struct FGOMGPlaceDef
 	int16 Region;             // -1: none
 	int32 X, Y, Z;            // world cm
 	uint32 Guid[4];
-	uint8 LandKind;           // 0 search live, 1 checked landing, 2 no safe landing
+	uint8 LandKind;           // 0 search live, 1 checked landing, 2 no safe landing, 3 checked, and nothing round the place itself will do
 	int32 LX, LY, LZ;
 	int32 Aux0, Aux1, Aux2;
 };
@@ -60,6 +60,8 @@ namespace GOMGPlaces
 	FGuid GuidOf(int32 Index);
 	FVector LocationOf(int32 Index);
 	bool HasCheckedLanding(int32 Index);
+	/** Its landing was moved away from the place, which has the inside of a rock or a cloud round it: there, right beside it, or not at all */
+	bool IsOnlyThere(int32 Index);
 	bool HasNoLanding(int32 Index);
 	FVector LandingOf(int32 Index);
 	EGOMGTick TickOf(int32 Index);
@@ -70,6 +72,8 @@ namespace GOMGPlaces
 	/** One of the game's own strings (string-table namespace + key) in the player's language; English players get ours, and
 	 *  so do the languages in WrongIn (two-letter codes, comma-separated) where the game's own word means something else. */
 	FText GameText(const TCHAR* Namespace, const TCHAR* Key, const TCHAR* English, const TCHAR* WrongIn = nullptr);
+	/** An item, gear or creature class's own name in the player's language; English when the game can't give the class */
+	FText ItemName(const TCHAR* ClassPath, const TCHAR* English);
 	FText GroupName(int32 Group);
 	FText CatName(int32 CatIndex);
 	FText RegionName(int32 Region);

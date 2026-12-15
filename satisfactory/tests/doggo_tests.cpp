@@ -129,7 +129,7 @@ namespace GOMGClient
 		Out = B->Loc - FVector(0, 0, B->Cap.H); Yaw = (float)B->Rot.Yaw;
 		return true;
 	}
-	void Toast(const FText& T, bool bBad, float) { Said.push_back({ T.ToString().S, bBad, GNow }); }
+	void Toast(const FText& T, bool bBad, float, bool) { Said.push_back({ T.ToString().S, bBad, GNow }); }
 	AFGPlayerController* LocalPlayer() { return Me; }
 	AFGCharacterPlayer* LocalBody() { return Me ? Cast<AFGCharacterPlayer>(Me->Pawn) : nullptr; }
 	void RebuildPanel() { if (Root) Root->Rebuild(); }

@@ -82,7 +82,13 @@ namespace
 			const size_t T = Line.find(L'\t');
 			if (T == std::wstring::npos) { Lang = Line; Game().Names[Lang]; continue; }
 			if (Line[0] == L'=') Keys[Line.substr(1, T - 1)] = Line.substr(T + 1);
-			else Game().Names[Lang][Keys[Line.substr(0, T)]] = Line.substr(T + 1);
+			else
+			{
+				std::wstring Name = Line.substr(T + 1);   // a line break inside a name is written \r\n in the file
+				for (const auto& E : { std::pair<std::wstring, wchar_t>(L"\\r", L'\r'), std::pair<std::wstring, wchar_t>(L"\\n", L'\n') })
+					for (size_t K; (K = Name.find(E.first)) != std::wstring::npos;) Name.replace(K, 2, 1, E.second);
+				Game().Names[Lang][Keys[Line.substr(0, T)]] = Name;
+			}
 		}
 		while (std::getline(B, Line))
 		{

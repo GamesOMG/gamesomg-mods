@@ -3,6 +3,7 @@
 #include "GOMGClient.h"
 #include "GOMGDoggoText.h"
 #include "GOMGDoggos.h"
+#include "GOMGHurts.h"
 #include "GOMGPlaces.h"
 #include "GOMGRowText.h"
 #include "GOMGTheme.h"
@@ -32,6 +33,8 @@ namespace
 {
 	// Planet Crafter's compact sizes at 1080p (Theme.Build): rows 32, buttons 32 (42 with a second line), tabs 30, fields 30
 	constexpr float RowH = 32, RowTopH = 28, ButtonH = 32, ButtonSubH = 42, TabH = 30, FieldH = 30, FoldH = 30, PanelW = 360, InnerW = GOMGRows::InnerW;
+	constexpr float ToastW = 1000;                // a line longer than this takes a second one: the gear's names are long in some languages
+	constexpr float RedIcon = 12, RedGap = 4;   // the warning sign before a row's red line
 	constexpr int32 NearestMax = 10, LayerFirst = 15, LayerMore = 25, FindMax = 60;
 
 	FText Tx(const TCHAR* S) { return FText::FromString(S); }
@@ -76,6 +79,10 @@ namespace
 		if (bMixed && !bNamed) W = Join(GOMGPlaces::CatName(P.Cat).ToString(), W);
 		return GOMGPlaces::HasNoLanding(i) ? Join(W, TEXT("no checked landing yet")) : W;
 	}
+
+	// the place whose landing you'd get: a map place itself, the one you saved from the map (its trip is the place's), or the one
+	// you've been to and stood at
+	int32 LandsAt(const FGOMGSpot* Spot, int32 Place) { return !Spot ? Place : !Spot->Pin.IsEmpty() ? GOMGPlaces::FindById(Spot->Pin) : GOMGHurts::PlaceAt(Spot->Feet); }
 
 	FVector PlaceFeet(int32 i) { return GOMGPlaces::HasCheckedLanding(i) ? GOMGPlaces::LandingOf(i) : GOMGPlaces::LocationOf(i); }
 
@@ -358,7 +365,7 @@ void SGOMGRoot::Construct(const FArguments&)
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0, 0, 10, 0))[ Img(Mark(), 22, FSlateColor(FLinearColor::White)) ]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SAssignNew(ToastText, STextBlock).Font(Font(14.5f)).ColorAndOpacity(Ink) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SAssignNew(ToastText, STextBlock).Font(Font(14.5f)).ColorAndOpacity(Ink).WrapTextAt(ToastW) ]
 				]
 			]
 			+ SOverlay::Slot()
@@ -712,7 +719,7 @@ void SGOMGRoot::Flip(const FString& Key)
 FText SGOMGRoot::CountText(int32 NFound, int32 Total) const
 {
 	// the one place a heading's count is worded: "145/200 found", as every GamesOMG Teleport mod and the Planet Crafter mod's
-	// tree.foundOf (Jason 11-23 14:24 via the Bridge: "the widely most used easiest to understand at a glance"); nothing found yet:
+	// tree.foundOf: the form most used and the easiest to read at a glance. Nothing found yet:
 	// a layer says how many it has, a group says nothing (the model's rule)
 	return NFound > 0 ? Fmt(TEXT("{0}/{1} found"), NFound, Total) : FText::AsNumber(Total);
 }
@@ -1142,7 +1149,11 @@ TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 	const FSlateFontInfo NameFont = Font(15), SmallFont = Font(12);
 	const GOMGRows::FLook Look = GOMGRows::Lay(Name, Words, bPlace && (IsPod(i) || GOMGPlaces::IsNamed(i)), Dist, Height, LeadW, bNoteable,
 		[&NameFont](const FString& S) { return Measure(S, NameFont); }, [&SmallFont](const FString& S) { return Measure(S, SmallFont); });
-	const FString FullMeta = Join(Words, Join(Dist, Height));
+	const FGOMGHurtDef Hurt = GOMGHurts::Of(LandsAt(Spot, i));
+	// red, and only what takes your health where you land, or several strong creatures at once. Not in Found: you won't be going back there
+	const FString Red = Row->bInFound ? FString() : GOMGHurts::Red(Hurt);
+	FString FullMeta = Join(Words, Join(Dist, Height));
+	for (const FString& S : { GOMGHurts::Land(Hurt), GOMGHurts::Quiet(Hurt) }) if (!S.IsEmpty()) FullMeta += (FullMeta.IsEmpty() ? TEXT("") : TEXT("\n")) + S;
 
 	// the lead mark
 	TSharedRef<SWidget> LeadMark = SNullWidget::NullWidget;
@@ -1210,14 +1221,26 @@ TSharedRef<SWidget> SGOMGRoot::PlaceRow(const TSharedPtr<FGOMGRow>& Row)
 	}
 
 	// under the name, whole: wrapped in its width, so a long language takes a second line and loses nothing
-	const bool bUnder = !Look.Under.IsEmpty();
+	const bool bUnder = !Look.Under.IsEmpty(), bRed = !Red.IsEmpty();
 	TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MinDesiredHeight(bUnder ? RowTopH : RowH)[ Main ] ];
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).MinDesiredHeight(bUnder || bRed ? RowTopH : RowH)[ Main ] ];
 	if (bUnder)
-		Lines->AddSlot().AutoHeight().Padding(FMargin(LeadW, 0, GOMGRows::UnderR, 6))
+		Lines->AddSlot().AutoHeight().Padding(FMargin(LeadW, 0, GOMGRows::UnderR, bRed ? 2 : 6))
 			[
 				SNew(STextBlock).Text(Tx(Look.Under)).Font(SmallFont).ColorAndOpacity(Muted).WrapTextAt(Look.UnderW)
 				.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+			];
+
+	if (bRed)
+		Lines->AddSlot().AutoHeight().Padding(FMargin(LeadW, 0, GOMGRows::UnderR, 6))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top).Padding(FMargin(0, 1, RedGap, 0))[ Img(GOMGTheme::Icon(EGOMGIcon::Warn), RedIcon, FSlateColor(BadText)) ]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					SNew(STextBlock).Text(Tx(Red)).Font(SmallFont).ColorAndOpacity(BadText).WrapTextAt(Look.UnderW - RedIcon - RedGap)
+					.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+				]
 			];
 
 	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox)
@@ -1436,6 +1459,13 @@ void SGOMGRoot::RebuildSelected()
 		+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(Tx(Name)).Font(Font(14.5f, true)).ColorAndOpacity(Ink).AutoWrapText(true) ];
 	if (!Detail.IsEmpty())
 		Box->AddSlot().AutoHeight()[ SNew(STextBlock).Text(Tx(Detail)).Font(Font(12.5f)).ColorAndOpacity(Muted).AutoWrapText(true) ];
+	// what waits where you'd land: red what takes your health and what keeps it off, and a combat zone; quiet the rest, with the creatures' names
+	const FGOMGHurtDef Hurt = GOMGHurts::Of(LandsAt(Spot, SelIndex));
+	const FString Land = GOMGHurts::Land(Hurt), Quiet = GOMGHurts::Quiet(Hurt);
+	if (!Land.IsEmpty())
+		Box->AddSlot().AutoHeight().Padding(FMargin(0, 4, 0, 0))[ SNew(STextBlock).Text(Tx(Land)).Font(Font(12.5f)).ColorAndOpacity(BadText).AutoWrapText(true) ];
+	if (!Quiet.IsEmpty())
+		Box->AddSlot().AutoHeight().Padding(FMargin(0, 4, 0, 0))[ SNew(STextBlock).Text(Tx(Quiet)).Font(Font(12.5f)).ColorAndOpacity(Muted).AutoWrapText(true) ];
 	Box->AddSlot().AutoHeight()[ Gap(6) ];
 	Box->AddSlot().AutoHeight()
 		[

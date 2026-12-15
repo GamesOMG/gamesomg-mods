@@ -40,6 +40,8 @@ namespace ESearchCase { enum Type { CaseSensitive, IgnoreCase }; }
 #define PI (3.1415926535897932)
 struct FMath
 {
+	static double Atan2(double Y, double X) { return std::atan2(Y, X); }
+	static double RadiansToDegrees(double R) { return R * 180.0 / 3.14159265358979323846; }
 	static double Cos(double V) { return std::cos(V); }
 	static double Sin(double V) { return std::sin(V); }
 	static double DegreesToRadians(double V) { return V * (PI / 180.0); }

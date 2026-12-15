@@ -44,7 +44,8 @@ namespace GOMGClient
 	FKey BackKey();
 	bool PlayerLocation(FVector& Out);      // the character's centre
 	bool PlayerFeet(FVector& Out, float& Yaw);
-	void Toast(const FText& Message, bool bBad = false, float Seconds = 0);
+	/** bBad: refused, red and in the log as that. bHurts: you've arrived, and it takes your health there: red too */
+	void Toast(const FText& Message, bool bBad = false, float Seconds = 0, bool bHurts = false);
 	FText LastStatus();
 	bool IsServerMissingMod();
 	AFGPlayerController* LocalPlayer();     // null outside a world

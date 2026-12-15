@@ -1,9 +1,11 @@
 #include "GOMGClient.h"
 
 #include "GOMGDoggos.h"
+#include "GOMGHurts.h"
 #include "GOMGLine.h"
 #include "GOMGPlaces.h"
 #include "GOMGServer.h"
+#include "GOMGShield.h"
 #include "GamesOMGTeleportModule.h"
 #include "SGOMGPanel.h"
 
@@ -48,8 +50,16 @@ namespace
 		bool bIgnoringInput = false;
 		double Sent = 0;
 		FString After;          // said on arrival, behind "You're at …."
+		FGOMGHurtDef Hurt = { "", 0, 0, 0 };   // what waits there: the line is red when it takes your health
+		double Safe = 0;        // seconds nothing can hurt you after landing, as the server says it
+		FVector Target = FVector::ZeroVector, Hint = FVector::ZeroVector;   // for a look at our own copy of the world
+		uint8 Flags = 0;
+		double HeldSince = 0;
+		GOMGServer::FNear Near;
 	};
 	FPending GPending;
+	struct FAfterCover { FString Said, Rest; double At = 0; bool bHurts = false; };
+	FAfterCover GAfterCover;    // the arrival line to come once the five seconds are over
 	int32 GNextId = 1;
 	double GDownAt = 0;         // the last moment you weren't on your feet (dead, between bodies, not in yet)
 	bool GDeathTold = false;    // the line about your death has been on screen since you got up
@@ -195,7 +205,7 @@ namespace
 		GOMGClient::Toast(FText::Format(FText::FromString(TEXT("Press {0} to go back to where you died")), GOMGStore::Settings().BackKey.GetDisplayName()), false, 12.f);
 	}
 
-	void Send(const FVector& Target, const FVector* Hint, uint8 Flags, const FText& Label, const FString& After = FString())
+	void Send(const FVector& Target, const FVector* Hint, uint8 Flags, const FText& Label, const FString& After = FString(), const FGOMGHurtDef& Hurt = { "", 0, 0, 0 })
 	{
 		AFGCharacterPlayer* Ch = LocalCharacter();
 		UGOMGTeleportRCO* Rco = LocalRco();
@@ -226,8 +236,12 @@ namespace
 		GPending.bToDeath = (Flags & GOMGFlags::ToDeath) != 0;
 		GPending.Sent = FPlatformTime::Seconds();
 		GPending.After = After;
+		GPending.Hurt = Hurt;
 		const int32 Id = GPending.Id;
-		Rco->Server_Teleport(Target, Hint ? *Hint : FVector::ZeroVector, Flags | (Hint && !GPending.bToDeath ? GOMGFlags::HasHint : 0), GPending.Id);
+		GPending.Target = Target;
+		GPending.Hint = Hint ? *Hint : FVector::ZeroVector;
+		GPending.Flags = (uint8)(Flags | (Hint && !GPending.bToDeath ? GOMGFlags::HasHint : 0));
+		Rco->Server_Teleport(Target, GPending.Hint, (uint8)(GPending.Flags | GOMGFlags::AsksCover), GPending.Id);
 		if (GPending.Id != Id) return;   // solo / host: refused at once, and already said why
 		if (GOMGStore::Settings().bCloseAfterTeleport) GOMGClient::ClosePanel();
 		GOMGClient::Toast(FText::Format(FText::FromString(TEXT("Going to {0}…")), Label));
@@ -292,6 +306,31 @@ namespace GOMGClient
 		GRoot.Reset();
 	}
 
+	/** What you read once you're there: where, what to put on, and that nothing can hurt you, for as long as that's so */
+	static void SayArrival(const FText& Label, const FString& After, const FGOMGHurtDef& Hurt, double Safe)
+	{
+		const FText Line = FText::Format(FText::FromString(After.IsEmpty() ? TEXT("You're at {0}.") : TEXT("You're at {0}. {1}")), Label, FText::FromString(After));
+		const bool bHurts = (Hurt.What & GOMGHurts::Harm) != 0;
+		const FString Covered = GOMGHurts::Covered(Hurt, Safe);
+		GAfterCover = FAfterCover();
+		if (Covered.IsEmpty()) { Toast(Line, false, After.IsEmpty() ? 0.f : 9.f, bHurts); return; }
+		const FString Said = Line.ToString() + TEXT(" ") + Covered;
+		Toast(FText::FromString(Said), false, (float)Safe, bHurts);
+		GAfterCover.Said = Said;
+		GAfterCover.Rest = Line.ToString();
+		GAfterCover.At = FPlatformTime::Seconds() + Safe;
+		GAfterCover.bHurts = bHurts;
+	}
+
+	/** The five seconds are over: the line goes on without them. Not when it has made way for another one since */
+	static void EndCover(double Now)
+	{
+		if (GAfterCover.At <= 0 || Now < GAfterCover.At) return;
+		const FAfterCover Was = GAfterCover;
+		GAfterCover = FAfterCover();
+		if (LastStatus().ToString() == Was.Said) Toast(FText::FromString(Was.Rest), false, 5.f, Was.bHurts);
+	}
+
 	void Tick(float)
 	{
 		if (!GInput.IsValid() && FSlateApplication::IsInitialized())
@@ -307,14 +346,20 @@ namespace GOMGClient
 		WatchOwnDeath();
 		GOMGDoggos::ClientTick();
 
+		EndCover(FPlatformTime::Seconds());
 		if (GPending.Id && GameWorld()->IsPaused()) GPending.Sent = FPlatformTime::Seconds();   // the trip waits with the game: not lost
 
 		// waiting at the destination: tell the server when OUR copy of the world has streamed in too
 		if (GPending.Id && GPending.bHolding && !GPending.bStreamDoneSent)
 		{
 			AFGPlayerController* PC = LocalPC();
-			if (PC && GOMGServer::LevelStreamingDone(PC))
+			const double Held = FPlatformTime::Seconds() - GPending.HeldSince;
+			// a guest's own copy of the world loads by itself: the same look at it as the server's (solo it IS the server's)
+			const bool bNear = IsGuest() && !GPending.bToDeath && GOMGServer::NearReady(GPending.Near, GameWorld(), LocalCharacter(), GPending.Target,
+				(GPending.Flags & GOMGFlags::HasHint) ? &GPending.Hint : nullptr, GPending.Flags, Held);
+			if (PC && (GOMGServer::LevelStreamingDone(PC) || (GOMGServer::LetGoEarly && bNear)))
 			{
+				if (IsGuest()) UE_LOG(LogGamesOMGTeleport, Log, TEXT("our copy of the world: there after %.1fs, round the landing after %.1fs"), Held, GPending.Near.After);
 				if (UGOMGTeleportRCO* Rco = LocalRco()) Rco->Server_ClientStreamingDone(GPending.Id);
 				GPending.bStreamDoneSent = true;
 			}
@@ -329,6 +374,7 @@ namespace GOMGClient
 
 	void OnTeleportState(UGOMGTeleportRCO*, int32 RequestId, EGOMGResult Result, const FVector& Where)
 	{
+		if (GPending.Id && RequestId == GOMGShield::NumberFor(GPending.Id)) { GPending.Safe = Where.X; return; }   // how long nothing can hurt you: the landing follows
 		if (RequestId != GPending.Id) return;
 		AFGPlayerController* PC = LocalPC();
 		AFGCharacterPlayer* Ch = LocalCharacter();
@@ -336,6 +382,8 @@ namespace GOMGClient
 		{
 			GPending.bHolding = true;
 			GPending.bStreamDoneSent = false;                // a second hold, at the next spot to try: wait for that one too
+			GPending.Near = GOMGServer::FNear();
+			GPending.HeldSince = FPlatformTime::Seconds();
 			GPending.Sent = FPlatformTime::Seconds();
 			if (PC && !GPending.bIgnoringInput) { PC->SetIgnoreMoveInput(true); GPending.bIgnoringInput = true; }
 			if (Ch && !Ch->HasAuthority())
@@ -365,8 +413,8 @@ namespace GOMGClient
 			// the key by its name ("Press F10 again"): "Press Return" read as the Enter key. While a death waits, that key goes there
 			if (Done.bToDeath) Toast(FText::FromString(TEXT("You're back where you died.")));
 			else if (Done.bIsBack && W.bDied) Toast(FText::FromString(TEXT("Back where you were.")));
-			else Toast(Done.bIsBack ? FText::Format(FText::FromString(TEXT("Back where you were. Press {0} again to swap back.")), GOMGStore::Settings().BackKey.GetDisplayName())
-				: FText::Format(FText::FromString(Done.After.IsEmpty() ? TEXT("You're at {0}.") : TEXT("You're at {0}. {1}")), Done.Label, FText::FromString(Done.After)), false, Done.After.IsEmpty() ? 0.f : 9.f);
+			else if (Done.bIsBack) Toast(FText::Format(FText::FromString(TEXT("Back where you were. Press {0} again to swap back.")), GOMGStore::Settings().BackKey.GetDisplayName()));
+			else SayArrival(Done.Label, Done.After, Done.Hurt, Done.Safe);
 			if (GRoot.IsValid()) { GRoot->OnTeleported(); GRoot->Rebuild(); }
 			break;
 		}
@@ -413,6 +461,7 @@ namespace GOMGClient
 		EnsureRoot();
 		if (!GRoot.IsValid()) return;
 		GOMGPlaces::WarmNames();
+		GOMGHurts::WarmNames();
 		GPanelOpen = true;
 		GRoot->SetPanelOpen(true);
 		// a /tp line or two coordinates on the clipboard (off a map): put them in the box, ready for Enter
@@ -457,8 +506,10 @@ namespace GOMGClient
 		const FVector Target = GOMGPlaces::LocationOf(Index);
 		const bool bHint = GOMGPlaces::HasCheckedLanding(Index);
 		const FVector Hint = GOMGPlaces::LandingOf(Index);
+		const FGOMGHurtDef Hurt = GOMGHurts::Of(Index);
+		const FString Hurts = GOMGHurts::Arrival(Hurt);   // said on arrival: what to put on comes before anything else
 		// nodes, wells and starts are places you stand on; collectibles you stand beside
-		Send(Target, bHint ? &Hint : nullptr, GOMGServer::FlagsFor(Index), PlaceLabel(Index), After);
+		Send(Target, bHint ? &Hint : nullptr, GOMGServer::FlagsFor(Index), PlaceLabel(Index), After.IsEmpty() ? Hurts : Hurts.IsEmpty() ? After : Hurts + TEXT(" ") + After, Hurt);
 	}
 
 	void GoToPlace(int32 Index) { GoTo(Index, FString()); }
@@ -466,7 +517,8 @@ namespace GOMGClient
 	void GoToSpot(const FGOMGSpot& Spot)
 	{
 		// a place you stood: try exactly there first, as Return does
-		Send(Spot.Feet, nullptr, GOMGFlags::ExactFirst, FText::FromString(Spot.Name));
+		const FGOMGHurtDef Hurt = GOMGHurts::Of(GOMGHurts::PlaceAt(Spot.Feet));
+		Send(Spot.Feet, nullptr, GOMGFlags::ExactFirst, FText::FromString(Spot.Name), GOMGHurts::Arrival(Hurt), Hurt);
 	}
 
 	void GoBack()
@@ -505,6 +557,10 @@ namespace GOMGClient
 		case GOMGLine::FTrip::ETo::Place: GoTo(T.Place, T.After); return true;
 		case GOMGLine::FTrip::ETo::Spot: break;
 		}
+		// the map's own line for a place is that place's landing: the same trip as a click on it in the list. As numbers alone it was looked
+		// for from 2.5 m up, and with a ledge over your head you stood on the ledge
+		const int32 Place = T.bSky ? INDEX_NONE : GOMGHurts::PlaceAt(T.Target);
+		if (Place != INDEX_NONE) { GoTo(Place, T.After); return true; }
 		const FString Near = T.bSky ? FString() : NameNear(T.Target, 3000.0);
 		Send(T.Target, nullptr, GOMGFlags::ExactFirst | (T.bSky ? GOMGFlags::FromSky : 0), FText::FromString(Near.IsEmpty() ? T.Label : Near), T.After);
 		return true;
@@ -556,14 +612,14 @@ namespace GOMGClient
 		return true;
 	}
 
-	void Toast(const FText& Message, bool bBad, float Seconds)
+	void Toast(const FText& Message, bool bBad, float Seconds, bool bHurts)
 	{
 		GStatus = Message;
 		UE_LOG(LogGamesOMGTeleport, Log, TEXT("%s%s"), bBad ? TEXT("[refused] ") : TEXT(""), *Message.ToString());
 		if (!GRoot.IsValid()) return;
 		// the model's footer line while the panel is open; a line at the top of the screen when it isn't
-		if (GPanelOpen) GRoot->ShowStatus(Message, bBad);
-		else GRoot->ShowToast(Message, bBad, Seconds);
+		if (GPanelOpen) GRoot->ShowStatus(Message, bBad || bHurts);
+		else GRoot->ShowToast(Message, bBad || bHurts, Seconds);
 	}
 
 	FText LastStatus() { return GStatus; }

@@ -93,6 +93,23 @@ namespace
 		return Out;
 	}
 
+	// a name goes into the middle of a sentence: one line of it. The game's Norwegian Hazmat Suit is "Dekontaminerings\r\n-drakt"
+	FString OneLine(const FString& In)
+	{
+		FString Out;
+		bool bBroke = false;
+		for (const TCHAR C : In)
+		{
+			if (C == TEXT('\r') || C == TEXT('\n') || C == TEXT('\t')) { bBroke = true; continue; }
+			const bool bJoins = Out.IsEmpty() || C == TEXT('-') || C == TEXT(' ') || Out[Out.Len() - 1] == TEXT('-') || Out[Out.Len() - 1] == TEXT(' ');
+			if (bBroke && !bJoins) Out.AppendChar(TEXT(' '));
+			bBroke = false;
+			Out.AppendChar(C);
+		}
+		Out.TrimStartAndEndInline();
+		return Out;
+	}
+
 	// read at display time (ToString follows the game's current language), so a language switch mid-game shows up at once
 	FText Purity(int32 K) { ResolvePurity(); return FText::FromString(PlainWord(GPurity[FMath::Clamp(K, 0, 2)].ToString())); }
 }
@@ -123,7 +140,8 @@ namespace GOMGPlaces
 	}
 
 	FVector LocationOf(int32 Index) { const FGOMGPlaceDef& P = GOMG_PLACES[Index]; return FVector(P.X, P.Y, P.Z); }
-	bool HasCheckedLanding(int32 Index) { return GOMG_PLACES[Index].LandKind == 1; }
+	bool HasCheckedLanding(int32 Index) { return GOMG_PLACES[Index].LandKind == 1 || GOMG_PLACES[Index].LandKind == 3; }
+	bool IsOnlyThere(int32 Index) { return Index >= 0 && Index < Num() && GOMG_PLACES[Index].LandKind == 3; }
 	bool HasNoLanding(int32 Index) { return GOMG_PLACES[Index].LandKind == 2; }
 	FVector LandingOf(int32 Index) { const FGOMGPlaceDef& P = GOMG_PLACES[Index]; return FVector(P.LX, P.LY, P.LZ); }
 	EGOMGTick TickOf(int32 Index) { return GOMG_CATS[GOMG_PLACES[Index].Cat].Tick; }
@@ -145,6 +163,16 @@ namespace GOMGPlaces
 		{
 			const auto Found = FTextLocalizationManager::Get().FindDisplayString(FTextKey(Namespace), FTextKey(Key));
 			if (Found.IsValid() && !Found->IsEmpty()) return FText::FromString(*Found);
+		}
+		return FText::FromString(English);
+	}
+
+	FText ItemName(const TCHAR* ClassPath, const TCHAR* English)
+	{
+		if (UClass* Cls = LoadClassCached(ClassPath))
+		{
+			const FString Name = OneLine(UFGItemDescriptor::GetItemName(Cls).ToString());
+			if (!Name.IsEmpty()) return FText::FromString(Name);
 		}
 		return FText::FromString(English);
 	}

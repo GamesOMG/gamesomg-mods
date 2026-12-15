@@ -76,12 +76,12 @@ bool FGOMGStoreTest::RunTest(const FString&)
 
 	// a 1.0.0 file (version 1): keys, ticks and the back array read; nothing else is lost
 	const FString Old = TEXT("{\"version\":1,\"settings\":{\"panelKey\":\"F8\",\"backKey\":\"F10\",\"closeAfterTeleport\":false,\"collapsed\":[\"Mg:0\"]},")
-		TEXT("\"worlds\":{\"Rubber Ducky\":{\"found\":[\"aa\",\"bb\"],\"back\":[100,200,300,90]}}}");
+		TEXT("\"worlds\":{\"Copper Bay\":{\"found\":[\"aa\",\"bb\"],\"back\":[100,200,300,90]}}}");
 	TestTrue(TEXT("1.0.0 file reads"), GOMGStore::FromJson(Old, Version));
 	TestEqual(TEXT("1.0.0 version"), Version, 1);
 	TestEqual(TEXT("1.0.0 panel key"), GOMGStore::Settings().PanelKey, EKeys::F8);
 	TestFalse(TEXT("1.0.0 close after"), GOMGStore::Settings().bCloseAfterTeleport);
-	const FGOMGWorld& D = GOMGStore::World(TEXT("Rubber Ducky"));
+	const FGOMGWorld& D = GOMGStore::World(TEXT("Copper Bay"));
 	TestEqual(TEXT("1.0.0 ticks"), D.Found.Num(), 2);
 	TestTrue(TEXT("1.0.0 back"), D.bHasBack && D.Back.Equals(FVector(100, 200, 300)) && D.BackYaw == 90.f);
 	TestEqual(TEXT("1.0.0 no saved places"), D.Saved.Num(), 0);
@@ -90,7 +90,7 @@ bool FGOMGStoreTest::RunTest(const FString&)
 	// 1.0.0's fold state carries over (1.1.0 dropped it). A real 1.0.0 file's list: purple slugs and iron closed (1.1's
 	// default anyway), hard drives opened, so the hard drives layer and its Loot group open
 	const FString Played10 = TEXT("{\"version\":1,\"settings\":{\"panelKey\":\"F9\",\"backKey\":\"F10\",\"closeAfterTeleport\":true,")
-		TEXT("\"collapsed\":[\"Mc:slug-purple\",\"Mc:oreiron\",\"!Mc:pod\"]},\"worlds\":{\"Mean Bean\":{\"found\":[],\"back\":[-78634,292640,-4822,67]}}}");
+		TEXT("\"collapsed\":[\"Mc:slug-purple\",\"Mc:oreiron\",\"!Mc:pod\"]},\"worlds\":{\"Played World\":{\"found\":[],\"back\":[-78634,292640,-4822,67]}}}");
 	TestTrue(TEXT("played 1.0.0 file reads"), GOMGStore::FromJson(Played10, Version));
 	{
 		const TSet<FString>& F = GOMGStore::Settings().Flipped;
@@ -135,7 +135,7 @@ bool FGOMGStoreTest::RunTest(const FString&)
 	// copy) gives back the rest; 1.0.0's keys, a tick it added and its new Return stand
 	GOMGStore::ResetForTest();
 	{
-		FGOMGWorld& M = GOMGStore::World(TEXT("Mean Bean"));
+		FGOMGWorld& M = GOMGStore::World(TEXT("Played World"));
 		GOMGStore::AddSaved(M, TEXT("Main base"), FVector(1000, 2000, 300), 90, TEXT(""))->bFav = true;
 		GOMGStore::AddSaved(M, TEXT("Oil"), FVector(-5000, 100, 50), 0, TEXT(""));
 		GOMGStore::AddRecent(M, TEXT("Hard Drive, Grass Fields"), FVector(7000, 7000, 0), 0);
@@ -150,12 +150,12 @@ bool FGOMGStoreTest::RunTest(const FString&)
 	const FString Mirror = GOMGStore::ToJson();
 	// what 1.0.0 writes after a teleport and a tick, and with its keys file-edited to F8: the same worlds, version 1
 	const FString By10 = TEXT("{\"version\":1,\"settings\":{\"panelKey\":\"F8\",\"backKey\":\"F10\",\"closeAfterTeleport\":false,\"collapsed\":[\"!Mc:pod\"]},")
-		TEXT("\"worlds\":{\"Mean Bean\":{\"found\":[\"aa\",\"bb\"],\"back\":[9000,9000,100,45]},\"Second World\":{\"found\":[]}}}");
+		TEXT("\"worlds\":{\"Played World\":{\"found\":[\"aa\",\"bb\"],\"back\":[9000,9000,100,45]},\"Second World\":{\"found\":[]}}}");
 	TestTrue(TEXT("1.0.0's rewrite reads"), GOMGStore::FromJson(By10, Version) && Version == 1);
-	TestEqual(TEXT("1.0.0 left no saved places"), GOMGStore::World(TEXT("Mean Bean")).Saved.Num(), 0);
+	TestEqual(TEXT("1.0.0 left no saved places"), GOMGStore::World(TEXT("Played World")).Saved.Num(), 0);
 	TestTrue(TEXT("taken back"), GOMGStore::TakeBack(Mirror));
 	{
-		const FGOMGWorld& M = GOMGStore::World(TEXT("Mean Bean"));
+		const FGOMGWorld& M = GOMGStore::World(TEXT("Played World"));
 		TestEqual(TEXT("saved places back"), M.Saved.Num(), 2);
 		TestTrue(TEXT("favourite back"), M.Saved.Num() == 2 && M.Saved[0].bFav && M.Saved[0].Name == TEXT("Main base"));
 		TestEqual(TEXT("recent back"), M.Recent.Num(), 1);
@@ -177,7 +177,7 @@ bool FGOMGStoreTest::RunTest(const FString&)
 	TestFalse(TEXT("damaged copy refused"), GOMGStore::TakeBack(TEXT("{\"version\":2,")));
 	TestFalse(TEXT("a version-1 copy refused"), GOMGStore::TakeBack(By10));
 	TestEqual(TEXT("1.0.0's file as read"), GOMGStore::Settings().PanelKey, EKeys::F8);
-	TestTrue(TEXT("its ticks as read"), GOMGStore::World(TEXT("Mean Bean")).Found.Num() == 2 && GOMGStore::World(TEXT("Mean Bean")).Saved.Num() == 0);
+	TestTrue(TEXT("its ticks as read"), GOMGStore::World(TEXT("Played World")).Found.Num() == 2 && GOMGStore::World(TEXT("Played World")).Saved.Num() == 0);
 
 	// not ours, or damaged: refused
 	TestFalse(TEXT("garbage refused"), GOMGStore::FromJson(TEXT("not json"), Version));

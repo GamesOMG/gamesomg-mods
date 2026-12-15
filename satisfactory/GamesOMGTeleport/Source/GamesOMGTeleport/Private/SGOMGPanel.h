@@ -1,7 +1,6 @@
 // GamesOMG Teleport for Satisfactory: the Places panel and the toast line, drawn with Slate.
-// 1.1.0 (Jason 2026-11-23, after playing 1.0.0: "the text and whatnot are a lot bigger than the others, the logo and name are not
-// the same, there is no way to save a spot. The drop downs do not look the same ... Planet Crafter one should be the model"):
-// rebuilt on the Planet Crafter mod's Panel.cs, top to bottom:
+// 1.1.0, after playing 1.0.0: its text was bigger than in our other mods, the logo and the drop-downs weren't theirs, and there was
+// no way to save a spot. Rebuilt on the Planet Crafter mod's Panel.cs, top to bottom:
 //   header           gear-G mark · Places · this session's name · Settings · Close
 //   main actions     Go back to where you died (while there's a death you haven't been back to); From clipboard · Save here;
 //                    Return to <the spot you left>

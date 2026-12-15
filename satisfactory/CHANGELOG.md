@@ -1,5 +1,44 @@
 # Changelog: GamesOMG Teleport for Satisfactory
 
+## 1.3.1 (2026-12-15)
+Played in the game on 14 Dec 2026 (1.2.5.2, build 523335): solo, and as a guest on a dedicated server, with 1.3.0 and with
+1.3.1 on the server. Not played: two players at once, the Linux server build, the Epic version.
+- **Nothing hurts you while a teleport holds you, nor for 5 seconds after you land.** Up to 1.3.0 you hung over the spot while it
+  loaded, couldn't move, and whatever lives there had a free go at you. A free Hard Drive in Titan Forest could kill you before you
+  took a step. Creatures, gas, radiation and falls: none of them counts until the five seconds are over, and where something would
+  hurt you the line on arrival says so.
+- It isn't a way through a fight: land again within a minute and it's 1 second, and a trip of under 10 m or one that puts you back
+  gives none. Gas and radiation start on you when it ends, so have the mask or the suit on. Your God Mode setting isn't touched, on or off.
+  In co-op this is the server's doing: it needs 1.3.1 there.
+- **It tells you what's bad where you land.** Gas, spores and radiation are in red on the place's row. Pick the place and it says what
+  to put on first ("You land in poison gas and radiation. Gas Mask and Hazmat Suit on first."), and the line when you arrive says
+  it again. Drops one step away, deep water, clouds close by and the creatures that attack are in the picked place's bar, not on
+  the row: two places in three have one.
+- The same for a `/tp` line copied off the GamesOMG map and for a place under Recently travelled.
+- It comes from our survey of every landing, so it knows nothing about a spot that isn't in the list, and nothing about what you've
+  cleared out since.
+- **"Combat zone, enter at your own risk"**, also in red, is on a place with three or more strong creatures within 50 m: alpha hogs and
+  spitters, cliff hogs, alpha and gas stingers. 91 places have it, 50 of them item stacks and 7 Hard Drives. One, a SAM node, says "at night", because
+  that's when they come. Pick the place and the bar names
+  the ones close to the landing.
+- **71 landings moved**, most by a few metres, and none is more than 22 m from its place. 62 were inside a rock or right behind its face: you
+  see out from in there but not where you are. Seven were deep in a gas cloud, one was under the ground (a Hard Drive in Rocky
+  Desert), and one had a hole beside it with nothing below.
+- **15 places lost their landing**: 14 inside a rock and one deep in gas, with nothing better within 25 m. They say "no checked landing yet",
+  as eight did before.
+- **42 more moved and 4 more taken out, because the game has something on the spot that our survey never saw**: a boulder, a plant or a
+  stalagmite you can clear away, or a closed crab hatcher that opens when you come. 1.3.0 then looked round the place, and one of the
+  first spots it tried could be inside the rock next to it. Two keep their old spot: there you're put a step beside it.
+- **When a spot is taken** (you've built on it, a boulder or a stalagmite you haven't cleared is in the way) you land a step or two beside
+  it, on the same side of any rock, and not on top of the boulder. That goes for the list, for coordinates with a height and for your own places.
+  1.3.0 looked round the place again, which could put you inside the rock next to it. Where a moved landing has no room and nothing
+  beside it either, you stay where you are and it says so.
+- **The map's line for a place is now the same trip as a click on it in the list**: same spot, and you look at the place. 1.3.0 looked for
+  the floor from higher up, so with a ledge over the landing you could end up on the ledge, and it turned you round at random, or to
+  the east.
+- A spot of your own keeps you looking the way you did. In co-op that part is the server's version's doing.
+- Plays with 1.2.0 and 1.3.0 on the other side, as a guest or as the server.
+
 ## 1.3.0 (2026-12-14)
 Played in the game on 14 Dec 2026 (1.2.5.2, build 523335): solo, as a guest on a dedicated server, and 1.2.0 and 1.3.0 together both
 ways round. Coordinates without a height were played solo, after the rest.

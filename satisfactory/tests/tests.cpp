@@ -3,6 +3,10 @@
 // runs it.
 #include "ue_shim.h"
 #include "GOMGPlaces.h"
+#include "GOMGHurts.h"
+#include "GOMGFacing.h"
+#include "GOMGLanding.h"
+#include "GOMGShield.h"
 #include "GOMGRowText.h"
 #include "GOMGLine.h"
 #include "GOMGStore.h"
@@ -130,6 +134,7 @@ namespace
 		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
 			if (IsPod(i) || GOMGPlaces::IsNamed(i)) Ok(!GOMGPlaces::PlaceDetail(i).IsEmpty() && !GOMGPlaces::PlaceDetail(i).ToString().Contains(TEXT("?")), L"blank when the game can't give the class", GOMGPlaces::IdOf(i));
 		const int32 Frames = GOMGPlaces::FindById(TEXT("f2acb4d4"));
+		Ok(GOMGPlaces::ItemName(TEXT("/Game/Nothing/There.There_C"), TEXT("Gas Mask")).ToString() == TEXT("Gas Mask"), L"gear the game can't give has no name");
 		Ok(GOMGPlaces::PlaceDetail(Frames).ToString().S == L"5 × Modular Frame", L"the English name when the class is gone", GOMGPlaces::PlaceDetail(Frames).ToString());
 		GClassesLoad = true;
 	}
@@ -237,7 +242,7 @@ namespace
 		Sent = FSent();
 		Ok(GOMGClient::SubmitLine(TEXT("1,383, 612")) && Sent.N == 1 && Sent.bHint && Sent.Hint.Equals(GOMGPlaces::LandingOf(Cave)) && Sent.Target.Equals(GOMGPlaces::LocationOf(Cave)) && !(Sent.Flags & GOMGFlags::FromSky),
 			L"a place's two numbers don't go to its checked landing");
-		Ok(Sent.Label == GOMGClient::PlaceLabel(Cave).ToString() && Sent.After.IsEmpty(), L"a place's two numbers don't say its name", Sent.Label + Sent.After);
+		Ok(Sent.Label == GOMGClient::PlaceLabel(Cave).ToString() && Sent.After == TEXT("Gas Mask on: a spore cloud."), L"a place's two numbers don't say its name", Sent.Label + Sent.After);
 		Sent = FSent();
 		Ok(GOMGClient::SubmitLine(TEXT("199, 2899")) && Sent.N == 1 && !Sent.bHint && Sent.Flags == (GOMGFlags::FromSky | GOMGFlags::ExactFirst) && Sent.Target.X == 19900 && Sent.Target.Y == 289900,
 			L"two numbers without a height don't look for the ground from the sky");
@@ -264,6 +269,320 @@ namespace
 			TEXT("\"back\":{\"x\":100,\"y\":200,\"z\":300,\"yaw\":45,\"n\":\"Iron Ore, Grass Fields\"},\"saved\":[{\"n\":\"Main base\",\"x\":1000,\"y\":2000,\"z\":300,\"yaw\":90,\"fav\":true,\"note\":\"Coal next door\"},")
 			TEXT("{\"n\":\"The sloop\",\"x\":5,\"y\":6,\"z\":7,\"yaw\":0,\"pin\":\"5a804216\"}],\"recent\":[{\"n\":\"Hard Drive, Grass Fields\",\"x\":9,\"y\":9,\"z\":9,\"yaw\":0}],\"notes\":{\"f2acb4d4\":\"Locked\"}},")
 			TEXT("\"Other World\":{\"found\":[\"401076a2\"],\"saved\":[],\"recent\":[]}}}");
+	}
+
+	// ── what hurts where you land (GOMGHurts.cpp and its table) ──
+	bool Has(const FString& S, const FString& W) { return S.S.find(W.S) != std::wstring::npos; }
+	int32 Times(const FString& S, const FString& W) { int32 N = 0; for (size_t At = 0; (At = S.S.find(W.S, At)) != std::wstring::npos; At += W.S.size()) ++N; return N; }
+
+	void Hurts(bool bPrint)
+	{
+		using namespace GOMGHurts;
+		const TCHAR* const MaskClass = TEXT("/Game/FactoryGame/Resource/Equipment/GasMask/BP_EquipmentDescriptorGasmask.BP_EquipmentDescriptorGasmask_C");
+		const TCHAR* const SuitClass = TEXT("/Game/FactoryGame/Resource/Equipment/HazmatSuit/BP_EquipmentDescriptorHazmatSuit.BP_EquipmentDescriptorHazmatSuit_C");
+		// the creatures in the order of the table's bits: their English names, and the class the game names them by
+		struct FBeast { const TCHAR* English; const TCHAR* Class; };
+		const FBeast Beasts[] = { { TEXT("Small Stinger"), TEXT("StingerSmall") }, { TEXT("Fluffy-Tailed Hog"), TEXT("HogBasic") }, { TEXT("Small Forest Spitter"), TEXT("SpitterForest_Small") },
+			{ TEXT("Small Desert Spitter"), TEXT("SpitterDesert_Small") }, { TEXT("Alpha Hog"), TEXT("HogAlpha") }, { TEXT("Small Aquatic Spitter"), TEXT("SpitterAquatic_Small") },
+			{ TEXT("Alpha Desert Spitter"), TEXT("SpitterDesert_Alpha") }, { TEXT("Gas Stinger"), TEXT("StingerElite") }, { TEXT("Alpha Forest Spitter"), TEXT("SpitterForest_Alpha") },
+			{ TEXT("Cliff Hog"), TEXT("HogCliff") }, { TEXT("Alpha Stinger"), TEXT("StingerAlpha") }, { TEXT("Alpha Aquatic Spitter"), TEXT("SpitterAquatic_Alpha") },
+			{ TEXT("Radioactive Cliff Hog"), TEXT("HogNuclear") }, { TEXT("Tropical Crab Hatcher"), TEXT("HatcherBasic") } };
+		auto BeastClass = [](const FBeast& B) { const FString D = FString(TEXT("Desc_")) + B.Class; return FString(TEXT("/Game/FactoryGame/Character/Creature/CreatureDescriptors/")) + D + TEXT(".") + D + TEXT("_C"); };
+
+		// the table against the list: a place it knows has a landing, one without a landing has no warning
+		int32 Red1 = 0, Any = 0, Night = 0, Fights = 0, NightFights = 0;
+		std::map<std::wstring, FGOMGHurtDef> Kinds;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			const FGOMGHurtDef H = Of(i);
+			if (!GOMGPlaces::HasCheckedLanding(i)) { Ok(!H.What && !H.Near && !H.Night, L"a warning for a place you can't go to", GOMGPlaces::IdOf(i)); continue; }
+			if (H.What || H.Near || H.Night) { ++Any; Ok(FString(ANSI_TO_TCHAR(H.Id)) == GOMGPlaces::IdOf(i), L"a place has another one's warning", GOMGPlaces::IdOf(i)); }
+			Ok((H.Near & H.Night) == 0 && (H.What & ~0x1FF) == 0 && (H.What & (Combat | CombatNight)) != (Combat | CombatNight) && H.Near < (1 << 14) && H.Night < (1 << 14), L"the table has bits nobody knows", GOMGPlaces::IdOf(i));
+			if (H.What & Harm) ++Red1;
+			if (H.Night) ++Night;
+			if (H.What & Combat) ++Fights;
+			if (H.What & CombatNight) ++NightFights;
+			Kinds[std::to_wstring(H.What) + L"/" + std::to_wstring(H.Near) + L"/" + std::to_wstring(H.Night)] = H;
+		}
+		Ok(Any > 1500 && Red1 > 400 && Red1 < Any / 2 && Night > 50, L"the table is empty, or nearly everything in it is red", FString(std::to_wstring(Any) + L" " + std::to_wstring(Red1)));
+		Ok(Fights == 90 && NightFights == 1, L"not the combat zones we were given", FString(std::to_wstring(Fights) + L" " + std::to_wstring(NightFights)));
+		Ok(!Of(-1).What && !Of(GOMGPlaces::Num()).What, L"a place that isn't one has a warning");
+		// three known ones: a Mercer Sphere in gas and radiation, the Hard Drive beside the radioactive hog, a place with gas close by
+		const FGOMGHurtDef Sphere = Of(GOMGPlaces::FindById(TEXT("285fa472"))), Pod = Of(GOMGPlaces::FindById(TEXT("3cb04b67"))), Gap = Of(GOMGPlaces::FindById(TEXT("93517709")));
+		Ok((Sphere.What & Harm) == (Gas | Radiation), L"the Mercer Sphere in the gas isn't");
+		Ok((Pod.What & Harm) == Radiation && Pod.Near == 1 << 12, L"the Hard Drive beside the radioactive hog isn't");
+		Ok(Gap.What == GasAround, L"the place with gas close by isn't");
+		// and the combat zones: two free Hard Drives in Titan Forest, one among four of them and one beside a single spitter; the only one at night only
+		const FGOMGHurtDef Fight = Of(GOMGPlaces::FindById(TEXT("202b72aa"))), One = Of(GOMGPlaces::FindById(TEXT("49119d23"))), Dark = Of(GOMGPlaces::FindById(TEXT("f8398086")));
+		Ok(Fight.What == (Radiation | Combat) && !(One.What & (Combat | CombatNight)) && (Dark.What & (Combat | CombatNight)) == CombatNight, L"a combat zone is somewhere else");
+
+		const std::set<std::wstring> Few = { L"en-US", L"de", L"fr", L"ru", L"ar", L"ja", L"no" };
+		int32 LongRed = 0, LongLand = 0, LongQuiet = 0, N = 0;
+		std::wstring LongQuietAt;
+		for (const auto& L : Game().Names)
+		{
+			if (!bPrint && !Few.count(L.first)) continue;
+			Game().Lang = L.first;
+			auto Named = [&](const FString& Class, const TCHAR* English) { const FString S = GOMGPlaces::ItemName(*Class, English).ToString();
+				Ok(!S.IsEmpty() && !S.Contains(TEXT("\r")) && !S.Contains(TEXT("\n")) && !S.Contains(TEXT("?")), L"a name that breaks the line, or none", FString(L.first) + TEXT(" ") + Class); return S; };
+			const FString Mask = Named(MaskClass, TEXT("Gas Mask")), Suit = Named(SuitClass, TEXT("Hazmat Suit"));
+			std::vector<FString> Who;
+			for (const FBeast& B : Beasts) Who.push_back(Named(BeastClass(B), B.English));
+			if (L.first == L"en-US") { for (size_t B = 0; B < Who.size(); ++B) Ok(Who[B] == Beasts[B].English, L"the table's creatures aren't in the order its bits count", Who[B]); Ok(Mask == TEXT("Gas Mask") && Suit == TEXT("Hazmat Suit"), L"the gear isn't what keeps it off you", Mask + Suit); }
+			if (L.first == L"de") Ok(Mask != TEXT("Gas Mask") && Who[9] != TEXT("Cliff Hog"), L"gear and creatures are in English for a German player", Mask + TEXT(" ") + Who[9]);
+			for (const auto& K : Kinds)
+			{
+				const FGOMGHurtDef& H = K.second;
+				const FString At = FString(L.first) + TEXT(" ") + FString(ANSI_TO_TCHAR(H.Id)), R = Red(H), La = Land(H), Q = Quiet(H), Ar = Arrival(H);
+				const bool bGas = (H.What & Gas) != 0, bSp = (H.What & Spores) != 0, bRad = (H.What & Radiation) != 0, bHarm = bGas || bSp || bRad, bFight = (H.What & (Combat | CombatNight)) != 0;
+				const FString Zone = (H.What & CombatNight) ? FString(TEXT("Combat zone at night, enter at your own risk")) : FString(TEXT("Combat zone, enter at your own risk"));
+				++N;
+				// the row: red for what takes your health, for a combat zone, and for nothing else
+				Ok(R.IsEmpty() == !(bHarm || bFight), L"the row is red for something that doesn't hurt, or isn't for what does", At + TEXT(" ") + R);
+				Ok(Has(R, TEXT("Gas")) == bGas && Has(R, TEXT("Spores")) == bSp, L"the row doesn't say gas or spores", At + TEXT(" ") + R);
+				Ok(Times(R, GOMGRows::Sep) == (bGas + bSp + bRad > 0 ? bGas + bSp + bRad - 1 : 0), L"the row leaves something out that hurts", At + TEXT(" ") + R);
+				// the bar: what it is and what to wear, each once
+				Ok(La.IsEmpty() == !(bHarm || bFight), L"the bar warns of nothing, or says nothing of what hurts", At);
+				Ok(Has(La, TEXT("poison gas")) == bGas && Has(La, TEXT("a spore cloud")) == bSp && Has(La, TEXT("radiation")) == bRad, L"the bar doesn't say what you land in", At + TEXT(" ") + La);
+				if (bHarm) Ok(Times(La, Mask) == (bGas || bSp ? 1 : 0) && Times(La, Suit) == (bRad ? 1 : 0), L"the bar doesn't say what to wear", At + TEXT(" ") + La);
+				// the combat zone: a line of its own on the row and in the bar, once in each, and nowhere else
+				Ok(Times(R, TEXT("Combat zone")) == bFight && Times(La, TEXT("Combat zone")) == bFight && Times(Q, TEXT("ombat")) == 0 && Times(Ar, TEXT("ombat")) == 0, L"a combat zone isn't said once on the row and once in the bar", At + TEXT(" ") + R + TEXT(" / ") + La + TEXT(" / ") + Q);
+				if (bFight) Ok(R.S.size() >= Zone.S.size() && R.S.substr(R.S.size() - Zone.S.size()) == Zone.S && Has(La, Zone + TEXT(".")), L"the combat zone doesn't say when, or not at the end", At + TEXT(" ") + R + TEXT(" / ") + La);
+				Ok(Times(R, TEXT("\n")) == (bHarm && bFight) && Times(La, TEXT("\n")) == (bHarm && bFight), L"gas and a combat zone run into one line", At + TEXT(" ") + R);
+				// the quiet line: everybody who's near, the night ones marked, the drop and the water
+				for (size_t B = 0; B < Who.size(); ++B)
+				{
+					const bool bNear = (H.Near >> B) & 1, bNight = (H.Night >> B) & 1;
+					if (bNear || bNight) Ok(Has(Q, Who[B]), L"a creature that's near isn't named", At + TEXT(" ") + Q);
+					if (bNight) Ok(Has(Q, Who[B] + TEXT(" (at night)")), L"a creature of the night isn't marked", At + TEXT(" ") + Q);
+				}
+				if (!H.Near && !H.Night) Ok(!Has(Q, TEXT("Hostile")), L"hostile creatures where there are none", At + TEXT(" ") + Q);
+				Ok(Has(Q, TEXT("A drop is one step away.")) == ((H.What & Drop) != 0), L"the drop isn't in the bar", At + TEXT(" ") + Q);
+				Ok(Has(Q, TEXT("deep water")) == ((H.What & DeepWater) != 0), L"the deep water isn't in the bar", At + TEXT(" ") + Q);
+				Ok((Has(Q, TEXT("gas close by")) == ((H.What & GasAround) != 0)) && (Has(Q, TEXT("pore clouds close by")) == ((H.What & SporesAround) != 0)), L"the clouds close by aren't in the bar", At + TEXT(" ") + Q);
+				// on arrival: what to put on and the drop, no list of creatures
+				Ok(Ar.IsEmpty() == !(bHarm || (H.What & Drop)), L"the arrival line warns of nothing, or keeps quiet", At + TEXT(" ") + Ar);
+				if (bHarm) Ok(Times(Ar, Mask) == (bGas || bSp ? 1 : 0) && Times(Ar, Suit) == (bRad ? 1 : 0) && Has(Ar, TEXT("poison gas")) == bGas, L"the arrival line doesn't say what to put on", At + TEXT(" ") + Ar);
+				Ok(!Has(Ar, TEXT("Hostile")) && Has(Ar, TEXT("A drop is one step away.")) == ((H.What & Drop) != 0), L"the arrival line lists creatures, or forgets the drop", At + TEXT(" ") + Ar);
+				for (const FString* S : { &R, &La, &Q, &Ar }) Ok(!S->Contains(TEXT("\r")) && (S == &R || S == &La || !S->Contains(TEXT("\n"))) && !S->Contains(TEXT("  ")) && S->TrimStartAndEnd().Len() == S->Len(), L"a line break or a hole in a warning", At + TEXT(" ") + *S);
+				// and it fits: the row's red line in the deepest row, the bar's lines (12.5 px in the panel's whole width)
+				auto Most = [](const FString& S, float W) { int32 M = 0; for (size_t From = 0; From < S.S.size();) { size_t To = S.S.find(L'\n', From); if (To == std::wstring::npos) To = S.S.size(); M = FMath::Max(M, LinesIn(FString(S.S.substr(From, To - From)), W, false)); From = To + 1; } return M; };
+				const int32 RL = Most(R, GOMGRows::InnerW - GOMGRows::ScrollW - 76 - GOMGRows::UnderR - 16);
+				const int32 LL = Most(La, GOMGRows::InnerW * 12 / 12.5f), QL = Q.IsEmpty() ? 0 : LinesIn(Q, GOMGRows::InnerW * 12 / 12.5f, false);
+				LongRed = FMath::Max(LongRed, RL); LongLand = FMath::Max(LongLand, LL); if (QL > LongQuiet) { LongQuiet = QL; LongQuietAt = At.S + L": " + Q.S; }
+				Ok(RL <= ((H.What & CombatNight) ? 2 : 1), L"the row's red line takes two lines", At + TEXT(" ") + R);
+				Ok(LL <= 3 && QL <= 6, L"a warning in the bar that nobody reads to its end", At + TEXT(" ") + La + TEXT(" ") + Q);
+			}
+		}
+		Game().Lang = L"en-US";
+		Ok(NoWidth.empty(), L"letters with no width in widths.tsv (make it again)", FString(std::to_wstring(NoWidth.size())));
+		Ok(Land(Sphere) == TEXT("You land in poison gas and radiation. Gas Mask and Hazmat Suit on first."), L"the bar's sentence isn't the one we wrote", Land(Sphere));
+		Ok(Arrival(Sphere) == TEXT("Gas Mask and Hazmat Suit on: poison gas and radiation."), L"the arrival sentence isn't the one we wrote", Arrival(Sphere));
+		Ok(Red(Fight) == TEXT("Radiation\nCombat zone, enter at your own risk"), L"the row's two red lines aren't the ones we wrote", Red(Fight));
+		Ok(Land(Fight) == TEXT("You land in radiation. Hazmat Suit on first.\nCombat zone, enter at your own risk."), L"the bar's two red lines aren't the ones we wrote", Land(Fight));
+		Ok(Red(Dark) == TEXT("Combat zone at night, enter at your own risk"), L"the red line of the night isn't the one we wrote", Red(Dark));
+		Ok(Quiet(Gap) == TEXT("Poison gas close by. Hostile nearby: Gas Stinger, Alpha Stinger."), L"the quiet line isn't the one we wrote", Quiet(Gap));
+
+		// all the way from a click, and from the place's own two numbers, to what's said on arrival
+		using GOMGClient::SubmitLine;
+		const int32 S = GOMGPlaces::FindById(TEXT("285fa472"));
+		Sent = FSent(); GOMGClient::GoToPlace(S);
+		Ok(Sent.N == 1 && Sent.After == Arrival(Sphere), L"a click on a place in the gas says nothing on arrival", Sent.After);
+		Ok(Sent.bHurts, L"the arrival line at a place in the gas isn't red");
+		Sent = FSent(); GOMGClient::GoToPlace(GOMGPlaces::FindById(TEXT("93517709")));
+		Ok(Sent.N == 1 && !Sent.bHurts, L"the arrival line is red where nothing hurts");
+		Sent = FSent(); SubmitLine(FString::Printf(TEXT("%d, %d"), GOMGPlaces::Get(S).X / 100, GOMGPlaces::Get(S).Y / 100));
+		Ok(Sent.N == 1 && Has(Sent.After, Arrival(Sphere)), L"a place's own two numbers say nothing on arrival", Sent.After);
+		// the line the map copies is the landing itself (whole metres or centimetres), and a place you've been to is where you stood
+		int32 Other = 0;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			if (!GOMGPlaces::HasCheckedLanding(i)) continue;
+			const FVector L = GOMGPlaces::LandingOf(i);
+			const FVector Round(FMath::RoundToDouble(L.X / 100) * 100, FMath::RoundToDouble(L.Y / 100) * 100, FMath::RoundToDouble(L.Z / 100) * 100);
+			Ok(PlaceAt(L) != INDEX_NONE && PlaceAt(Round) != INDEX_NONE, L"a landing isn't known by its own numbers", GOMGPlaces::IdOf(i));
+			if (Arrival(Of(PlaceAt(L))) != Arrival(Of(i)) || Arrival(Of(PlaceAt(Round))) != Arrival(Of(i))) ++Other;
+		}
+		int32 Same = 0;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			if (!GOMGPlaces::HasCheckedLanding(i) || PlaceAt(GOMGPlaces::LandingOf(i)) != i) continue;   // two landings on one spot: either will do
+			const FGOMGPlaceDef& P = GOMGPlaces::Get(i);
+			Sent = FSent(); GOMGClient::GoToPlace(i);
+			const FSent Click = Sent;
+			Sent = FSent(); SubmitLine(FString::Printf(TEXT("/tp %.2f %.2f %.2f"), P.LX / 100.0, P.LY / 100.0, P.LZ / 100.0));
+			++Same;
+			Ok(Sent.N == 1 && Sent.Target.Equals(Click.Target) && Sent.bHint && Sent.Hint.Equals(Click.Hint) && Sent.Flags == Click.Flags && Sent.Label == Click.Label && Sent.After == Click.After && Sent.bHurts == Click.bHurts,
+				L"a line off the map isn't the trip a click is", GOMGPlaces::IdOf(i));
+		}
+		Ok(Same > 2900, L"hardly any line off the map is compared with a click", FString(std::to_wstring(Same)));
+		Ok(Other <= 2, L"landings next to each other say different things", FString(std::to_wstring(Other)));
+		Ok(PlaceAt(GOMGPlaces::LandingOf(S) + FVector(200, 0, 0)) != S && PlaceAt(GOMGPlaces::LandingOf(S) + FVector(0, 0, 900)) != S, L"a spot somewhere else has the place's warning");
+		const FVector SL = GOMGPlaces::LandingOf(S);
+		Sent = FSent(); SubmitLine(FString::Printf(TEXT("/tp %d %d %d"), (int)(SL.X / 100), (int)(SL.Y / 100), (int)(SL.Z / 100)));
+		Ok(Sent.N == 1 && Sent.After == Arrival(Sphere) && Sent.bHurts, L"the line the map copies says nothing on arrival", Sent.After);
+		{
+			FGOMGSpot Been; Been.Name = TEXT("x"); Been.Feet = SL;
+			Sent = FSent(); GOMGClient::GoToSpot(Been);
+			Ok(Sent.N == 1 && Sent.After == Arrival(Sphere) && Sent.bHurts && Sent.Flags == GOMGFlags::ExactFirst, L"a place you've been to says nothing on arrival", Sent.After);
+			Been.Feet = SL + FVector(0, 3000, 0);
+			Sent = FSent(); GOMGClient::GoToSpot(Been);
+			Ok(Sent.N == 1 && Sent.After.IsEmpty() && !Sent.bHurts, L"your own place warns of what isn't there", Sent.After);
+		}
+		if (bPrint) std::fwprintf(stdout, L"  %d places with something to say, %d of them red, %zu different warnings in %d lines; longest: row %d, bar %d and %d lines (%s)\n", Any, Red1, Kinds.size(), N, LongRed, LongLand, LongQuiet, LongQuietAt.c_str());
+	}
+
+	// ── which way you look once you've landed (GOMGFacing.h) ──
+	void Facing()
+	{
+		auto Near = [](double A, double B) { double D = std::fmod(std::fabs(A - B), 360.0); return D < .01 || D > 359.99; };
+		const FVector Spot(149941, 146722, 12300);
+		// a line off the map: the spot itself, and the landing a rounding error away from it, whichever way
+		for (const FVector& Off : { FVector(0, 0, 94), FVector(0.0000001, -0.0000003, 94), FVector(-0.4, 0.2, 94), FVector(9, -12, 94) })
+			for (const double Came : { -170.0, -45.0, 0.0, 33.5, 180.0 })
+				Ok(Near(GOMGFacing::Yaw(Spot, Spot + Off, Came, false), Came), L"on the spot itself you're turned round by chance");
+		// beside a place: towards it, whatever you looked at before
+		struct FWay { double DX, DY, Yaw; };
+		for (const FWay& W : { FWay{ 250, 0, 0 }, FWay{ 0, 250, 90 }, FWay{ -250, 0, 180 }, FWay{ 0, -250, -90 }, FWay{ 180, 180, 45 }, FWay{ 60, 0, 0 } })
+			Ok(Near(GOMGFacing::Yaw(Spot, Spot - FVector(W.DX, W.DY, 400), 77, false), W.Yaw), L"you don't face the place you went to");
+		// the map's line for a place, and a trip from before: the landing's own numbers, and you look at the place
+		int32 Turned = 0;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			if (!GOMGPlaces::HasCheckedLanding(i)) continue;
+			const FVector L = GOMGPlaces::LandingOf(i), At = GOMGPlaces::LocationOf(i);
+			if (FVector::Dist2D(L, At) < 200.0 || GOMGHurts::PlaceAt(L) != i) continue;
+			++Turned;
+			Ok(Near(GOMGFacing::Yaw(GOMGFacing::Thing(L, false), L, 77, false), std::atan2(At.Y - L.Y, At.X - L.X) * 180.0 / 3.14159265358979323846), L"the map's line doesn't turn you to the place", GOMGPlaces::IdOf(i));
+			Ok(GOMGFacing::Thing(At, true).Equals(At), L"from the list you look at something else than you picked", GOMGPlaces::IdOf(i));
+		}
+		Ok(Turned > 2000, L"the map's line turns you to hardly any place", FString(std::to_wstring(Turned)));
+		Ok(GOMGFacing::Thing(Spot, false).Equals(Spot), L"a spot of your own is taken for a place's");
+		// Return: as you stood, however far the spot is off now
+		Ok(Near(GOMGFacing::Yaw(Spot, Spot + FVector(300, 0, 0), 123, true), 123), L"Return turns you round");
+	}
+
+	// ── one exact spot, and when it won't have you: right beside it, on top of what's there, or not at all (GOMGLanding.h) ──
+	void NextTo()
+	{
+		// a world of its own: a floor, round things that stand on it, and rocks that stop you and your look from outside only
+		struct FPost { double X, Y, R; };
+		struct FTest
+		{
+			std::vector<FPost> Posts, Rocks, Tops; double FloorZ = 1000, TopZ = 0, StepFrom = 1e9, StepZ = 0; int32 Looks = 0; bool bExactly = false;
+			static double Off(const FPost& P, double X, double Y) { return std::hypot(X - P.X, Y - P.Y); }
+			bool Find(const FVector& At, FVector& Out)
+			{
+				return GOMGLanding::At(At,
+					[this](double X, double Y, FVector& F) { F = FVector(X, Y, X > StepFrom ? FloorZ + StepZ : FloorZ); for (const FPost& T : Tops) if (Off(T, X, Y) < T.R) F.Z += TopZ; return true; },
+					[this](const FVector& F) { for (const FPost& P : Posts) if (Off(P, F.X, F.Y) < P.R + 40) return false; return true; },
+					[this](const FVector& A, const FVector& B)
+					{
+						++Looks;
+						for (const FPost& R : Rocks)   // seen from inside there's nothing there
+							if (Off(R, A.X, A.Y) >= R.R) for (int32 i = 1; i <= 100; ++i) if (Off(R, A.X + (B.X - A.X) * i / 100, A.Y + (B.Y - A.Y) * i / 100) < R.R) return false;
+						return true;
+					}, Out, bExactly);
+			}
+		};
+		const FVector At(5000, -7000, 1000);
+		auto Flat = [&](const FVector& F) { return FVector::Dist2D(F, At); };
+		FVector F;
+		{ FTest W; Ok(W.Find(At, F) && W.bExactly && F.Equals(At), L"a free spot isn't where you land"); }
+		{ FTest W; W.FloorZ = 1045; Ok(W.Find(At, F) && W.bExactly && Flat(F) == 0 && F.Z == 1045, L"a floor a hand higher isn't the spot's own"); }
+		{ FTest W; W.Tops = { { 5000, -7000, 90 } }; W.TopZ = 115; Ok(W.Find(At, F) && !W.bExactly && F.Z == 1000 && Flat(F) >= 99 && Flat(F) < 205, L"you're put on top of a boulder with the ground a step away"); }
+		{ FTest W; W.Tops = { { 5000, -7000, 3000 } }; W.TopZ = 100; Ok(W.Find(At, F) && Flat(F) == 0 && F.Z == 1100, L"on your own floor over the spot you aren't put on it"); }
+		{ FTest W; W.Tops = { { 5000, -7000, 3000 } }; W.TopZ = 100; W.Posts = { { 5000, -7000, 60 } }; Ok(W.Find(At, F) && F.Z == 1100 && Flat(F) <= 101, L"with a machine on your own floor over the spot you aren't put beside it"); }
+		{ FTest W; W.Posts = { { 5000, -7000, 60 } }; Ok(W.Find(At, F) && !W.bExactly && Flat(F) <= 101 && Flat(F) >= 99, L"with a thing on the landing you aren't put a step beside it"); }
+		{ FTest W; W.Posts = { { 5000, -7000, 220 } }; Ok(W.Find(At, F) && Flat(F) > 259 && Flat(F) < 305, L"with a big thing on it you aren't put past it"); }
+		{ FTest W; W.Posts = { { 5000, -7000, 900 } }; Ok(!W.Find(At, F), L"a landing with no room anywhere near still gives one"); }
+		{
+			// a rock's face a step away on three sides: never in it, though from in there you'd see out
+			FTest W; W.Posts = { { 5000, -7000, 60 } }; W.Rocks = { { 5250, -7000, 200 }, { 5000, -6750, 200 }, { 4750, -7000, 200 } };
+			const bool bGot = W.Find(At, F);
+			bool bIn = false; for (const auto& R : W.Rocks) bIn |= FTest::Off(R, F.X, F.Y) < R.R;
+			Ok(bGot && !bIn, L"beside the landing is inside a rock");
+		}
+		{
+			// and not the other way round either: the checked spot itself in the rock's shell, so to speak
+			FTest W; W.Posts = { { 5000, -7000, 100 } }; W.Rocks = { { 5000, -7000, 150 } };   // no room inside, plenty outside
+			Ok(!W.Find(At, F), L"beside the landing is on the other side of a rock's face");
+		}
+		{ FTest W; W.Posts = { { 5000, -7000, 60 } }; W.StepFrom = 5001; W.StepZ = -400; Ok(W.Find(At, F) && F.X <= 5001 && F.Z == 1000, L"beside the landing is another level"); }
+		// the ones we moved off their place, and only those: there, right beside it, or not at all
+		int32 Only = 0;
+		for (int32 i = 0; i < GOMGPlaces::Num(); ++i)
+		{
+			if (!GOMGPlaces::IsOnlyThere(i)) continue;
+			++Only;
+			Ok(GOMGPlaces::HasCheckedLanding(i) && !GOMGPlaces::HasNoLanding(i) && GOMGPlaces::IsOnlyThere(GOMGHurts::PlaceAt(GOMGPlaces::LandingOf(i))), L"a moved landing isn't known by its own spot", GOMGPlaces::IdOf(i));
+		}
+		Ok(Only > 60 && Only < 200, L"none of the moved landings is marked, or far too many are", FString(std::to_wstring(Only)));
+		Ok(GOMGPlaces::IsOnlyThere(GOMGPlaces::FindById(TEXT("285fa472"))) && !GOMGPlaces::IsOnlyThere(GOMGPlaces::FindById(TEXT("5a804216"))) && !GOMGPlaces::IsOnlyThere(INDEX_NONE), L"the wrong landings are marked as moved");
+	}
+
+	// ── nothing hurts you while a trip holds you, nor for five seconds after; and it's over after every one of them (GOMGShield.h) ──
+	void Cover()
+	{
+		using namespace GOMGShield;
+		const FString Me = TEXT("me"), You = TEXT("you");
+		// a hold as the server's tick runs it: every tenth of a second, for so long. Open for one blow in between = red
+		struct FTrip
+		{
+			TList<FString> L; double T = 1000; bool bOpen = false;
+			void Held(const FString& Who, double For) { L.Hold(Who, T); for (double E = T + For; T < E; T += .1) { for (int32 k = 0; k < 10; ++k) bOpen |= !L.Covers(Who, T + k * .01); L.Hold(Who, T); } }
+			double Left(const FString& Who) const { double S = 0; while (S < 1000 && L.Covers(Who, T + S)) S += .05; return S; }
+		};
+		auto Is = [](double A, double B) { return std::fabs(A - B) <= .11; };
+		for (const double For : { .6, 2.4, 25.1 }) { FTrip X; X.Held(Me, For); Ok(!X.bOpen, L"held, and something can hurt you"); }
+		{ FTrip X; X.Held(Me, 2); const double S = X.L.Land(Me, X.T, 90000); Ok(S == 5 && Is(X.Left(Me), 5.5), L"after landing it isn't five seconds", FString(std::to_wstring(X.Left(Me)))); }
+		// every way a trip can end: it's over, at once or when it runs out, and it never comes back
+		{ FTrip X; X.Held(Me, 2); X.L.End(Me, X.T); Ok(X.Left(Me) == 0, L"a refused trip leaves you covered"); }
+		{ FTrip X; X.Held(Me, 25.1); X.L.End(Me, X.T); Ok(X.Left(Me) == 0, L"a hold that timed out with no landing leaves you covered"); }
+		{ FTrip X; X.Held(Me, 2); Ok(X.Left(Me) <= 10.01, L"nobody ends the hold, and the cover never runs out", FString(std::to_wstring(X.Left(Me)))); }
+		{ FTrip X; X.Held(Me, 2); X.L.Clear(); Ok(X.Left(Me) == 0, L"the mod shuts down and you stay covered"); }
+		{ FTrip X; X.Held(Me, 2); X.L.Land(Me, X.T, 90000); X.T += 600; Ok(X.Left(Me) == 0, L"ten minutes later you're still covered"); }
+		{ FTrip X; Ok(X.Left(Me) == 0, L"covered without a trip"); }
+		{ FTrip X; X.Held(Me, 2); Ok(X.Left(You) == 0, L"somebody else is covered too"); X.L.Land(Me, X.T, 90000); Ok(X.Left(You) == 0, L"somebody else is covered too"); }
+		{ FTrip X; X.L.Hold(You, X.T); X.Held(Me, 2); X.L.End(You, X.T); Ok(!X.bOpen && X.Left(Me) > 0 && X.Left(You) == 0, L"one player's end ends another's"); }
+		// paused: the world's seconds stand still, and so does this
+		{ FTrip X; X.Held(Me, 2); X.L.Land(Me, X.T, 90000); X.T += 2; const double Before = X.Left(Me); Ok(Is(Before, 3.5) && X.Left(Me) == Before, L"a pause eats the five seconds"); }
+		// no way through a fight
+		{ FTrip X; X.Held(Me, 2); Ok(X.L.Land(Me, X.T, 300) == 0 && X.Left(Me) == 0, L"a trip to where you stand covers you"); }
+		{
+			FTrip X; X.Held(Me, 1); X.L.Land(Me, X.T, 90000); X.T += 3; X.Held(Me, 1); Ok(!X.bOpen, L"held a second time, and something can hurt you");
+			Ok(X.L.Land(Me, X.T, 90000) == 1 && Is(X.Left(Me), 1), L"landing again within a minute gives the full time once more");
+			for (int32 k = 0; k < 5; ++k) { X.T += 9; X.Held(Me, 1); Ok(X.L.Land(Me, X.T, 90000) == 1 && Is(X.Left(Me), 1), L"landing again within a minute gives the full time once more"); }
+			X.T += 20; X.Held(Me, 1); Ok(X.L.Land(Me, X.T, 90000) == 5, L"a minute after the last five seconds you don't get them again");
+		}
+		{ FTrip X; X.Held(Me, 2); X.L.Land(Me, X.T, 90000); X.L.End(Me, X.T); X.T += 70; for (int32 k = 0; k < 50; ++k) { X.L.Hold(FString(std::to_wstring(k)), X.T); X.L.Land(FString(std::to_wstring(k)), X.T, 90000); X.T += 70; } Ok(X.L.Num() <= 2, L"the list keeps everybody who ever travelled"); }
+		{ TList<FString> L; L.Hold(Me, 5000); Ok(!L.Covers(Me, 3), L"a new world's clock starts and you're covered for an hour"); }
+
+		// the look at what's round you, while it loads: three the same, running
+		GOMGLanding::FLooks K; const FVector A(1, 2, 3), B(300, 2, 3);
+		Ok(!K.Add(true, A) && !K.Add(true, A) && K.Add(true, A), L"three looks the same aren't enough, or two are");
+		K = GOMGLanding::FLooks(); K.Add(true, A); K.Add(true, A); Ok(!K.Add(true, B) && !K.Add(false, B) && !K.Add(true, B) && !K.Add(true, B) && K.Add(true, B), L"a landing that moved or went is taken for a settled one");
+	}
+
+	// ── and what you read about it: only when the server says so, only where something would hurt you, and not a second too long ──
+	void CoverWords()
+	{
+		using namespace GOMGHurts;
+		const FGOMGHurtDef Sphere = Of(GOMGPlaces::FindById(TEXT("285fa472"))), None = { "", 0, 0, 0 }, Beasts = { "", 0, 0x10, 0 }, Nightly = { "", 0, 0, 0x10 }, Fall = { "", Drop, 0, 0 }, Zone = { "", Combat, 0, 0 }, DarkZone = { "", CombatNight, 0, 0x400 };
+		const FText X = FText::FromString(TEXT("X"));
+		GNow = 500;
+		GOMGClient::SayArrival(X, Arrival(Sphere), Sphere, 5);
+		Ok(Sent.Said == TEXT("You're at X. Gas Mask and Hazmat Suit on: poison gas and radiation. Nothing can hurt you for 5 seconds.") && GOMGClient::ToastFor == 5 && GOMGClient::bToastRed, L"the arrival line in the gas doesn't say you're covered", Sent.Said);
+		GNow = 504.9; GOMGClient::EndCover(GNow); Ok(Sent.Said.Contains(TEXT("Nothing can hurt")), L"the line is over before the five seconds are");
+		GNow = 505; GOMGClient::EndCover(GNow);
+		Ok(Sent.Said == TEXT("You're at X. Gas Mask and Hazmat Suit on: poison gas and radiation.") && GOMGClient::bToastRed, L"after five seconds it still says nothing can hurt you", Sent.Said);
+		GOMGClient::SayArrival(X, FString(), Beasts, 5);
+		Ok(Sent.Said == TEXT("You're at X. Hostile creatures nearby: nothing can hurt you for 5 seconds."), L"the arrival line among creatures doesn't say you're covered", Sent.Said);
+		GOMGClient::Toast(FText::FromString(TEXT("Going to Y…"))); GNow = 700; GOMGClient::EndCover(GNow); Ok(Sent.Said == TEXT("Going to Y…"), L"the rest of an old arrival line lands on a new one", Sent.Said);
+		for (const double S : { 0., 1. }) for (const FGOMGHurtDef& H : { Sphere, Beasts }) { GOMGClient::SayArrival(X, Arrival(H), H, S); Ok(!Sent.Said.Contains(TEXT("othing can hurt")), L"it says nothing can hurt you, and that isn't so", Sent.Said); }
+		GOMGClient::SayArrival(X, Arrival(Zone), Zone, 5); Ok(Has(Sent.Said, TEXT("nothing can hurt you for 5 seconds.")), L"the arrival line in a combat zone doesn't say you're covered", Sent.Said);
+		for (const FGOMGHurtDef& H : { None, Nightly, Fall, DarkZone }) { GOMGClient::SayArrival(X, Arrival(H), H, 5); Ok(!Sent.Said.Contains(TEXT("othing can hurt")), L"it says nothing can hurt you where nothing would", Sent.Said); }
+		Ok(GOMGShield::NumberFor(7) == -7, L"the cover's message can be taken for a landing");
 	}
 
 	void Store()
@@ -390,6 +709,13 @@ int main(int Argc, char** Argv)
 	Search();
 	if (bPrint) std::fwprintf(stdout, L"lines: two numbers, three, and what stays a search\n");
 	Lines();
+	if (bPrint) std::fwprintf(stdout, L"warnings: what hurts where you land, every kind of it in every language\n");
+	Hurts(bPrint);
+	Facing();
+	NextTo();
+	if (bPrint) std::fwprintf(stdout, L"cover: every way a trip can end, and what you read\n");
+	Cover();
+	CoverWords();
 	if (bPrint) std::fwprintf(stdout, L"places.json: 1.1.1's file, a death, a damaged file\n");
 	Store();
 	if (bPrint) std::fwprintf(stdout, L"GOMGStoreTest.cpp, as it runs in the editor\n");

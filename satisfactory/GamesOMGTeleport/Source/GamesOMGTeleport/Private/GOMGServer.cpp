@@ -1,20 +1,28 @@
 #include "GOMGServer.h"
 
+#include "GOMGFacing.h"
+#include "GOMGHurts.h"
+#include "GOMGLanding.h"
 #include "GOMGPlaces.h"
+#include "GOMGShield.h"
 #include "GOMGSurvey.h"
 #include "GamesOMGTeleportModule.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/OverlapResult.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/GameModeBase.h"
 #include "WorldPartition/WorldPartitionSubsystem.h"
+#include "WorldPartition/WorldPartitionRuntimeCell.h"
 #include "Components/WorldPartitionStreamingSourceComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FGCharacterPlayer.h"
 #include "FGCrate.h"
+#include "DamageTypes/FGDamageType.h"
+#include "Engine/DamageEvents.h"
 #include "FGDropPod.h"
 #include "FGItemPickup.h"
 #include "FGObjectReference.h"
@@ -26,6 +34,7 @@
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Patching/NativeHookManager.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -55,11 +64,17 @@ namespace
 		double Started = 0;
 		bool bClientDone = false;
 		bool bSurvey = false;
+		bool bAsksCover = false;
+		GOMGServer::FNear Near;
 		TArray<FStop> More;   // where to look next when there's no landing at Target (the trip back to where you died)
 		EJobState State = EJobState::Holding;
 	};
 
 	TArray<FJob> GJobs;
+
+	// who can't be hurt just now (GOMGShield.h)
+	GOMGShield::TList<TWeakObjectPtr<const AFGCharacterPlayer>> GShield;
+	double WorldNow(const AActor* A) { const UWorld* W = A ? A->GetWorld() : nullptr; return W ? W->GetTimeSeconds() : 0.0; }
 
 	// ── deaths ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 	// What the game does: a death leaves the body possessed until you respawn. Respawning (AFGPlayerController::StartRespawn)
@@ -116,6 +131,7 @@ namespace
 		const FCollisionResponseParams Resp(Cap->GetCollisionResponseToChannels());
 		if (!W->LineTraceSingleByChannel(Hit, FVector(X, Y, FromZ), FVector(X, Y, ToZ), Cap->GetCollisionObjectType(), Params(Ch), Resp))
 			return false;
+		if (Hit.bStartPenetrating) return false;   // begun inside a boulder or a machine: that's no floor, it's where the look began
 		OutFeet = Hit.ImpactPoint;
 		OutNormal = Hit.ImpactNormal;
 		return true;
@@ -129,6 +145,18 @@ namespace
 		const FCollisionShape Shape = FCollisionShape::MakeCapsule(FMath::Max(R - 2.f, 10.f), FMath::Max(H - 2.f, 20.f));
 		return !W->OverlapBlockingTestByChannel(Center, FQuat::Identity, Cap->GetCollisionObjectType(), Shape, Params(Ch),
 			FCollisionResponseParams(Cap->GetCollisionResponseToChannels()));
+	}
+
+	/** What takes the room there, for the log */
+	FString InTheWay(UWorld* W, const ACharacter* Ch, const FVector& Feet)
+	{
+		const UCapsuleComponent* Cap = Ch->GetCapsuleComponent();
+		const float R = Cap->GetScaledCapsuleRadius(), H = Cap->GetScaledCapsuleHalfHeight();
+		TArray<FOverlapResult> Hits;
+		W->OverlapMultiByChannel(Hits, Feet + FVector(0, 0, H + 6.f), FQuat::Identity, Cap->GetCollisionObjectType(),
+			FCollisionShape::MakeCapsule(FMath::Max(R - 2.f, 10.f), FMath::Max(H - 2.f, 20.f)), Params(Ch), FCollisionResponseParams(Cap->GetCollisionResponseToChannels()));
+		for (const FOverlapResult& O : Hits) if (O.bBlockingHit) return GetNameSafe(O.GetActor()) + TEXT(" ") + GetNameSafe(O.GetComponent());
+		return TEXT("nothing named");
 	}
 
 	/** Can you see the place from there? (a wall between = probably the other side of a cave wall) */
@@ -255,7 +283,23 @@ namespace GOMGServer
 			&& !V.ContainsNaN();
 	}
 
-	bool FindLanding(UWorld* W, ACharacter* Ch, const FVector& TargetIn, const FVector* Hint, uint8 Flags, FVector& OutFeet, FString* OutWhy)
+	bool NearReady(FNear& N, UWorld* W, ACharacter* Ch, const FVector& Target, const FVector* Hint, uint8 Flags, double Held)
+	{
+		if (N.After >= 0) return true;
+		if (!W || !Ch || (Flags & GOMGFlags::FromSky)) return false;   // from the sky down, everything has to be there
+		const UWorldPartitionSubsystem* WP = W->GetSubsystem<UWorldPartitionSubsystem>();
+		if (!WP) return false;
+		FWorldPartitionStreamingQuerySource Q(Hint ? *Hint : Target);
+		Q.Radius = 6000.f;
+		Q.bUseGridLoadingRange = false;
+		FVector Feet;
+		const bool bFound = WP->IsStreamingCompleted(EWorldPartitionRuntimeCellState::Activated, { Q }, false) && FindLanding(W, Ch, Target, Hint, Flags, Feet, nullptr, true);
+		if (!N.Looks.Add(bFound, Feet)) return false;
+		N.After = Held;
+		return true;
+	}
+
+	bool FindLanding(UWorld* W, ACharacter* Ch, const FVector& TargetIn, const FVector* Hint, uint8 Flags, FVector& OutFeet, FString* OutWhy, bool bQuiet)
 	{
 		if (!W || !Ch || !Ch->GetCapsuleComponent()) return false;
 		FVector Target = TargetIn;
@@ -274,12 +318,31 @@ namespace GOMGServer
 			Target.Z = Feet.Z;
 		}
 
-		// 1. a landing checked ahead of time (the survey): still re-checked here, the player may have built on it
-		if (Hint && FloorAt(W, Ch, Hint->X, Hint->Y, Hint->Z + 120.0, Hint->Z - 400.0, Feet, Normal)
-			&& Normal.Z >= MinWalkableZ && RoomToStand(W, Ch, Feet))
+		// 1. one exact spot: a landing checked ahead of time (the survey), or the spot of a line, of your own place or of a Return. Looked
+		//    at again here: you may have built on it, and a boulder is solid only once you're near. Else right beside it (GOMGLanding.h)
+		const bool bExact = (Flags & GOMGFlags::ExactFirst) != 0, bBeside = (Flags & GOMGFlags::Beside) != 0;
+		const FVector* Spot = Hint ? Hint : bExact && !(Flags & GOMGFlags::FromSky) ? &Target : nullptr;
+		if (Spot)
 		{
-			OutFeet = Feet;
-			return true;
+			const TArray<FVector> Near = bBeside ? StacksNear(*Spot, 600.0) : TArray<FVector>();
+			bool bExactly = false;
+			const bool bThere = GOMGLanding::At(*Spot,
+				[&](double X, double Y, FVector& Out) { FVector N; return FloorAt(W, Ch, X, Y, Spot->Z + 120.0, Spot->Z - 400.0, Out, N) && N.Z >= MinWalkableZ; },
+				[&](const FVector& F) { return !OnAStack(Near, F) && RoomToStand(W, Ch, F); },
+				[&](const FVector& A, const FVector& B) { FHitResult Hit; return !W->LineTraceSingleByChannel(Hit, A, B, ECC_Visibility, Params(Ch)); }, OutFeet, bExactly);
+			if (!bExactly && !bQuiet)
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("%s won't do: %s. %s"), *Spot->ToCompactString(),
+					!FloorAt(W, Ch, Spot->X, Spot->Y, Spot->Z + 120.0, Spot->Z - 400.0, Feet, Normal) ? TEXT("no floor")
+					: Normal.Z < MinWalkableZ ? *FString::Printf(TEXT("too steep (%.2f)"), Normal.Z)
+					: !RoomToStand(W, Ch, Feet) ? *(TEXT("no room, ") + InTheWay(W, Ch, Feet)) : *FString::Printf(TEXT("the floor is %.0f cm off"), Feet.Z - Spot->Z),
+					bThere ? *(TEXT("Beside it: ") + OutFeet.ToCompactString()) : TEXT("Nothing beside it"));
+			if (bThere) return true;
+			// a landing we moved off its place: round the place is what it was moved away from
+			if (Hint && GOMGPlaces::IsOnlyThere(GOMGHurts::PlaceAt(*Hint)))
+			{
+				if (OutWhy) *OutWhy = TEXT("only its checked landing will do, and there's no room");
+				return false;
+			}
 		}
 
 		// 2. rings beside the place. The trace starts just above the place's own height, never from the sky, so a place in a cave
@@ -287,7 +350,6 @@ namespace GOMGServer
 		//    A collectible: stand beside it (from 2.5 m out); only if nothing beside it will do, on its own spot (a slug on a
 		//    ledge). Nodes, wells, starts and pasted lines: the spot itself first. An item stack and your crate: beside it,
 		//    1.5 m off at the closest, never on it or on another stack.
-		const bool bExact = (Flags & GOMGFlags::ExactFirst) != 0, bBeside = (Flags & GOMGFlags::Beside) != 0;
 		const float Radii[] = { 0.f, 150.f, 250.f, 400.f, 600.f, 900.f, 1200.f, 1600.f, 2000.f, 2500.f, 3000.f };
 		const int32 NumRadii = bWide ? UE_ARRAY_COUNT(Radii) : 8;   // 16 m out; the survey's second look goes to 30
 		TArray<int32, TInlineAllocator<12>> Order;
@@ -336,6 +398,8 @@ namespace GOMGServer
 
 	static void StartJob(AFGPlayerController* PC, UGOMGTeleportRCO* Rco, FVector Target, FVector Hint, uint8 Flags, int32 RequestId, bool bSurvey)
 	{
+		const bool bAsksCover = (Flags & GOMGFlags::AsksCover) != 0;
+		Flags = (uint8)(Flags & ~GOMGFlags::AsksCover);
 		AFGCharacterPlayer* Ch = PC ? Cast<AFGCharacterPlayer>(PC->GetPawn()) : nullptr;
 		if (!PC || !Ch) { Reply(Rco, RequestId, EGOMGResult::NotNow, FVector::ZeroVector); return; }
 		TArray<FStop> More;
@@ -371,9 +435,12 @@ namespace GOMGServer
 		Job.Started = Now();
 		Job.bClientDone = PC->IsLocalController();   // solo / host: one world, one check
 		Job.bSurvey = bSurvey;
+		Job.bAsksCover = bAsksCover;
 		Job.More = MoveTemp(More);
 
-		// Hold the player at the destination while it streams in, on the server and (through the RCO) on the client.
+		// Hold the player at the destination while it streams in, on the server and (through the RCO) on the client. Covered from here on:
+		// he can't move, and whatever lives there can
+		GShield.Hold(Job.Character, WorldNow(Ch));
 		UCharacterMovementComponent* Move = Ch->GetCharacterMovement();
 		Move->StopMovementImmediately();
 		Move->SetMovementMode(MOVE_Flying);
@@ -685,15 +752,17 @@ namespace GOMGServer
 			AFGPlayerController* PC = J.PC.Get();
 			AFGCharacterPlayer* Ch = J.Character.Get();
 			UGOMGTeleportRCO* Rco = J.Rco.Get();
-			if (!PC || !Ch || PC->GetPawn() != Ch) { J.State = EJobState::Done; continue; }   // left, died, respawned
+			if (!PC || !Ch || PC->GetPawn() != Ch) { GShield.End(J.Character, WorldNow(Ch)); J.State = EJobState::Done; continue; }   // left, died, respawned
 			// a paused world doesn't stream, and the game still calls it complete: the landing search then finds no ground there, or
 			// what lies under it (F10 in the pause menu set you down inside a hill, 13 Dec 2026). The trip goes on when the game does
 			if (Ch->GetWorld()->IsPaused()) { J.Started = T; continue; }
+			GShield.Hold(J.Character, WorldNow(Ch));
 			UCharacterMovementComponent* Move = Ch->GetCharacterMovement();
 			Move->Velocity = FVector::ZeroVector;
 
 			const double Held = T - J.Started;
-			const bool bServerReady = LevelStreamingDone(PC);
+			const bool bNear = !J.bSurvey && NearReady(J.Near, Ch->GetWorld(), Ch, J.Target, (J.Flags & GOMGFlags::HasHint) ? &J.Hint : nullptr, J.Flags, Held);
+			const bool bServerReady = LevelStreamingDone(PC) || (LetGoEarly && bNear);
 			const bool bTimedOut = Held > MaxHoldSeconds;
 			if (Held < MinHoldSeconds || (!(bServerReady && J.bClientDone) && !bTimedOut)) continue;
 
@@ -715,14 +784,16 @@ namespace GOMGServer
 			if (bFound)
 			{
 				const FVector Dest = Feet + FVector(0, 0, HalfH + 4.f);
-				FRotator Face = (J.Target - Dest).GetSafeNormal2D().Rotation();   // face the place
-				if (J.Flags & GOMGFlags::IsBack) Face = J.OriginRotation;
-				Ch->TeleportTo(Dest, FRotator(0, Face.Yaw, 0), false, true);
+				const double Yaw = GOMGFacing::Yaw(GOMGFacing::Thing(J.Target, bHint), Dest, J.OriginRotation.Yaw, (J.Flags & GOMGFlags::IsBack) != 0);
+				Ch->TeleportTo(Dest, FRotator(0, Yaw, 0), false, true);
 				Move->StopMovementImmediately();
 				Move->SetMovementMode(MOVE_Walking);
-				PC->ClientSetRotation(FRotator(0, Face.Yaw, 0), true);   // the owning client steers its own view
-				UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: landed at %s after %.1fs%s"), J.RequestId, *Dest.ToCompactString(), Held,
-					bTimedOut ? TEXT(" (stream wait timed out)") : TEXT(""));
+				PC->ClientSetRotation(FRotator(0, Yaw, 0), true);   // the owning client steers its own view
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: landed at %s after %.1fs%s%s"), J.RequestId, *Dest.ToCompactString(), Held,
+					bTimedOut ? TEXT(" (stream wait timed out)") : TEXT(""), J.Near.After < 0 ? TEXT("") : *FString::Printf(TEXT(" (round it all there after %.1fs, %s)"),
+						J.Near.After, FVector::Dist(J.Near.Looks.Feet, Feet) < 5.0 ? TEXT("the same spot") : *(TEXT("another spot: ") + J.Near.Looks.Feet.ToCompactString())));
+				const double Safe = GShield.Land(J.Character, WorldNow(Ch), FVector::Dist(J.OriginLocation, Dest));
+				if (J.bAsksCover) Reply(Rco, GOMGShield::NumberFor(J.RequestId), EGOMGResult::Ok, FVector(Safe, 0, 0));   // before the landing: he reads both at once
 				Reply(Rco, J.RequestId, EGOMGResult::Ok, Dest);
 			}
 			else if (J.More.Num() > 0)
@@ -734,6 +805,7 @@ namespace GOMGServer
 				J.Flags = Next.Flags;
 				J.Started = T;
 				J.bClientDone = PC->IsLocalController();
+				J.Near = FNear();
 				const FVector HoldAt = ClampToWorldZ(J.Target + FVector(0, 0, HoldAbove));
 				Ch->TeleportTo(HoldAt, Ch->GetActorRotation(), false, true);
 				UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: no landing there, holding at %s"), J.RequestId, *HoldAt.ToCompactString());
@@ -742,6 +814,7 @@ namespace GOMGServer
 			}
 			else
 			{
+				GShield.End(J.Character, WorldNow(Ch));   // no trip, no cover
 				Ch->TeleportTo(J.OriginLocation, J.OriginRotation, false, true);
 				Move->StopMovementImmediately();
 				Move->SetMovementMode(MOVE_Walking);
@@ -753,7 +826,27 @@ namespace GOMGServer
 		GJobs.RemoveAll([](const FJob& J) { return J.State == EJobState::Done; });
 	}
 
-	void Shutdown() { GJobs.Reset(); GDeaths.Reset(); }
+	bool IsCovered(const AFGCharacterPlayer* Ch) { return Ch && GShield.Covers(TWeakObjectPtr<const AFGCharacterPlayer>(Ch), WorldNow(Ch)); }
+
+	void InstallCover()
+	{
+#if !WITH_EDITOR
+		// the one place where the game asks whether a player takes damage at all: creatures, gas, radiation and falls come through it, and
+		// God Mode answers there too. We only ever say no, and only for somebody on the list. Everything else is the game's own answer
+		SUBSCRIBE_METHOD_VIRTUAL(AFGCharacterPlayer::ShouldTakeDamage, GetMutableDefault<AFGCharacterPlayer>(),
+			[](TCallScope<bool(*)(const AFGCharacterPlayer*, float, FDamageEvent const&, AController*, AActor*)>& Scope, const AFGCharacterPlayer* Self, float Damage, FDamageEvent const& Event, AController*, AActor* From)
+			{
+				if (!IsCovered(Self)) return;
+				// what the game lets through even God Mode (Respawn in the pause menu) it gets through here too
+				const UFGDamageType* Type = Event.DamageTypeClass ? Cast<UFGDamageType>(Event.DamageTypeClass->GetDefaultObject()) : nullptr;
+				if (Type && Type->mPlayerIsAlwaysVulnerable) return;
+				Scope.Override(false);
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("covered: %.1f of %s from %s doesn't count"), Damage, *GetNameSafe(Event.DamageTypeClass), *GetNameSafe(From));
+			});
+#endif
+	}
+
+	void Shutdown() { GJobs.Reset(); GDeaths.Reset(); GShield.Clear(); }
 
 	void ComputeFound(UWorld* World, TArray<uint8>& OutBits)
 	{

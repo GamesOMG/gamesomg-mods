@@ -28,6 +28,8 @@ namespace GOMGFlags
 	static constexpr uint8 Beside = 16;     // beside it, never on it or on another stack (item stacks, the crate you dropped)
 	static constexpr uint8 ToDeath = 32;    // back to where you died: Target is the spot, Hint where the game left your things
 	static constexpr uint8 Wide = 64;       // the survey's second look, for places nothing near will do: farther out, deeper down
+	static constexpr uint8 AsksCover = 128; // from a player whose version knows about the cover after a landing: tell him what he got (GOMGShield.h). A
+	                                        // server that doesn't know it (1.3.0 and before) reads past this bit and tells him nothing
 }
 
 UCLASS(NotBlueprintable)
