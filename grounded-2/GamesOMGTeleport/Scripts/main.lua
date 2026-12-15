@@ -5,9 +5,10 @@
 --       to where you died, once.
 -- Moves you with the game's own fast-travel call (SurvivalPlayerCharacter:TeleportToNocheck, the one the PTS uses), the
 -- engine's K2_TeleportTo as a fallback. Watches the landing: a spot that doesn't hold (you keep falling, or the area never
--- loads) puts you back where you were. Keys live in settings.txt next to this mod's folder name.
+-- loads) puts you back where you were. Nothing hurts you while a trip holds you, nor for 5 s after. Keys live in
+-- settings.txt next to this mod's folder name.
 
-local VERSION = "0.4.1"
+local VERSION = "0.4.2"
 local TAG = "[GamesOMG Teleport] "
 local UEHelpers = require("UEHelpers")
 
@@ -99,6 +100,20 @@ end
 local function movementMode(p)
     local ok, m = pcall(function() return p.CharacterMovement.MovementMode end)
     return ok and m or -1
+end
+
+-- under water you sink to the bottom and walk there: that's no fall
+local function falling(p, mode)
+    if mode ~= 3 then return false end
+    local ok, wet = pcall(function() return p.CharacterMovement:IsUnderWater() end)
+    return not (ok and wet == true)
+end
+
+-- 0 alive, 1 down, 2 dead
+local function healthOf(c)
+    local ok, v = pcall(function() return c.HealthComponent.HealthState end)
+    if ok and type(v) == "number" then return v end
+    return nil
 end
 
 local function v3(x, y, z) return { X = x + 0.0, Y = y + 0.0, Z = z + 0.0 } end
@@ -1371,19 +1386,66 @@ local function move(pc, p, x, y, z, yaw)
     return ok and ret ~= false, ret
 end
 
+-- Nothing hurts you from the jump until 5 s after you stand there: held, you can't move, and what lives there can bite
+-- (0.4.1 left you to it). It's the engine's own switch on your character. Whatever ends the trip, it goes back on; found off
+-- already (god mode), it's somebody else's and left alone. A guest's own switch may not count: the host decides (not tested)
+local SAFE = 50
+local function canBeHurt(p)
+    local ok, v = pcall(function() return p.bCanBeDamaged end)
+    if ok then return v end
+end
+local function setHurt(p, on) pcall(function() p.bCanBeDamaged = on end) end
+
+local function uncover()
+    local C = S.cover
+    S.cover = nil
+    if C and alive(C.p) then setHurt(C.p, true); log("you can be hurt again") end
+end
+
+local function cover(p)
+    local name = p:GetFullName()
+    if S.cover and S.cover.name ~= name then uncover() end
+    if not S.cover then
+        local was = canBeHurt(p)
+        if was == false then return end
+        if was then setHurt(p, false) end
+        if canBeHurt(p) ~= false then                  -- the trip goes on without it
+            if was then setHurt(p, true) end
+            if not S.noCover then S.noCover = true; log("this game build doesn't let the mod keep you from harm on a trip") end
+            return
+        end
+        S.cover = { p = p, name = name }
+    end
+    S.cover.left = SAFE
+end
+
+-- every tick, before anything that could go wrong: it always runs out. watch() winds it up again while the trip holds you
+local function coverTick()
+    local C = S.cover
+    if not C then return end
+    local _, p = pawnOf()
+    if not (p and alive(C.p)) or p:GetFullName() ~= C.name or healthOf(p) == 2 then uncover(); return end
+    if C.back and movementMode(p) == 0 then C.left = SAFE              -- sent home: held there too while it loads
+    else C.back, C.left = nil, C.left - 1 end
+    if C.left <= 0 then uncover()
+    elseif canBeHurt(p) then setHurt(p, false) end     -- the game put it back on
+end
+
 local function teleport(dest, isBack, isDeath)
     local pc, p = pawnOf()
     if not p then toast("Load into a world first.", COL.bad); return false end
     if not isPlayerChar(p) then toast("Get off your mount or out of the buggy first.", COL.bad); return false end
     if S.pending then toast("Still landing. One second.", COL.muted); return false end
     local from = hereOf(pc, p)
+    cover(p)
     local ok, why = move(pc, p, dest.x, dest.y, dest.z, dest.yaw)
     if not ok then
+        uncover()
         log("teleport refused: " .. tostring(why))
         toast("The game refused that teleport.", COL.bad)
         return false
     end
-    S.pending = { dest = dest, from = from, prevBack = S.back, t = 0, phase = "hold", fall = 0, pawn = p:GetFullName(), isBack = isBack, isDeath = isDeath }
+    S.pending = { dest = dest, from = from, prevBack = S.back, t = 0, phase = "hold", fall = 0, stood = 0, pawn = p:GetFullName(), isBack = isBack, isDeath = isDeath }
     -- Back survives a death: going to where you died keeps the spot you had; with none, it is where you came back to life
     if not (isDeath and S.back) then S.back = from end
     log(string.format("teleport to %s (%.0f %.0f %.0f) from (%.0f %.0f %.0f)", dest.n or "?", dest.x, dest.y, dest.z, from.x, from.y, from.z))
@@ -1395,7 +1457,7 @@ local function goToDeath()
     if S.open then closePanel() end
     local d = S.death
     if not d then return false end
-    teleport({ x = d.x, y = d.y, z = d.z, yaw = d.yaw, n = "where you died" }, false, true)
+    teleport({ x = d.x, y = d.y, z = d.z, yaw = d.yaw, n = "where you died" }, false, d)
     return true
 end
 
@@ -1423,18 +1485,22 @@ local function watch()
     if not P then return end
     local pc, p = pawnOf()
     P.t = P.t + 1
-    if not p or p:GetFullName() ~= P.pawn then
-        -- died or reloaded mid-trip: nothing to judge
+    if not p or p:GetFullName() ~= P.pawn or healthOf(p) == 2 then
+        -- died or reloaded mid-trip: nothing to judge, and "Going to ..." comes off the screen
         S.pending = nil
+        S.toastLeft = math.min(S.toastLeft, 1)
         return
     end
     local mode = movementMode(p)
+    local falls = falling(p, mode)
     local z = p:K2_GetActorLocation().Z
+    if S.cover and (mode == 0 or (falls and P.stood == 0)) then S.cover.left = SAFE end     -- the 5 s start once you stand there
     local function bad(why)
         log("landing failed (" .. why .. "): back to the start")
         S.pending = nil
         local f = P.from
         move(pc, p, f.x, f.y, f.z, f.yaw)
+        if S.cover then S.cover.left, S.cover.back = SAFE, true end
         S.back = P.prevBack
         refocus(pc)
         toast("That spot didn't hold, so you're back where you were.", COL.bad, 5)
@@ -1448,7 +1514,8 @@ local function watch()
             bad("the area never finished loading")
         end
     else
-        if mode == 3 then P.fall = P.fall + 1 else P.fall = 0 end
+        if falls then P.fall = P.fall + 1 else P.fall = 0 end
+        if not falls and mode ~= 0 then P.stood = P.stood + 1 end
         if (z < P.dest.z - 1500 or P.fall > 30) and (P.again or 0) < 2 then
             -- far trips: the game let go before the ground there had loaded (12-14, a molar at the Croquet Court took three
             -- presses). It is loading now, so straight back up instead of home
@@ -1456,16 +1523,17 @@ local function watch()
             log(string.format("fell to z %.0f, the ground wasn't there yet: once more (%d)", z, P.again))
             pcall(function() p.CharacterMovement:StopMovementImmediately() end)
             move(pc, p, P.dest.x, P.dest.y, P.dest.z, P.dest.yaw)
-            P.phase, P.t, P.fall = "hold", 0, 0
+            P.phase, P.t, P.fall, P.stood = "hold", 0, 0, 0
         elseif z < P.dest.z - 1500 or P.fall > 30 then
             pcall(function() p.CharacterMovement:StopMovementImmediately() end)
             bad(string.format("falling: z %.0f, %d ticks", z, P.fall))
-        elseif P.t >= 15 then
+        elseif P.t >= 15 and (not falls or P.stood >= 5) then
+            -- (still falling: not there yet. Half a second on your feet and then off the edge is you, not the spot)
             S.pending = nil
             local here = p:K2_GetActorLocation()
             S.lastDest = { x = here.X, y = here.Y, z = here.Z, n = P.dest.n }
             if P.isDeath then
-                keepDeath(nil)                     -- gone back: done with it
+                if S.death == P.isDeath then keepDeath(nil) end        -- gone back: done with it. A newer one stays
                 toast("You're where you died.  " .. SET.BackKey .. " takes you back.", COL.good, 4)
             elseif P.isBack then
                 toast((P.dest.n and ("Back at " .. P.dest.n) or "Back where you were") .. ".  " .. SET.BackKey .. " swaps again.", COL.good, 4)
@@ -1544,12 +1612,6 @@ local function packNear(me, a)
         end)
     end
     return best, d2 < 500 ^ 2
-end
-
-local function healthOf(c)
-    local ok, v = pcall(function() return c.HealthComponent.HealthState end)
-    if ok and type(v) == "number" then return v end
-    return nil
 end
 
 local function lifeTick()
@@ -1845,6 +1907,7 @@ end
 -- ── the loops: hover, typing, the landing guard, the toast clock (100 ms); the slide (16 ms, only while it moves) ──
 local function tick()
     S.tick = S.tick + 1
+    coverTick()
     watch()
     lifeTick()
     tellDeath()

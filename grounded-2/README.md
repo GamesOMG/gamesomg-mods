@@ -58,12 +58,13 @@ another mod already uses it, then restart the game. Updates leave the file alone
 - **It keeps one death per world**, until you've gone back or died again, also after you quit. It lands you beside your
   pack; where there's no floor near it, on the last ground you stood on.
 - **It watches the landing.** If you keep falling, or the area never finishes loading, it puts you back where you were.
+- **Nothing hurts you while a trip holds you, nor for 5 seconds after you land.** Then it can again, so look around first.
 - **The Abyss is under water.** Bring your diving gear, or the trip back is short.
 - **On foot only.** Get off your mount or out of the buggy first.
 - **It ticks off what you've collected.** The mod asks the game and moves it to the Found drawer (a green tick). Chests and
-  remains go when you've been near the empty one, and so does a molar the game never counted when there's nothing left of it.  Eggs, Toenails and Weak Spots grow back, so you tick those yourself. Same
-  for a Gunked-Up Door that stays in the list: it's the one kind we haven't seen tick itself. Untick one and it
-  stays in the list. Don't want it? The switch is at the bottom of the panel.
+  remains go when you've been near the empty one, and so does a molar the game never counted when there's nothing left of it.
+  Eggs, Toenails and Weak Spots grow back, so you tick those yourself. Same for a Gunked-Up Door that stays in the list: it's
+  the one kind we haven't seen tick itself. Untick one and it stays in the list. Don't want it? The switch is at the bottom of the panel.
 - **Ticked the wrong thing?** Press **Match my save** at the bottom of the panel. It says which things you ticked are still out
   there; press it again and they're back in the list. **Bring back** undoes it. Eggs, Toenails, Weak Spots, chests, remains and
   Gunked-Up Doors stay as you left them: the game can't tell. In co-op it works for the host only.
@@ -73,7 +74,8 @@ another mod already uses it, then restart the game. Updates leave the file alone
 - **Found ticks are per world, your saved spots and Favorites are not.** Tick a place off and it moves to the Found drawer in that
   world only. Saved spots (My places) and Favorites show in every world: it's the same yard.
 - **Co-op:** it moves only you, never anyone else. Tested hosting solo; a guest's teleport goes through the host the way
-  the game's own tubes do, but that path hasn't been played with a second person yet.
+  the game's own tubes do, but that path hasn't been played with a second person yet. Nor have the 5 seconds
+  without damage: as a guest, don't count on them.
 - It's a teleport and nothing else: no item spawns, no unlocks, no console, no cheat menu. It makes no network calls and
   never reads your clipboard: you paste into the box yourself.
 

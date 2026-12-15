@@ -1,5 +1,18 @@
 # Changelog: GamesOMG Teleport for Grounded 2
 
+## 0.4.2
+- **Nothing hurts you while a trip holds you, nor for 5 seconds after you land.** You hang there for a moment until the area
+  has loaded and can't move, and whatever lives there could have a free go at you. Now it can't. The five seconds start once
+  you're on your feet, also when the trip fails and puts you back. God mode from another mod stays as you left it.
+- **Your save doesn't keep it.** Quit in the middle of a trip, load again, and you can be hurt as normal.
+- **Safer:** it says "You're at ..." only once you stand. With no ground it tries again, then takes you back. The old
+  version had a gap there. In our test it caught every fall anyway.
+- **Safer:** die on the way back to where you died, and F8 takes you to the new spot. The old version could lose it. In
+  our test it didn't.
+- Tested in the game, hosting solo: a bug biting the whole time took nothing during a 15-second hold, and it could bite again
+  5 to 6 seconds after the landing. As a guest in someone else's game it isn't tested, so don't count on those
+  five seconds there.
+
 ## 0.4.1
 - **Favorites.** Every place has a star. Click it and the place moves up to Favorites, right under My places, in every world. Click it
   again and it goes back.
