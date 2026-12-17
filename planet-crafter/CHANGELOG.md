@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.7
+
+December 2026. Landings only: what the mod does hasn't changed.
+
+- **47 places lose their landing.** We went to 37 of those spots in the game: at 27 there was no way on foot to the find and none
+  out, at nine the mod turned us away, at one you end up 7 m too low. Worked out from the shape of the rocks, seven more are
+  inside a rock or a block of ice, and the last three we can't rule out. Their rows say "no checked landing yet" now.
+- **Fourteen get theirs back.** 0.3.6 left them out as rock too, and that was our mistake: a better test finds no rock round them, and
+  we had landed on every one of them in the game. Same spots as then.
+- That makes 667 places without a landing. 0.3.6 had 634.
+
 ## 0.3.6
 
 14 December 2026. Tested in game on v2.208, Magnetaris Patch #1 (Steam build 27285103): every new landing and every one that moved, on

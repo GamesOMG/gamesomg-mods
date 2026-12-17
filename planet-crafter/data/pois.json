@@ -1,5 +1,5 @@
 {
- "map": "e6e565a8ae66569568de51610627754b6119e3fb",
+ "map": "1ed6d23e5e34815bb12327c900a7ebeca78d654a",
  "build": 26411416,
  "made": "2026-12-14",
  "start": [
@@ -9,58 +9,58 @@
  "worlds": {
   "prime": {
    "pins": 3137,
-   "landings": 3017,
+   "landings": 3003,
    "cats": 41,
-   "bytes": 153244,
-   "packed": 55506,
+   "bytes": 153075,
+   "packed": 55446,
    "build": 27285103
   },
   "humble": {
    "pins": 4869,
-   "landings": 4725,
+   "landings": 4721,
    "cats": 42,
-   "bytes": 232171,
-   "packed": 84015,
+   "bytes": 232093,
+   "packed": 83983,
    "build": 27285103
   },
   "selenea": {
    "pins": 1045,
-   "landings": 974,
+   "landings": 972,
    "cats": 24,
-   "bytes": 51888,
-   "packed": 18845,
+   "bytes": 51861,
+   "packed": 18835,
    "build": 27285103
   },
   "aqualis": {
    "pins": 994,
-   "landings": 990,
+   "landings": 986,
    "cats": 19,
-   "bytes": 51175,
-   "packed": 18639,
+   "bytes": 51112,
+   "packed": 18621,
    "build": 27285103
   },
   "toxicity": {
    "pins": 3722,
-   "landings": 3656,
+   "landings": 3650,
    "cats": 41,
-   "bytes": 185655,
-   "packed": 65796,
+   "bytes": 185586,
+   "packed": 65782,
    "build": 27285103
   },
   "skeo": {
    "pins": 1086,
-   "landings": 996,
+   "landings": 991,
    "cats": 26,
-   "bytes": 58958,
-   "packed": 21274,
+   "bytes": 58884,
+   "packed": 21246,
    "build": 27285103
   },
   "magnetaris": {
    "pins": 2405,
-   "landings": 2266,
+   "landings": 2268,
    "cats": 41,
-   "bytes": 131524,
-   "packed": 44923,
+   "bytes": 131545,
+   "packed": 44930,
    "build": 27285103
   }
  }

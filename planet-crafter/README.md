@@ -1,10 +1,11 @@
 # GamesOMG Teleport for The Planet Crafter
 
+Pick a spot on the [interactive map](https://gamesomg.com/planet-crafter-map/), or read the [step-by-step guide](https://gamesomg.com/planet-crafter-teleport-mod/).
+
 **Every chest, crate, safe, wreck, key and rare ore on your planet, in one list. Click one and you're there.** Press **F3**:
 the places of all seven planets (Magnetaris included) are built in, nearest first. No coordinates, no map needed.
 
-Use our map too? Copy a spot on the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), go back to the game, press **F7**.
-You're standing there.
+Use our map too? Copy a spot there, go back to the game, press **F7**. You're standing there.
 
 It checks the landing before it moves you: a floor under your feet and room to stand (what that can't see is below).
 **F3** (or **View / Share** on a controller) opens Places: the map's crates, wrecks, keys and the rest for the planet
@@ -17,8 +18,8 @@ you're on, plus your own saved spots. **F10** takes you back to where you were. 
 
 The code was written with OpenAI's Codex and ChatGPT and Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on v2.208, Magnetaris Patch #1 (Steam build 27285103), single player: every landing that is new or moved in 0.3.6,
-on all seven planets, and the whole panel on Prime and Magnetaris. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
+**Tested in game** on v2.208, Magnetaris Patch #1 (Steam build 27285103), single player: every landing that was new or moved in 0.3.6,
+on all seven planets, and the whole panel on Prime. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
 and check it still happens. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever
 language your game is set to.
 
@@ -41,7 +42,7 @@ Full guide: **[gamesomg.com/planet-crafter-teleport-mod](https://gamesomg.com/pl
 
 ## Use it
 
-1. On the map, pick the same planet you're playing. Click a pin and press **Copy Teleport Command** (it copies a line like `/tp 785 31 795`).
+1. On the [GamesOMG Planet Crafter map](https://gamesomg.com/planet-crafter-map/), pick the same planet you're playing. Click a pin and press **Copy Teleport Command** (it copies a line like `/tp 785 31 795`).
 2. Back in the game, on foot, with no menu open: press **F7**.
 
 | Key | Controller | What it does |
