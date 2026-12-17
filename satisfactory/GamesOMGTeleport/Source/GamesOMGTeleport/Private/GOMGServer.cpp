@@ -18,6 +18,7 @@
 #include "WorldPartition/WorldPartitionRuntimeCell.h"
 #include "Components/WorldPartitionStreamingSourceComponent.h"
 #include "Engine/World.h"
+#include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
 #include "FGCharacterPlayer.h"
 #include "FGCrate.h"
@@ -62,6 +63,15 @@ namespace
 		FVector OriginLocation = FVector::ZeroVector;
 		FRotator OriginRotation = FRotator::ZeroRotator;
 		double Started = 0;
+		// A local player's camera must stay in the original area while the
+		// destination streams. Otherwise the two sets of volumes churn together.
+		TWeakObjectPtr<ATargetPoint> Warmup;
+		bool bPreparing = false;
+		void ReleaseSource()
+		{
+			if (ATargetPoint* A = Warmup.Get()) A->Destroy();
+			Warmup.Reset();
+		}
 		bool bClientDone = false;
 		bool bSurvey = false;
 		bool bAsksCover = false;
@@ -445,6 +455,23 @@ namespace GOMGServer
 		Move->StopMovementImmediately();
 		Move->SetMovementMode(MOVE_Flying);
 		const FVector HoldAt = ClampToWorldZ((Flags & GOMGFlags::FromSky) ? FVector(Target.X, Target.Y, Target.Z + 2000.0) : Target + FVector(0, 0, HoldAbove));
+		if (PC->IsLocalController() && !bSurvey && Ch->GetWorld()->GetSubsystem<UWorldPartitionSubsystem>())
+		{
+			FActorSpawnParameters Params;
+			Params.ObjectFlags |= RF_Transient;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (ATargetPoint* A = Ch->GetWorld()->SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), HoldAt, FRotator::ZeroRotator, Params))
+			{
+				auto* Source = NewObject<UWorldPartitionStreamingSourceComponent>(A);
+				Source->RegisterComponent();
+				Job.Warmup = A;
+				Job.bPreparing = true;
+				GJobs.Add(Job);
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: preloading %s before camera move"), RequestId, *A->GetActorLocation().ToCompactString());
+				Reply(Rco, RequestId, EGOMGResult::Holding, HoldAt);
+				return;
+			}
+		}
 		Ch->TeleportTo(HoldAt, Ch->GetActorRotation(), false, true);
 		GJobs.Add(Job);
 		UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: holding at %s (flags %d)"), RequestId, *HoldAt.ToCompactString(), Flags);
@@ -761,6 +788,27 @@ namespace GOMGServer
 			Move->Velocity = FVector::ZeroVector;
 
 			const double Held = T - J.Started;
+			if (J.bPreparing)
+			{
+				ATargetPoint* A = J.Warmup.Get();
+				auto* Source = A ? A->FindComponentByClass<UWorldPartitionStreamingSourceComponent>() : nullptr;
+				auto* WP = Ch->GetWorld()->GetSubsystem<UWorldPartitionSubsystem>();
+				if (!Source || !WP || Held > MaxHoldSeconds)
+				{
+					GShield.End(J.Character, WorldNow(Ch));
+					Move->SetMovementMode(MOVE_Walking);
+					J.State = EJobState::Done;
+					Reply(Rco, J.RequestId, EGOMGResult::NoLanding, J.OriginLocation);
+					continue;
+				}
+				if (Held < MinHoldSeconds || !WP->IsStreamingCompleted(Source)) continue;
+				J.bPreparing = false;
+				const FVector At = A->GetActorLocation();
+				Ch->TeleportTo(At, Ch->GetActorRotation(), false, true);
+				UE_LOG(LogGamesOMGTeleport, Log, TEXT("request %d: camera moved after %.2fs preload"), J.RequestId, Held);
+				J.Started = T;
+				continue;
+			}
 			const bool bNear = !J.bSurvey && NearReady(J.Near, Ch->GetWorld(), Ch, J.Target, (J.Flags & GOMGFlags::HasHint) ? &J.Hint : nullptr, J.Flags, Held);
 			const bool bServerReady = LevelStreamingDone(PC) || (LetGoEarly && bNear);
 			const bool bTimedOut = Held > MaxHoldSeconds;
@@ -823,6 +871,7 @@ namespace GOMGServer
 			}
 			J.State = EJobState::Done;
 		}
+		for (FJob& J : GJobs) if (J.State == EJobState::Done) J.ReleaseSource();
 		GJobs.RemoveAll([](const FJob& J) { return J.State == EJobState::Done; });
 	}
 
@@ -846,7 +895,7 @@ namespace GOMGServer
 #endif
 	}
 
-	void Shutdown() { GJobs.Reset(); GDeaths.Reset(); GShield.Clear(); }
+	void Shutdown() { for (FJob& J : GJobs) J.ReleaseSource(); GJobs.Reset(); GDeaths.Reset(); GShield.Clear(); }
 
 	void ComputeFound(UWorld* World, TArray<uint8>& OutBits)
 	{

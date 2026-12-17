@@ -1,4 +1,5 @@
 #include "GOMGTeleportRCO.h"
+#include "FGPlayerController.h"
 
 #include "GOMGClient.h"
 #include "GOMGPlaces.h"

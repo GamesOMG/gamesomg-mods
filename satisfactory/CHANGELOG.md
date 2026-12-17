@@ -1,5 +1,14 @@
 # Changelog: GamesOMG Teleport for Satisfactory
 
+## 1.3.2 (2026-12-17)
+A trip home after several jumps could crash the game. The mod now starts loading the destination before moving
+your camera. A long jump can take a moment. Once you land, F10 works immediately. If you press it while a trip
+is in progress, wait for the landing and press it again.
+
+The destination list, saved places and key bindings are unchanged. We replayed the crash sequence and logged
+2,990 arrivals and 499 F10 returns across solo runs on Windows (Steam 27395895, CL 588266) with the fix.
+We haven't play-tested this patch with a guest, on Epic or on a Linux server.
+
 ## 1.3.1 (2026-12-15)
 Played in the game on 14 Dec 2026 (1.2.5.2, build 523335): solo, and as a guest on a dedicated server, with 1.3.0 and with
 1.3.1 on the server. Not played: two players at once, the Linux server build, the Epic version.

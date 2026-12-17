@@ -12,7 +12,7 @@ tapes you've unlocked move into a **Found** drawer by themselves. Nodes, wells a
 > Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
 > the angry comment. Not for you? The back button still works.
 
-The code was written with Anthropic's Claude, directed by us and tested in the game.
+We built the mod with help from Claude and Codex and tested it in the game.
 
 **1.2.0, tested in game** by us on 13 Dec 2026 on 1.2.5.2 (build 523335, Steam
 27064678) with SML 3.12.1. Solo: what every kind of hard drive needs, in the list, a search and the Found drawer, in English,
@@ -37,6 +37,11 @@ minute gave one second. The red lines for gas, radiation and a combat zone were 
 The first 72 landings that moved were all stood on. As a guest on a dedicated server: the same protection with 1.3.1 on the server,
 and none with 1.3.0 on it; of 57 later landings, map pins among them, 52 ended exactly on their spot and five a step beside it.
 Not tested: two players at once, the Linux server build in play, and the Epic version.
+
+**1.3.2 crash fix, tested solo** on 17 Dec 2026 on Windows, Satisfactory 1.2.5.3 (Steam 27395895, CL 588266) and SML 3.12.1.
+The destination starts loading before the camera moves. We replayed the trip home that crashed and then checked
+2,955 listed landings, 35 alternate coordinates and 499 F10 returns across multiple sittings with the fix.
+These checks recorded arrivals. They do not certify every spot is clear of obstacles. We did not test a guest with this patch.
 
 **The versions before it:** 1.1.1 was played by us on 1.2.5.2, FICSMAS (Steam build 27064678).
 First on 1.2.5.1 (build 520140) with SML 3.12.1, 23 Nov 2026: solo (the host path: a cave, an
