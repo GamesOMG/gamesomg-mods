@@ -108,6 +108,8 @@ namespace GamesOMG.PlanetCrafterTeleport
         {
             var groups = new List<string>();
             foreach (var c in pw.Cats) if (c.Count > 0 && !groups.Contains(c.Group)) groups.Add(c.Group);
+            // Keep the first map group in place and show the rare plants directly after it.
+            if (groups.Remove("Rare plants")) groups.Insert(Math.Min(1, groups.Count), "Rare plants");
             return groups;
         }
 

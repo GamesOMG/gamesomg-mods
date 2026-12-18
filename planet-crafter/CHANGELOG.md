@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.8
+
+- On Prime, open **F3 → Map places → Rare plants** for separate Orema and Volnus lists.
+- Search for **Vulnus** or **Volnus** to find the same plant. **Seeds** still finds both flowers, and your Found marks carry over.
+- Added checked landings for the Orema near 1129, 86 and the Volnus near 1563, 897.
+
 ## 0.3.7
 
 December 2026. Landings only: what the mod does hasn't changed.

@@ -9,10 +9,10 @@
  "worlds": {
   "prime": {
    "pins": 3137,
-   "landings": 3003,
+   "landings": 3005,
    "cats": 41,
-   "bytes": 153075,
-   "packed": 55446,
+   "bytes": 153098,
+   "packed": 55457,
    "build": 27285103
   },
   "humble": {
@@ -62,6 +62,13 @@
    "bytes": 131545,
    "packed": 44930,
    "build": 27285103
+  }
+ },
+ "staged": {
+  "prime": {
+   "map": "6fb84eacee7bda5b1e26746352f1552295abf0af",
+   "made": "2026-12-18",
+   "data": "live"
   }
  }
 }

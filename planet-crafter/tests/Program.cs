@@ -1,6 +1,7 @@
 // ChatGPT C56: meaningful protocol acceptance/rejection, independent of Unity and BepInEx.
 using System;
 using System.Globalization;
+using System.Linq;
 using GamesOMG.PlanetCrafterTeleport;
 
 int checks = 0;
@@ -536,5 +537,27 @@ Console.WriteLine("Return name checks: passed");
 var fails036 = Polish036.Run(w => PoiWorld.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "pois-" + w + ".json.z"))));
 if (fails036.Count > 0) throw new Exception("FAIL " + fails036.Count + " of the 0.3.6 checks:\n  FAIL " + string.Join("\n  FAIL ", fails036));
 Console.WriteLine("0.3.6 checks: passed");
+// 0.3.8: the same pin IDs drive search, browsing, and Found.
+{
+    var primePack = PoiWorld.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "pois-prime.json.z")));
+    var plantTree = new PlacesTree(primePack.StartLayers());
+    var ticks = new System.Collections.Generic.HashSet<string>();
+    var group = "Rare plants";
+    string[] Hits(string q, bool hide = false) => plantTree.Rows(primePack, q, 0, 0, ticks, hide)
+        .Where(r => r.Kind == RowKind.Place).Select(r => r.Poi.Id).ToArray();
+    Check(PlacesTree.Groups(primePack)[1] == group, "rare plants visible at top of Map places");
+    plantTree.OpenGroups.Add(group);
+    var layers = plantTree.Rows(primePack, "", 0, 0, ticks, false).Where(r => r.Kind == RowKind.Layer && r.Group == group).ToArray();
+    Check(layers.Length == 2 && layers.All(r => r.Count == 8), "both flowers have separate layers");
+    foreach (string id in new[] { "w105185094", "w106314744" })
+        Check(primePack.ById[id].HasLanding && primePack.ById[id].LandingOffset < 3, "checked flower landing " + id);
+    var volnus = Hits("Volnus");
+    Check(volnus.Length == 8 && Hits(" VULNUS ").SequenceEqual(volnus), "alternate spelling, same order");
+    Check(Hits("orema").Length == 8 && Hits("rare plants").Distinct().Count() == 16, "both species searchable");
+    Check(primePack.Query(null, "seeds", 0, 0, 1000, null, out _).Count(p => primePack.Cats[p.Cat].Group == group) == 16, "old seed searches still match");
+    ticks.Add(volnus[0]);
+    Check(Hits("Vulnus", true).SequenceEqual(volnus.Skip(1)) && Hits("Vulnus").Length == 8, "found drawer and hide found");
+    Check(primePack.Cats.Sum(c => c.Count) == primePack.Pins.Count, "plant layers never double count");
+}
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine(checks + " parser/geometry checks passed; no game assembly loaded");

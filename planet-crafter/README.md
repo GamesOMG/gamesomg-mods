@@ -11,6 +11,10 @@ It checks the landing before it moves you: a floor under your feet and room to s
 **F3** (or **View / Share** on a controller) opens Places: the map's crates, wrecks, keys and the rest for the planet
 you're on, plus your own saved spots. **F10** takes you back to where you were. Died? **F10** takes you back to your things.
 
+**Looking for Orema or Volnus on Prime?** Press **F3 → Map places → Rare plants** and open either flower.
+You can also search for `Orema`, `Volnus` or `Vulnus`. Search for `rare plants` to see both together.
+The plants appear at the Flora stage. If you marked one found, look in **Found**.
+
 **Installed it with a mod manager?** Start the game with the manager's **Start modded** button. A normal Steam launch skips it.
 
 > Yes, AI helped make these. No, we're not sorry. They're free, they work, and they get patched faster than you can write
@@ -18,7 +22,8 @@ you're on, plus your own saved spots. **F10** takes you back to where you were. 
 
 The code was written with OpenAI's Codex and ChatGPT and Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on v2.208, Magnetaris Patch #1 (Steam build 27285103), single player: every landing that was new or moved in 0.3.6,
+**Tested in game** on v2.210 (Steam build 27444506), single player on Prime, for the rare plant searches and both new landings.
+Earlier checks on v2.208, Magnetaris Patch #1 (Steam build 27285103), single player: every landing that was new or moved in 0.3.6,
 on all seven planets, and the whole panel on Prime. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
 and check it still happens. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever
 language your game is set to.

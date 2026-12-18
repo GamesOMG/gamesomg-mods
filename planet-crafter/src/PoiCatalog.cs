@@ -92,6 +92,26 @@ namespace GamesOMG.PlanetCrafterTeleport
                 w.ById[poi.Id] = poi;
                 w.Cats[cat].Count++;
             }
+            // Keep the pack and its pin order intact for shared Found lists. Only split
+            // the two wild flowers out of Seeds on worlds where they actually occur.
+            foreach (string species in new[] { "Orema", "Volnus" })
+            {
+                int layer = -1;
+                foreach (var p in w.Pins)
+                {
+                    var original = w.Cats[p.Cat];
+                    if (original.Key != "seeds" || p.Name != species + " plant") continue;
+                    if (layer < 0)
+                    {
+                        layer = w.Cats.Count;
+                        w.Cats.Add(new PoiCat { Key = "plant-" + species.ToLowerInvariant(), Name = species,
+                            Group = "Rare plants", Findable = original.Findable, Start = original.Start });
+                    }
+                    original.Count--;
+                    p.Cat = layer;
+                    w.Cats[layer].Count++;
+                }
+            }
             return w;
         }
 
@@ -108,6 +128,16 @@ namespace GamesOMG.PlanetCrafterTeleport
             return on;
         }
 
+        private bool Matches(Poi p, string query)
+        {
+            var cat = Cats[p.Cat];
+            bool Has(string text) => text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (Has(NameOf(p)) || Has(cat.Name)) return true;
+            if (cat.Group != "Rare plants") return false;
+            // Keep old Seeds searches working and accept the common alternate spelling.
+            return Has(cat.Group) || Has("Seeds") || (cat.Key == "plant-volnus" && Has("Vulnus plant"));
+        }
+
         // nearest first. A search looks through every layer (a thing you name is never hidden by a layer left off);
         // without one, the layers that are on. hideIds: left out (0.3.1: the found, which sit in the Found drawer instead);
         // onlyIds: when set, nothing else (the Found drawer's own search)
@@ -121,7 +151,7 @@ namespace GamesOMG.PlanetCrafterTeleport
                 if (onlyIds != null && !onlyIds.Contains(p.Id)) continue;
                 if (q.Length > 0)
                 {
-                    if (NameOf(p).IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0 && Cats[p.Cat].Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (!Matches(p, q)) continue;
                 }
                 else if (layers == null || !layers.Contains(p.Cat)) continue;
                 hits.Add(p);
