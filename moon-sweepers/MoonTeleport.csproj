@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>GamesOMG.MoonTeleport</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MoonTeleport.cs"/>
+    <Reference Include="$(GameDir)/BepInEx/core/BepInEx.Core.dll" Private="false"/>
+    <Reference Include="$(GameDir)/BepInEx/core/BepInEx.Unity.IL2CPP.dll" Private="false"/>
+    <Reference Include="$(GameDir)/BepInEx/core/0Harmony.dll" Private="false"/>
+    <Reference Include="$(GameDir)/BepInEx/core/Il2CppInterop.Runtime.dll" Private="false"/>
+  <Reference Include="$(GameDir)/BepInEx/interop/*.dll" Private="false"/></ItemGroup>
+</Project>

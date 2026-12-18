@@ -7,6 +7,7 @@ Small, free mods that tie into the maps on [gamesomg.com](https://gamesomg.com/m
 
 | Game | Mod | What it does | Get it |
 |---|---|---|---|
+| Moon Sweepers | [GamesOMG Teleport](moon-sweepers/) | Copy a sector on the [map](https://gamesomg.com/moon-sweepers-map/), F7 to jump, F10 to return. Solo Creative. | [Release](https://github.com/GamesOMG/gamesomg-mods/releases/tag/moon-sweepers-teleport-v1.0.0) � [guide](https://gamesomg.com/moon-sweepers-teleport-mod/) |
 | The Planet Crafter | [GamesOMG Teleport](planet-crafter/) | Copy a spot on our [Planet Crafter map](https://gamesomg.com/planet-crafter-map/), press F7 in game, you're standing there. F10 takes you back. | [Releases](https://github.com/GamesOMG/gamesomg-mods/releases) · [guide](https://gamesomg.com/planet-crafter-teleport-mod/) |
 | The Planet Crafter | [GamesOMG Item Spawner](planet-crafter-item-spawner/) | F6, type an item's name in your game's language, and it goes straight into your backpack. | [Releases](https://github.com/GamesOMG/gamesomg-mods/releases) · [guide](https://gamesomg.com/planet-crafter-item-spawner/) |
 | Grounded 2 | [GamesOMG Teleport](grounded-2/) | Copy a pin on our [Grounded 2 map](https://gamesomg.com/grounded-2-map/), press F7, paste, Enter. F8 takes you back. | [Releases](https://github.com/GamesOMG/gamesomg-mods/releases) · [guide](https://gamesomg.com/grounded-2-teleport-mod/) |
