@@ -11,13 +11,13 @@ using V = UnityEngine.Vector3;
 
 namespace GamesOMG.MoonTeleport;
 
-[BepInPlugin(Id, "GamesOMG Moon Sweepers Teleport", "1.0.0")]
+[BepInPlugin(Id, "GamesOMG Moon Sweepers Teleport", "1.1.0")]
 public sealed class MoonTeleport : BasePlugin
 {
     const string Id = "com.gamesomg.moonsweepers.teleport";
     const string KnownBuild = "900EC63617214D282F0C6D932D75953F6B0A06B4390816268A896054CA6077C7";
     static int walker, world, frame = -1, expected = -1;
-    static V? back;
+    static V? back, pendingBack;
     static long next, checkAt;
     static bool disabled;
     static BepInEx.Logging.ManualLogSource logger = null!;
@@ -45,11 +45,18 @@ public sealed class MoonTeleport : BasePlugin
     }
 
     static bool Allowed(MoonWalker a) =>
-        !a.Mounted && !a.Passenger && !a.Knocked && !a.UIBlocked && !a.MenuBlocked && !a.CameraAway;
+        !a.Travelling && !a.Mounted && !a.Passenger && !a.Knocked && !a.UIBlocked && !a.MenuBlocked && !a.CameraAway;
 
-    static bool Solo() => !MoonSteamLobby.InLobby ||
-        (MoonSteamLobby.IsHost && MoonSteamLobby.CurrentPrivacy == MoonSteamLobby.Privacy.InviteOnly
-        && MoonSteamLobby.members.Count == 1);
+    static bool PrivateSession() => !MoonSteamLobby.InLobby ||
+        MoonSteamLobby.CurrentPrivacy == MoonSteamLobby.Privacy.InviteOnly;
+
+    static bool InIntro(MoonWalker a)
+    {
+        if (MoonFirstShift.WantsToothbrush) return true;
+        var shift = a.GetComponent<MoonFirstShift>();
+        return shift != null && shift.isActiveAndEnabled &&
+            shift.step is MoonFirstShift.Step.Manual or MoonFirstShift.Step.Toothbrush;
+    }
 
     static int Sector(MoonRegions grid, V point) => grid.Nearest(point.normalized, 0);
 
@@ -75,15 +82,17 @@ public sealed class MoonTeleport : BasePlugin
             bool jump = keys.f7Key.wasPressedThisFrame;
             long now = Environment.TickCount64;
             if (!returning && !jump && (expected < 0 || now < checkAt)) return;
-            frame = Time.frameCount;
             var a = __instance;
             var w = a.world;
             if (w == null || a.body == null || w.Regions == null) return;
+            var crew = MoonCrewSession.Instance;
+            if (crew != null && crew.local != null && crew.local.GetInstanceID() != a.GetInstanceID()) return;
+            frame = Time.frameCount;
             if (walker != a.GetInstanceID() || world != w.GetInstanceID())
             {
                 walker = a.GetInstanceID();
                 world = w.GetInstanceID();
-                back = null;
+                back = pendingBack = null;
                 expected = -1;
                 next = 0;
             }
@@ -91,16 +100,27 @@ public sealed class MoonTeleport : BasePlugin
             int n = grid.Count;
             if (n is not (40962 or 163842 or 1600002)) { Say("Unsupported world size."); expected = -1; return; }
             V pos = a.body.position;
-            if (expected >= 0 && now >= checkAt)
+            if (expected >= 0)
             {
+                if (now < checkAt) return;
                 int actual = Sector(grid, pos);
                 logger.LogInfo($"Check requested={expected} actual={actual} grounded={a.Grounded}");
-                if (actual != expected) Say($"Now in sector {actual}. Expected {expected}.");
+                // The first-shift barrier can move us back after the initial placement.
+                // Commit the new return point (or consume F10) only on confirmation.
+                if (actual == expected)
+                {
+                    back = pendingBack;
+                    Say(back.HasValue ? $"Sector {actual}. F10 to return." : $"Returned to sector {actual}.");
+                }
+                else Say($"Now in sector {actual}. Expected {expected}. Return point unchanged.");
+                pendingBack = null;
                 expected = -1;
+                return;
             }
             if (!jump && !returning) return;
-            if (!Solo() || !w.Creative) { Say("Play Creative alone in an invite-only world."); return; }
+            if (!PrivateSession()) { Say("Use an invite-only world."); return; }
             if (!Allowed(a)) { Say("Close menus and return to on-foot control."); return; }
+            if (!w.Creative && InIntro(a)) { Say("Finish the manual and pick up the toothbrush at the supply wall first."); return; }
             int sector;
             V dest;
             if (returning)
@@ -132,12 +152,19 @@ public sealed class MoonTeleport : BasePlugin
                     return;
                 }
             }
-            a.Teleport(dest, true);
-            back = returning ? null : pos;
+            if (w.Creative) a.Teleport(dest, true);
+            else
+            {
+                // Preserve the player's heading relative to the local ground on the spherical map.
+                var turn = Quaternion.FromToRotation(pos.normalized, dest.normalized);
+                a.Place(dest, turn * a.heading, a.LookPitch);
+            }
+            if (Sector(grid, a.body.position) != sector) { Say("Jump did not complete."); return; }
+            pendingBack = returning ? null : pos;
             expected = sector;
             checkAt = now + 3000;
-            next = now + 8000;
-            Say(returning ? $"Returned to sector {sector}." : $"Sector {sector}. F10 to return.");
+            if (!returning) next = now + 8000;
+            Say($"Checking landing in sector {sector}...");
         }
         catch (Exception e)
         {
