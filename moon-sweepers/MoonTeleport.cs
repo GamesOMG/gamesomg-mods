@@ -11,11 +11,11 @@ using V = UnityEngine.Vector3;
 
 namespace GamesOMG.MoonTeleport;
 
-[BepInPlugin(Id, "GamesOMG Moon Sweepers Teleport", "1.1.0")]
+[BepInPlugin(Id, "GamesOMG Moon Sweepers Teleport", "1.1.1")]
 public sealed class MoonTeleport : BasePlugin
 {
     const string Id = "com.gamesomg.moonsweepers.teleport";
-    const string KnownBuild = "900EC63617214D282F0C6D932D75953F6B0A06B4390816268A896054CA6077C7";
+    const string KnownBuild = "9DA89CA821162D63B528F554EF7F6D8D2559BDD018C068D71011D17D75A81E21";
     static int walker, world, frame = -1, expected = -1;
     static V? back, pendingBack;
     static long next, checkAt;
@@ -35,7 +35,7 @@ public sealed class MoonTeleport : BasePlugin
         AddComponent<Notice>();
         new Harmony(Id).Patch(AccessTools.Method(typeof(MoonWalker), "Update"),
             postfix: new HarmonyMethod(typeof(MoonTeleport), nameof(Tick)));
-        Log.LogInfo("Ready for Steam 27483193. F7 sector, F10 return.");
+        Log.LogInfo("Ready for Steam 27515146. F7 sector, F10 return.");
     }
 
     static void Say(string message)
