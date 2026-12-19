@@ -1,6 +1,6 @@
-# Moon Sweepers Teleport 1.1.1
+# Moon Sweepers Teleport 1.1.2
 
-Windows Steam 1.1.1, build 27515146. Play Grind Mode or Creative on your own or in invite-only co-op. Ask the host before using the mod. Only players using the hotkeys need to install it. Back up your saves first. The game can autosave your new location.
+Windows Steam 1.1.1, build 27529147. Play Grind Mode or Creative on your own or in invite-only co-op. Ask the host before using the mod. Only players using the hotkeys need to install it. Back up your saves first. The game can autosave your new location.
 
 1. Close the game. In Steam, browse local files for Moon Sweepers.
 2. Requires the unofficial Moon Sweepers BepInEx pack v0.1.0 (separate test build). Get it from https://github.com/Andrew1431/MoonSweepers-BepInExPack/releases/tag/v0.1.0. Copy the contents inside BepInExPack into the folder containing MoonSweepers.exe. Avoid mixing loaders.
@@ -12,12 +12,12 @@ Windows Steam 1.1.1, build 27515146. Play Grind Mode or Creative on your own or 
 
 ## What changed
 
-Teleport 1.1.1 restores F7 and F10 on Moon Sweepers 1.1.1. Close the game and replace GamesOMG.MoonTeleport.dll in BepInEx/plugins. If you still play Steam build 27483193, keep [Teleport 1.1.0](https://github.com/GamesOMG/gamesomg-mods/releases/tag/moon-sweepers-teleport-v1.1.0).
+Teleport 1.1.2 restores F7 and F10 after the December 19 Windows update. Moon Sweepers still shows 1.1.1 on both builds. Close the game and replace GamesOMG.MoonTeleport.dll in BepInEx/plugins. For build 27515146 use [Teleport 1.1.1](https://github.com/GamesOMG/gamesomg-mods/releases/tag/moon-sweepers-teleport-v1.1.1). For build 27483193 use [Teleport 1.1.0](https://github.com/GamesOMG/gamesomg-mods/releases/tag/moon-sweepers-teleport-v1.1.0).
 
-On Windows Steam build 27515146 we checked solo round trips in saved Small and Medium Creative worlds and a Large Grind Mode world. All six landings matched the requested sectors. F10 worked during the F7 cooldown. The previous release was tested with a second player in invite-only co-op. We did not repeat that test on 1.1.1. Public and Friends Only lobbies are blocked. Legacy worlds are untested.
+On Windows Steam build 27529147 we checked solo round trips in saved Small and Medium Creative worlds and a Large Grind Mode world. All six landings matched the requested sectors. F10 worked during the F7 cooldown. We tested invite-only co-op with a second player on build 27483193 only. Public and Friends Only lobbies are blocked. Legacy worlds are untested.
 
 Other game binaries are blocked until checked. To uninstall, close the game and delete GamesOMG.MoonTeleport.dll. This leaves the loader and other plugins in place.
 
 ## Build from source
 
-Run the game with the pack once to generate interop libraries. With the .NET SDK run `dotnet build -c Release -p:Version=1.1.1 -p:GameDir="C:/path/to/Moon Sweepers"` here. Only the plugin DLL is needed.
+Run the game with the pack once to generate interop libraries. With the .NET SDK run `dotnet build -c Release -p:Version=1.1.2 -p:GameDir="C:/path/to/Moon Sweepers"` here. Only the plugin DLL is needed.
