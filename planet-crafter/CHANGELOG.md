@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9
+
+- On Prime, the Orema near 1919, 54 now lands you beside the plant, clear of the rock that blocked the view.
+
 ## 0.3.8
 
 - On Prime, open **F3 → Map places → Rare plants** for separate Orema and Volnus lists.

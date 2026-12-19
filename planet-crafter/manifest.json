@@ -1,6 +1,6 @@
 {
   "name": "GamesOMG_Teleport",
-  "version_number": "0.3.8",
+  "version_number": "0.3.9",
   "website_url": "https://gamesomg.com/planet-crafter-teleport-mod/",
   "description": "Every chest, crate, safe, wreck, key and rare ore on your planet, in one list: press F3 (View/Share on a controller), click one, you're there. Or copy a spot on the GamesOMG map and press F7. F10 takes you back, to your things if you died.",
   "dependencies": [
