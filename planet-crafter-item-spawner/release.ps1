@@ -119,7 +119,10 @@ try {
     $wide = [Text.Encoding]::Unicode.GetString($dll) + "`n" + [Text.Encoding]::Unicode.GetString($dll, 1, $dll.Length - 1)
     foreach ($text in @($latin, $wide)) {
         # a drive path (D:\… or D:/…, never the s:// of a URL), a debug file, a user folder, survey code
-        $leak = [regex]::Match($text, '(?<![A-Za-z0-9])[A-Za-z]:(\\|/(?!/))[^\x00]{2,80}|[^\x00\\/]{0,60}\.pdb\b|Users[\\/]|Survey|queriesHitBackfaces')
+        # byte by byte, a real path goes on in readable characters; Chinese text stored as UTF-16 can spell "T:\" by chance
+        # (0.5.0: the character for "size" is the bytes 3A 5C). The UTF-16 pass keeps the wide net.
+        $next = if ([object]::ReferenceEquals($text, $latin)) { '[\x20-\x7E]{2}[^\x00]{0,78}' } else { '[^\x00]{2,80}' }
+        $leak = [regex]::Match($text, "(?<![A-Za-z0-9])[A-Za-z]:(\\|/(?!/))$next|" + '[^\x00\\/]{0,60}\.pdb\b|Users[\\/]|Survey|queriesHitBackfaces')
         if ($leak.Success) { Stop-Release "the DLL carries '$($leak.Value)'" }
     }
     # every font inside the DLL is one we ship the licence for (the OFL travels with every copy of the font)
