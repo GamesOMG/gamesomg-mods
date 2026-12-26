@@ -19,6 +19,9 @@
 // target's name. Decoding (UnlockedGroupsHandler.DecodeBlueprintServerRpc → UnlocksChip) destroys the chip and unlocks the
 // target for the whole world; when the target already is (Group.GetIsGloballyUnlocked, a set lookup), the line says the chip
 // adds nothing. That state is read each time the line is asked for, never cached: it changes when any chip is decoded.
+// 0.5.0: an exact genetic trait (Kind "trait"): the game's description of its kind (GeneticTrait_desc_<kind>), the planets it belongs
+// to when not all of them, and what the Genetic extractor makes it from, every word the game's. The game's plain Genetic trait
+// (Kind "random") says that it is a random one, and how to find the exact ones.
 // A piece of furniture is Placeable, so it reads as an effigy does: the game's own "Right Click to build".
 using System;
 using System.Collections.Generic;
@@ -32,7 +35,7 @@ namespace GamesOMG.PlanetCrafterSpawn
     internal sealed class Info
     {
         public string Description = "", Stat = "";
-        public string Kind = "none";          // none · fuse · gauge · multiplier · place · chip (the sitting checks them by kind)
+        public string Kind = "none";          // none · fuse · gauge · multiplier · place · chip · trait · random (the sitting checks them by kind)
         public string Unit = "";              // the world unit a fuse or multiplier works on
         public float Percent;                 // a multiplier's or a fuse's percent
         public int Value;                     // a gauge amount
@@ -204,7 +207,17 @@ namespace GamesOMG.PlanetCrafterSpawn
                 info.ChipDone = L.T("info.chipDone", targetName);
                 return info;
             }
+            if (e.Trait && e.TraitData is GeneticTraitData trait)
+            {
+                info.Kind = "trait";
+                info.Description = InfoText.Description(Readable.GetGeneticTraitDescription(trait.traitType), e.Name);
+                string made = e.Source is Group from ? GameWord(GameConfig.localizationGroupNameId + "GeneticExtractor1", "Genetic extractor") + ": " + Readable.GetGroupName(from) : null;
+                string where = e.Planets != null ? L.T("info.traitPlanets", string.Join(L.T("list.sep"), e.Planets)) : null;
+                info.Stat = string.IsNullOrEmpty(where) ? made ?? "" : string.IsNullOrEmpty(made) ? where : InfoText.Join(where, made);
+                return info;
+            }
             info.Description = InfoText.Description(Readable.GetGroupDescription(group), e.Name);
+            if (e.RandomTrait) { info.Kind = "random"; info.Stat = L.T("info.traitRandom", e.Name); return info; }
             // 0.3.0: an effigy or a poster (0.4.0: or a piece of furniture) is put down from the backpack: the game's own card line
             // for it, in its language ("Right Click to build", Ui_clickbuildable; the game shows it to mouse players only, so does
             // the panel)

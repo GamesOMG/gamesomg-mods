@@ -16,6 +16,7 @@
     <Compile Include="../src/Strings.cs" Link="Strings.cs" />
     <Compile Include="../src/InfoText.cs" Link="InfoText.cs" />
     <Compile Include="../src/Decor.cs" Link="Decor.cs" />
+    <Compile Include="../src/Traits.cs" Link="Traits.cs" />
     <None Include="bindings-all.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="decoration-groups.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="building-names.json" CopyToOutputDirectory="PreserveNewest" />

@@ -31,6 +31,16 @@ namespace GamesOMG.PlanetCrafterSpawn
         public bool Building, Chip;
         public string UnlocksId = "";
         public object Unlocks;
+        // 0.5.0: Trait = one exact genetic trait (Traits.cs), TraitData = the game's GeneticTraitData for it, Icon = the game's sprite
+        // for its kind, Source = the group the Genetic extractor makes it from, Planets = the planets whose own list has it (null
+        // when every planet's does). RandomTrait = the game's plain Genetic trait item, which the game fills by itself
+        public bool Trait, RandomTrait;
+        public object TraitData, Icon, Source;
+        public string[] Planets;
+        // what ties sort by: the name and its length, but for a trait its kind and its number as a number (so an animal's longer
+        // name never puts Species 5 before Species 4)
+        public string SortName = "";
+        public int SortLength;
 
         public static ItemEntry Make(string id, string name, string english, int order, object group = null, bool unnamed = false)
         {
@@ -41,7 +51,7 @@ namespace GamesOMG.PlanetCrafterSpawn
             return new ItemEntry
             {
                 Id = id, Name = name, English = english, Order = order, Group = group, Unnamed = unnamed,
-                FoldName = Search.Fold(name), FoldEnglish = Search.Fold(english), FoldId = Search.Fold(Search.SplitId(id)),
+                FoldName = Search.Fold(name), SortName = Search.Fold(name), SortLength = name.Length, FoldEnglish = Search.Fold(english), FoldId = Search.Fold(Search.SplitId(id)),
             };
         }
     }
@@ -182,16 +192,16 @@ namespace GamesOMG.PlanetCrafterSpawn
                 int s = Score(item, q);
                 if (s > 0) hits.Add(new KeyValuePair<int, ItemEntry>(s, item));
             }
-            if (q.Length == 0) hits.Sort((a, b) => string.Compare(a.Value.FoldName, b.Value.FoldName, StringComparison.Ordinal) is int c && c != 0 ? c : a.Value.Order.CompareTo(b.Value.Order));
+            if (q.Length == 0) hits.Sort((a, b) => string.Compare(a.Value.SortName, b.Value.SortName, StringComparison.Ordinal) is int c && c != 0 ? c : a.Value.Order.CompareTo(b.Value.Order));
             else hits.Sort((a, b) =>
             {
                 int c = a.Value.Unnamed.CompareTo(b.Value.Unnamed);   // every named item before any unnamed one
                 if (c != 0) return c;
                 c = b.Key.CompareTo(a.Key);
                 if (c != 0) return c;
-                c = a.Value.Name.Length.CompareTo(b.Value.Name.Length);
+                c = a.Value.SortLength.CompareTo(b.Value.SortLength);
                 if (c != 0) return c;
-                c = string.Compare(a.Value.FoldName, b.Value.FoldName, StringComparison.Ordinal);
+                c = string.Compare(a.Value.SortName, b.Value.SortName, StringComparison.Ordinal);
                 return c != 0 ? c : a.Value.Order.CompareTo(b.Value.Order);
             });
             var list = new List<ItemEntry>(hits.Count);

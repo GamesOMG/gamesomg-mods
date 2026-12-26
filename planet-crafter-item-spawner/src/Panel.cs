@@ -16,6 +16,7 @@
 // Blueprints holds every named blueprint chip, under what it unlocks, its tab word the game's own ("BLUEPRINTS", our table only
 // stands in). No "one of each" there: Y is Fill, as on All (one press would unlock everything). Fixed on the way: the grid's
 // empty line tested tab 1 for Recent, which has been Decoration since 0.3.0 (an empty Recent tab read 'Nothing matches ""').
+// 0.5.0: one tile per exact genetic trait on All, found by search; a colour's tile wears the colour (Swatch).
 // MeasureFit measures the tab row as drawn (the game's word included) and the prompt row of every device on every tab.
 using System;
 using System.Collections.Generic;
@@ -461,6 +462,7 @@ namespace GamesOMG.PlanetCrafterSpawn
                     var item = shown[i];
                     float s = t.IconSize;
                     Theme.DrawSprite(new Rect(cell.x + (cell.width - s) / 2, cell.y + t.Px(6), s, s), Catalog.Icon(item));
+                    Swatch(new Rect(cell.x + (cell.width - s) / 2, cell.y + t.Px(6), s, s), item);
                     var nameR = new Rect(cell.x + t.Px(4), cell.y + t.Px(8) + s, cell.width - t.Px(8), cell.height - s - t.Px(10));
                     string cellName = Fit(item.Name, nameR.width, nameR.height, out var cellStyle);
                     GUI.Label(nameR, cellName, cellStyle);
@@ -562,6 +564,7 @@ namespace GamesOMG.PlanetCrafterSpawn
                 new[] { "help.searchHead", L.T("help.search") },
                 new[] { "help.decoHead", L.T("help.deco", GameLabel("Ui_clickbuildable", "Right Click to build")) },
                 new[] { "help.blueHead", L.T("help.blue", GameLabel(GameConfig.localizationGroupNameId + "ScreenUnlockables", "Screen - Blueprints")) },
+                new[] { "", L.T("help.trait", TraitWord()), TraitWord() },
                 new[] { "help.infoHead", L.T("help.info") },
                 new[] { "help.backpackHead", L.T("help.backpack") },
                 new[] { "help.achievementsHead", L.T("help.achievements", GameLabel("GameSettings_freeCraft", "Free build"), GameLabel("GameSettings_unlockedEverything", "All unlocked")) },
@@ -580,7 +583,7 @@ namespace GamesOMG.PlanetCrafterSpawn
             float y = -helpScroll;
             foreach (var l in lines)
             {
-                string head = L.T(l[0]).ToUpperInvariant();
+                string head = (l.Length > 2 ? l[2] : L.T(l[0])).ToUpperInvariant();
                 GUI.Label(new Rect(0, y, w, t.Px(18)), head, t.Head);
                 Fits("help head", t.Head, head, new Rect(0, 0, w, t.Px(18)), false);
                 y += t.Px(18);
@@ -599,6 +602,8 @@ namespace GamesOMG.PlanetCrafterSpawn
                 t.Fill(new Rect(track.x, track.y + helpScroll * k, track.width, Mathf.Max(t.Px(12), g.height * k)), Theme.Muted);
             }
         }
+
+        private static string TraitWord() => GameLabel(GameConfig.localizationGroupNameId + "GeneticTrait", "Genetic trait");
 
         // a tab's word: the Blueprints tab wears the game's own ("BLUEPRINTS", its Blueprint screen's tab), the rest are ours. The
         // game's is read once per language (its lookup runs a regex over the line: not every frame)
@@ -643,6 +648,18 @@ namespace GamesOMG.PlanetCrafterSpawn
             return tall[key] = h;
         }
 
+        // a colour trait's colour, on the corner of its icon, ringed so a dark or a pale one shows on any tile
+        private void Swatch(Rect icon, ItemEntry item)
+        {
+            var colour = Catalog.Swatch(item);
+            if (colour == null) return;
+            var t = Theme;
+            float s = Mathf.Round(icon.width * .46f);
+            var r = new Rect(icon.xMax - s, icon.yMax - s, s, s);
+            t.Plate(r, colour.Value, t.Px(4));
+            t.Outline(r, Theme.Ink, Mathf.Max(1, t.Px(1)), t.Px(4));
+        }
+
         private void DrawDetail(Rect d, Event e)
         {
             var t = Theme;
@@ -657,10 +674,11 @@ namespace GamesOMG.PlanetCrafterSpawn
             }
             float s = t.Px(44);
             Theme.DrawSprite(new Rect(d.x + p, d.y + p, s, s), Catalog.Icon(item));
+            Swatch(new Rect(d.x + p, d.y + p, s, s), item);
             float tx = d.x + p + s + t.Px(12), tw = d.xMax - p - tx;
             GUI.Label(new Rect(tx, d.y + p - t.Px(1), tw, t.Px(22)), OneLine(item.Name, t.TextStrong, tw, "name"), t.TextStrong);
             string have = L.T("detail.have", Catalog.CountIn(backpack, item));
-            string idLine = item.Unnamed ? "  ·  " + L.T("detail.unnamed", item.Id) : item.Id != item.Name ? "  ·  " + L.T("detail.id", item.Id) : "";
+            string idLine = item.Unnamed ? "  ·  " + L.T("detail.unnamed", item.Id) : !item.Trait && item.Id != item.Name ? "  ·  " + L.T("detail.id", item.Id) : "";
             GUI.Label(new Rect(tx, d.y + p + t.Px(22), tw, t.Px(18)), OneLine(have + idLine, t.Small, tw, "detail"), t.Small);
 
             // the info: the game's description, then what the item does (never cut: the description gives way)

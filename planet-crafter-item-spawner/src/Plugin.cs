@@ -19,7 +19,7 @@ namespace GamesOMG.PlanetCrafterSpawn
     public sealed class Plugin : BaseUnityPlugin, IPanelHost
     {
         public const string Guid = "gamesomg.planetcrafter.spawn";
-        public const string TestedBuild = "26411416 (v2.104)";
+        public const string TestedBuild = "27444506 (v2.210)";
         private const int RecentMax = 24;
 
         private ConfigEntry<string> key, padKey, recent;
@@ -203,11 +203,11 @@ namespace GamesOMG.PlanetCrafterSpawn
 
         void IPanelHost.Spawn(ItemEntry item, Inventory backpack, int amount, bool fill)
         {
-            if (!(item?.Group is Group group) || backpack == null || spawner.Busy) return;
+            if (!(item?.Group is Group) || backpack == null || spawner.Busy) return;
             string why = Spawner.Blocked();
             if (why != null) { panel.Say(L.T(why, KeyLabel), true); return; }
             var plan = new SpawnPlan(amount, fill);
-            StartCoroutine(spawner.Run(group, backpack, plan, done =>
+            StartCoroutine(spawner.Run(item, backpack, plan, done =>
             {
                 if (done.Added > 0) Remember(item.Id);
                 if (panel.Open) panel.Result(done, item);

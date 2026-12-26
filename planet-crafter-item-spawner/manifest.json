@@ -1,6 +1,6 @@
 {
   "name": "GamesOMG_Item_Spawner",
-  "version_number": "0.4.0",
+  "version_number": "0.5.0",
   "website_url": "https://gamesomg.com/planet-crafter-item-spawner/",
   "description": "Find any item, effigy, poster, piece of furniture or blueprint chip by its in-game name in your language, in English or by id, see what it does, and put it straight into your backpack. One of each decoration in one press. In every game language.",
   "dependencies": [

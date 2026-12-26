@@ -86,6 +86,35 @@ foreach (var set in new[] { items, de, withUnnamed, pods })
     foreach (var e in set)
         Check(Search.Filter(set, e.English).First().FoldEnglish == e.FoldEnglish, "its English name finds it first: " + e.English);
 
+// ── 0.5.0: the exact genetic traits (the species, their planets' numbers and the effigies' names are the game's, build 27444506) ──
+var effigies = new Dictionary<int, string> { [1] = "Sharky ", [2] = "Allyca", [3] = "Tilopina", [4] = "Snoober", [5] = "Muthus", [6] = "Hydrequus", [7] = "Arbatillo", [8] = "Carachnid", [9] = "Doggox", [10] = "Smilorex", [11] = "Myrphos" };
+string AnimalOf(int species) => Traits.Animal("Animal Effigy : " + effigies[int.Parse(Traits.EffigyId(species).Substring("AnimalEffigie".Length))]);
+Check(AnimalOf(1) == "Sharky" && AnimalOf(5) == "Muthus" && AnimalOf(11) == "Myrphos", "a species' animal out of its effigy's name, trimmed");
+Check(AnimalOf(7) == "Carachnid" && AnimalOf(8) == "Arbatillo", "species 7 is the crab and 8 the rabbit: the effigies' numbers are the other way round");
+Check(Enumerable.Range(1, 11).Select(AnimalOf).Distinct().Count() == 11, "eleven species, eleven animals");
+Check(Traits.EffigyId(0) == null && Traits.EffigyId(12) == null, "a species with no known animal has none");
+Check(Traits.Animal("动物雕像：Muthus") == "Muthus" && Traits.Animal("動物の人形 :Muthus") == "Muthus" && Traits.Animal("Muthus") == "" && Traits.Animal(null) == "", "the colon of every language; none, no name");
+Check(Traits.NumberIn("GeneticTraitPatternColor10") == 10 && Traits.NumberIn("GeneticTraitColorA3") == 3 && Traits.NumberIn("Trait") == 0 && Traits.NumberIn(null) == 0, "a colour's number is its data's");
+Check(Traits.Id("Species", 5, 0) == "GeneticTrait/Species/5" && Traits.Id("ColorA", 0, 0x8EC5F1) == "GeneticTrait/ColorA/#8EC5F1" && Traits.Id("ColorA", 0, 1) != Traits.Id("ColorA", 0, 2), "ids: a number, or the colour");
+Check(!Traits.Id("ColorA", 0, 0x8EC5F1).Contains(','), "an id Recent can hold");
+var traitItems = new List<ItemEntry>(items) { ItemEntry.Make("GeneticTrait", "Trait génétique", "Genetic trait", 50), ItemEntry.Make("AnimalEffigie5", "Effigie animale : Muthus", "Animal Effigy : Muthus", 51) };
+int traitOrder = 100;
+foreach (var (kind, fr, en, many) in new[] { ("Species", "Espèces", "Species", 11), ("ColorA", "Couleur A", "Color A", 10), ("ColorB", "Couleur B", "Color B", 10), ("Size", "Taille", "Size", 5) })
+    for (int n = 1; n <= many; n++)
+        traitItems.Add(Traits.Entry(Traits.Id(kind, kind.StartsWith("Color") ? 0 : n, n * 7), kind, n, fr, en, kind == "Species" ? AnimalOf(n) : null, kind == "Species" ? AnimalOf(n) : null, "Trait génétique", "Genetic trait", traitOrder++));
+string First(string q) => Search.Filter(traitItems, q).First().English;
+Check(First("species 5") == "Species 5 (Muthus)" && First("species 1") == "Species 1 (Sharky)" && First("species 11") == "Species 11 (Myrphos)", "a species by its number: 1 is not 10 or 11");
+Check(First("espèces 9") == "Species 9 (Doggox)" && First("doggox") == "Species 9 (Doggox)", "by the player's language, by the animal");
+Check(First("color b 7") == "Color B 7" && First("couleur a 1") == "Color A 1", "a colour by its kind and number");
+foreach (var q in new[] { "species", "espèces" })
+    Check(Search.Filter(traitItems, q).Select(e => int.Parse(e.Id.Split('/')[2])).SequenceEqual(Enumerable.Range(1, 11)), "'" + q + "' brings up all eleven, in number order");
+foreach (var q in new[] { "genetic trait", "trait génétique" })
+    Check(First(q) == "Genetic trait" && Search.Filter(traitItems, q).Count == 37, "'" + q + "' is the item itself first, then every exact one");
+var browsed = Search.Filter(traitItems, "").Where(e => e.Trait && e.Id.Contains("Species")).Select(e => int.Parse(e.Id.Split('/')[2])).ToList();
+Check(browsed.SequenceEqual(Enumerable.Range(1, 11)), "browsing: species in number order, 10 after 9");
+Check(Search.Filter(traitItems, "8ec5f1").Count == 0 && Search.Filter(traitItems, "iron").First().Id == "Iron", "a colour's hex matches nothing; other searches are as before");
+foreach (var e in traitItems) Check(Search.Filter(traitItems, e.English).First().FoldEnglish == e.FoldEnglish, "its English name finds it first: " + e.English);
+
 // ── the batch planner: vanilla backpack (size 30) ──
 var p = new SpawnPlan(10, false);
 Check(p.NextBatch(30, 25) == 5, "vanilla: ask for the 5 free slots");

@@ -15,6 +15,8 @@
 // Building. And the blueprint chips (GroupItem.GetUnlocksGroup() != null) get their target's name, as the game shows them
 // (Readable.GetGroupName(target); English: localizationDictionary["english"]["GROUP_NAME_" + target id]): Chip, browsed on the
 // Blueprints tab and found by what they unlock.
+// 0.5.0: plus one entry per exact genetic trait (Traits.cs), after everything else: every planet's own list
+// (PlanetLoader.planetList.GetPlanetList(true), PlanetData.GetAvailableGeneticsTraits), read when a world is loaded.
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -35,11 +37,13 @@ namespace GamesOMG.PlanetCrafterSpawn
         private static int cachedGroups = -1;
         private static List<GroupItem> cachedList;
         private static List<GroupConstructible> cachedBuildings;
+        private static GeneticTraitHandler cachedTraits;
         private static bool warned;
         public static int Skipped { get; private set; }
         public static int Decorations { get; private set; }
         public static int Buildings { get; private set; }
         public static int Chips { get; private set; }
+        public static int TraitCount { get; private set; }
         // every world unit of THIS game build (Enum.GetValues at run time: a unit a later build adds is read too)
         private static readonly DataConfig.WorldUnitType[] AllUnits = (DataConfig.WorldUnitType[])Enum.GetValues(typeof(DataConfig.WorldUnitType));
 
@@ -68,7 +72,7 @@ namespace GamesOMG.PlanetCrafterSpawn
             try { buildings = GroupsHandler.GetGroupsConstructible(); } catch (Exception) { buildings = null; }
             string language = CurrentLanguage();
             if (cache != null && language == cachedLanguage && groups.Count == cachedGroups && ReferenceEquals(groups, cachedList)
-                && ReferenceEquals(buildings, cachedBuildings)) return cache;
+                && ReferenceEquals(buildings, cachedBuildings) && ReferenceEquals(GeneticTraitHandler.Instance, cachedTraits)) return cache;
             var english = English(log);
             var list = new List<ItemEntry>(groups.Count + 64);
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -116,19 +120,22 @@ namespace GamesOMG.PlanetCrafterSpawn
                     furniture++;
                     list.Add(e);
                 }
+            int traits = AddTraits(list, english, ref order, log);
             cache = list;
             cachedLanguage = language;
             cachedGroups = groups.Count;
             cachedList = groups;
             cachedBuildings = buildings;
+            cachedTraits = GeneticTraitHandler.Instance;
             Skipped = skipped;
             Decorations = skins + placeable + furniture;
             Buildings = furniture;
             Chips = chips;
+            TraitCount = traits;
             log.LogInfo("Item list: " + list.Count + " items (language " + language + ", " + skipped + " without an icon left out, "
                 + unnamedCount + " the game never names: shown only when a search matches their id). Decoration: " + placeable
                 + " effigies and posters (buildings the game hands out in crates), " + furniture + " furniture buildings for looks, "
-                + skins + " spacesuit skins. Blueprints: " + chips + " blueprint chips, each named after what it unlocks.");
+                + skins + " spacesuit skins. Blueprints: " + chips + " blueprint chips, each named after what it unlocks. Genetic traits: " + traits + " exact ones.");
             return cache;
         }
 
@@ -155,6 +162,93 @@ namespace GamesOMG.PlanetCrafterSpawn
             if (e.Unnamed) unnamedCount++;
             return e;
         }
+
+        // 0.5.0: every planet's traits, the same one once, in the order of the game's kinds (Species first) and their numbers
+        private static int AddTraits(List<ItemEntry> list, Dictionary<string, string> english, ref int order, ManualLogSource log)
+        {
+            try
+            {
+                var handler = GeneticTraitHandler.Instance;
+                Group item = handler != null ? handler.GetGroupOfGeneticTrait() : null;
+                var planets = Managers.GetManager<PlanetLoader>()?.planetList?.GetPlanetList(true);
+                if (item == null || planets == null) return 0;
+                foreach (var e in list) if (ReferenceEquals(e.Group, item)) e.RandomTrait = true;
+                var visuals = Managers.GetManager<VisualsResourcesHandler>();
+                string itemName = Readable.GetGroupName(item), itemEnglish = EnglishOf(english, GameConfig.localizationGroupNameId + item.GetId(), itemName);
+                var found = new Dictionary<string, KeyValuePair<GeneticTraitData, List<string>>>(StringComparer.Ordinal);
+                int listed = 0;
+                foreach (var planet in planets)
+                {
+                    var own = planet != null ? planet.GetAvailableGeneticsTraits() : null;
+                    if (own == null || own.Count == 0) continue;
+                    listed++;
+                    string planetName = Readable.GetPlanetLabel(planet);
+                    foreach (var t in own)
+                    {
+                        if (t == null || t.traitType == DataConfig.GeneticTraitType.Null) continue;
+                        string id = Traits.Id(t.traitType.ToString(), t.traitValue, Rgb(t.traitColor));
+                        if (!found.TryGetValue(id, out var was)) found[id] = was = new KeyValuePair<GeneticTraitData, List<string>>(t, new List<string>());
+                        if (!was.Value.Contains(planetName)) was.Value.Add(planetName);
+                    }
+                }
+                var numbers = new HashSet<string>(StringComparer.Ordinal);
+                var made = new List<KeyValuePair<int, ItemEntry>>();
+                foreach (var kv in found)
+                {
+                    var t = kv.Value.Key;
+                    string kind = t.traitType.ToString();
+                    int number = t.traitValue != 0 ? t.traitValue : Traits.NumberIn(t.name);
+                    while (number < 1 || !numbers.Add(kind + number)) number++;
+                    string animal = null, animalEnglish = null;
+                    if (t.traitType == DataConfig.GeneticTraitType.Species && Traits.EffigyId(t.traitValue) is string effigy)
+                    {
+                        var g = GroupsHandler.GetGroupViaId(effigy);
+                        string shown = g != null ? Readable.GetGroupName(g) : null;
+                        animal = Traits.Animal(shown);
+                        animalEnglish = Traits.Animal(EnglishOf(english, GameConfig.localizationGroupNameId + effigy, shown));
+                    }
+                    string kindName = Readable.GetGeneticTraitName(t.traitType);
+                    var e = Traits.Entry(kv.Key, kind, number, kindName, EnglishOf(english, "GeneticTrait_name_" + kind, kindName), animal, animalEnglish,
+                        itemName, itemEnglish, 0, item);
+                    e.TraitData = t;
+                    e.Icon = visuals != null ? visuals.GetGeneticTraitSprite(t.traitType) : null;
+                    e.Source = t.extractedFromGroup != null ? GroupsHandler.GetGroupViaId(t.extractedFromGroup.id) : null;
+                    e.Planets = kv.Value.Value.Count < listed ? kv.Value.Value.ToArray() : null;
+                    made.Add(new KeyValuePair<int, ItemEntry>((int)t.traitType * 1000 + number, e));
+                }
+                made.Sort((a, b) => a.Key.CompareTo(b.Key));
+                foreach (var m in made) { m.Value.Order = order++; list.Add(m.Value); }
+                return made.Count;
+            }
+            catch (Exception error)
+            {
+                log.LogWarning("Genetic traits unreadable in this build (" + error.GetType().Name + ": " + error.Message + "): only the game's random one is listed.");
+                return 0;
+            }
+        }
+
+        private static string EnglishOf(Dictionary<string, string> english, string key, string shown)
+            => english != null && english.TryGetValue(key, out var en) && !string.IsNullOrEmpty(en) ? en : shown;
+
+        private static int Rgb(Color c)
+        {
+            Color32 b = c;
+            return b.r << 16 | b.g << 8 | b.b;
+        }
+
+        // is this object the entry's exact trait? the colour within a step of 255: a co-op guest gets it back rounded
+        public static bool IsTrait(WorldObject wo, GeneticTraitData t)
+        {
+            if (wo.GetGeneticTraitType() != t.traitType || wo.GetGeneticTraitValue() != t.traitValue) return false;
+            if (t.traitValue != 0) return true;
+            Color c = wo.GetColor();
+            const float step = 1.5f / 255f;
+            return Mathf.Abs(c.r - t.traitColor.r) < step && Mathf.Abs(c.g - t.traitColor.g) < step && Mathf.Abs(c.b - t.traitColor.b) < step;
+        }
+
+        // the colour a tile shows (the game's colours carry no alpha), null for a trait that is a number
+        public static Color? Swatch(ItemEntry e)
+            => e != null && e.Trait && e.TraitData is GeneticTraitData t && t.traitValue == 0 ? new Color(t.traitColor.r, t.traitColor.g, t.traitColor.b, 1f) : (Color?)null;
 
         // Decor.IsDecorBuilding on the game's Group: furniture, no inventory of its own, makes nothing, no chip unlocks it
         private static bool DecorBuilding(GroupConstructible g, HashSet<string> chipTargets)
@@ -218,14 +312,14 @@ namespace GamesOMG.PlanetCrafterSpawn
             return null;
         }
 
-        public static Sprite Icon(ItemEntry e) => (e?.Group as Group)?.GetImage();
+        public static Sprite Icon(ItemEntry e) => e?.Icon as Sprite ?? (e?.Group as Group)?.GetImage();
 
         // how many of this item the inventory holds now
         public static int CountIn(Inventory inventory, ItemEntry e)
         {
             if (inventory == null || !(e?.Group is Group g)) return 0;
             int n = 0;
-            try { foreach (var wo in inventory.GetInsideWorldObjects()) if (wo != null && wo.GetGroup() == g) n++; }
+            try { foreach (var wo in inventory.GetInsideWorldObjects()) if (wo != null && wo.GetGroup() == g && (!(e.TraitData is GeneticTraitData t) || IsTrait(wo, t))) n++; }
             catch (Exception) { }
             return n;
         }

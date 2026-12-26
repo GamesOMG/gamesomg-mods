@@ -8,6 +8,11 @@
 //   · nothing is ever put on the ground: no CreateAndDropOnFloor, no DropObjectsIfNotEnoughSpace
 //   · a refusal (full) still leaves the WorldObject the server made, saved, with no position and no inventory: its id comes
 //     back in the callback and is destroyed with the game's own DestroyWorldObject (a server RPC on a client)
+//   · 0.5.0, an exact genetic trait: the item the Genetic extractor makes. Solo / host: GeneticTraitHandler.CreateNewTraitWorldObject
+//     (the trait set on it), then AddItemToInventory with that object: the same answer per item, the same clean-up.
+//     Co-op guest: GeneticTraitHandler.CreateNewTraitWorldObject(trait, inventory), the extractor's own server RPC: the host makes it,
+//     adds it and destroys a refused one itself, and answers nothing. So the backpack is watched meanwhile (the game's own
+//     BeginInventoryWatch, as an open container is) and what arrives is counted; a full one is never asked
 //   · never touches the world's settings (Free Craft, Everything Unlocked: the only two that switch achievements off)
 using System;
 using System.Collections;
@@ -44,13 +49,70 @@ namespace GamesOMG.PlanetCrafterSpawn
             get { var nm = NetworkManager.Singleton; return nm != null && nm.IsListening && !nm.IsServer; }
         }
 
-        public IEnumerator Run(Group group, Inventory backpack, SpawnPlan plan, Action<SpawnPlan> done)
-            => Run(_ => group, group?.GetId() ?? "?", backpack, plan, done);
+        public IEnumerator Run(ItemEntry item, Inventory backpack, SpawnPlan plan, Action<SpawnPlan> done)
+            => item.TraitData is GeneticTraitData trait
+                ? IsClient ? RunGuestTrait(trait, item.Id, backpack, plan, done) : Run((_, take) => AddTrait(trait, backpack, take), item.Id, backpack, plan, done)
+                : Run(_ => item.Group as Group, item.Id, backpack, plan, done);
 
         // 0.3.0: the k-th item of the plan is groupAt(k) ("one of each": a different decoration per ask, in the order shown).
         // The game answers a backpack's asks in the order sent (its callback queue is first in, first out), and a plan stops at
         // the first batch with a refusal, so the items that went in are always the first plan.Added.
         public IEnumerator Run(Func<int, Group> groupAt, string id, Inventory backpack, SpawnPlan plan, Action<SpawnPlan> done)
+            => Run((k, take) => InventoriesHandler.Instance.AddItemToInventory(groupAt(k), backpack, take), id, backpack, plan, done);
+
+        // solo / host: the exact trait made here, then put in; refused, its id goes back to be destroyed like any other
+        private static void AddTrait(GeneticTraitData trait, Inventory backpack, Action<bool, int> take)
+        {
+            var made = GeneticTraitHandler.Instance.CreateNewTraitWorldObject(trait.AsSerializedData(), true);
+            int id = made.GetId();
+            InventoriesHandler.Instance.AddItemToInventory(made, backpack, true, ok => take(ok, id));
+        }
+
+        // co-op guest: no answers, so the new ones are counted as the host's game sends the backpack back
+        private IEnumerator RunGuestTrait(GeneticTraitData trait, string id, Inventory backpack, SpawnPlan plan, Action<SpawnPlan> done)
+        {
+            Busy = true;
+            Last = plan;
+            StrayDestroyed = 0;
+            log.LogInfo("Spawn " + id + (plan.Fill ? " (fill)" : " x" + plan.Wanted) + " as a co-op client.");
+            bool watching = false;
+            try { InventoriesHandler.Instance.BeginInventoryWatch(backpack); watching = true; }
+            catch (Exception error) { log.LogWarning("Backpack not watched: " + error.GetType().Name); }
+            while (!plan.Done)
+            {
+                int size = backpack.GetSize(), count = backpack.GetInsideWorldObjects().Count;
+                int n = plan.NextBatch(size, count);
+                if (n <= 0) break;
+                if (count >= size) { plan.Answered(0, n); break; }
+                int before = TraitItems(backpack);
+                bool threw = false;
+                for (int i = 0; i < n && !threw; i++)
+                {
+                    try { GeneticTraitHandler.Instance.CreateNewTraitWorldObject(trait, backpack); }
+                    catch (Exception error) { threw = true; log.LogWarning("CreateNewTraitWorldObject threw: " + error.GetType().Name + ": " + error.Message); }
+                }
+                float deadline = Time.realtimeSinceStartup + AnswerSeconds;
+                while (!threw && TraitItems(backpack) - before < n && Time.realtimeSinceStartup < deadline) yield return null;
+                int came = Mathf.Clamp(TraitItems(backpack) - before, 0, n);
+                if (came >= n) plan.Answered(n, 0);
+                else if (backpack.GetInsideWorldObjects().Count >= backpack.GetSize()) plan.Answered(came, n - came);
+                else plan.TimedOut(came);
+            }
+            if (watching) try { InventoriesHandler.Instance.StopInventoryWatch(backpack); } catch (Exception) { }
+            log.LogInfo("Spawned " + plan.Added + " " + id + (plan.Full ? ", backpack full" : "") + (plan.Failed ? ", stopped (no answer)" : "") + ".");
+            Busy = false;
+            done?.Invoke(plan);
+        }
+
+        private static int TraitItems(Inventory inventory)
+        {
+            var g = GeneticTraitHandler.Instance?.GetGroupOfGeneticTrait();
+            int n = 0;
+            foreach (var wo in inventory.GetInsideWorldObjects()) if (wo != null && wo.GetGroup() == g) n++;
+            return n;
+        }
+
+        private IEnumerator Run(Action<int, Action<bool, int>> ask, string id, Inventory backpack, SpawnPlan plan, Action<SpawnPlan> done)
         {
             Busy = true;
             Last = plan;
@@ -66,8 +128,8 @@ namespace GamesOMG.PlanetCrafterSpawn
                 int first = plan.Added;
                 for (int i = 0; i < n; i++)
                 {
-                    try { InventoriesHandler.Instance.AddItemToInventory(groupAt(first + i), backpack, answers.Take); }
-                    catch (Exception error) { log.LogWarning("AddItemToInventory threw: " + error.GetType().Name + ": " + error.Message); answers.Thrown++; }
+                    try { ask(first + i, answers.Take); }
+                    catch (Exception error) { log.LogWarning("Adding threw: " + error.GetType().Name + ": " + error.Message); answers.Thrown++; }
                 }
                 float deadline = Time.realtimeSinceStartup + AnswerSeconds;
                 while (answers.Count + answers.Thrown < n && Time.realtimeSinceStartup < deadline) yield return null;

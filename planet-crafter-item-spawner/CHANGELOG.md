@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 (2026-12-26)
+
+- **Fixed: some genetic traits could never come out.** The Genetic trait item is filled by the game at random, and only with the
+  traits it puts in crates: species 1 to 4, and never a Color A or Color B, however many you spawned (a player on Nexus found
+  it). That item is still there and still random, and it says so now.
+- **Every exact trait has its own tile.** Every planet's species, colors, patterns, variants, sizes and bioluminescence, read
+  from the game. Search "species", "color a" or "genetic trait". A species also shows its animal's name, so "muthus" finds
+  Species 5, and a color's tile shows the color.
+- Under a trait: what the game says about it, the planets it belongs to when it isn't on all of them, and what the Genetic
+  extractor makes it from, if anything does.
+- Help has a section on genetic traits, in every game language.
+- Tested in game on v2.210 (Steam build 27444506), solo: every trait tile spawned and compared with the game's own data, an
+  animal made from each species in an Animal shelter, a nearly full backpack, and every check of 0.4.0 again. Not played as a
+  co-op guest, where the host's game makes the trait by another of its own calls.
+
 ## 0.4.0 (2026-11-28)
 
 - **Furniture on the Decoration tab.** Beds, sofas, chairs, tables, lamps, the arcade machine, the pool table, the planet

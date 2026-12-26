@@ -29,6 +29,9 @@ Full guide: **[gamesomg.com/planet-crafter-item-spawner](https://gamesomg.com/pl
   item it unlocks, as the game itself shows them. Search by that name, or "blueprint". Decode one at the game's Blueprint
   screen and that blueprint is unlocked for good; the line under it says what it unlocks, or that your world already has it.
   There's no "one of each" here: it would be an unlock-everything button.
+- **Genetic traits, the exact one you want**: every species, color, pattern, variant, size and bioluminescence has its own tile.
+  Search "species", "color a" or an animal's name ("muthus" is Species 5). The plain Genetic trait is still there and still
+  random: the game fills it with what it puts in crates, so it never gives species 5 to 11, a Color A or a Color B.
 - **Recent** (LB/RB) holds what you spawned last. The open key then Enter adds your last item again.
 - **Esc** clears the search, then closes. **B** closes on a controller. The panel holds your character still while it's
   open, like any text box in the game; the world keeps going (it's not a pause).
@@ -106,7 +109,7 @@ nowhere. It works with stacking mods: the game's answer decides what fits, not a
 
 The panel is opaque and every text colour is at least 4.5:1 against what it sits on (WCAG AA), measured by the build.
 
-Tested in game on The Planet Crafter v2.208, Magnetaris Patch #1 (Steam build 27285103, 10 Dec 2026), and v2.206 (build 27227092) before it, with BepInEx 5.4.23.5, single player. The co-op guest
+Tested in game on The Planet Crafter v2.210 (Steam build 27444506, 26 Dec 2026), with BepInEx 5.4.23.5, single player. The co-op guest
 path is the game's own crafting request; it has not been played with a second person yet. Free, from
 [GamesOMG](https://gamesomg.com/mods/). Not made or endorsed by Miju Games.
 
