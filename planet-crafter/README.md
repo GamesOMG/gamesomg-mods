@@ -22,7 +22,7 @@ The plants appear at the Flora stage. If you marked one found, look in **Found**
 
 The code was written with OpenAI's Codex and ChatGPT and Anthropic's Claude, directed by us and tested in the game.
 
-**Tested in game** on v2.210 (Steam build 27444506), single player on Prime, for the rare plant searches and both new landings.
+**Tested in game** on v2.210 (Steam build 27444506) in single player. We checked the new approaches on Prime, Humble, Selenea, Skeo and Toxicity and tried the return key on all seven planets. The game can still block a landing if a door, rock or building gets in the way.
 Earlier checks on v2.208, Magnetaris Patch #1 (Steam build 27285103), single player: every landing that was new or moved in 0.3.6,
 on all seven planets, and the whole panel on Prime. As the co-op host: on v2.104. On the game's development branch? Take the mods out before you report a bug to Miju,
 and check it still happens. **Languages:** the panel is in English. A `/tp` line is only numbers, so teleporting works whatever

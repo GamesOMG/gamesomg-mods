@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.10
+
+- On Prime, land inside the circular altar room and on the console side of the five-card door.
+- On Selenea, land beside the starting pod, on the console side of five doors and inside the dome by the message.
+- On Toxicity, land beside the goo at the prison and on the reader side of two doors.
+- On Skeo, land on the open slope facing the pod. The message in the glass shelter now takes you inside.
+- On Humble, Skeo and Toxicity, several message teleports now put you in front of the screen.
+- Magnetaris now uses the updated map. The new T1 chip canister counts toward your progress. Links from earlier releases still open.
+- Removed the old heater and stopped offering teleports to eight places where the terrain or the target changed.
+
 ## 0.3.9
 
 - On Prime, the Orema near 1919, 54 now lands you beside the plant, clear of the rock that blocked the view.

@@ -431,6 +431,15 @@ foreach (var w in new[] { "humble", "selenea", "aqualis", "toxicity", "skeo" })
         && FoundSet.HashOf(fs.Ids) == fs.Hash && fs.Worlds.Count == 7 && fs.Worlds[6] == "magnetaris", "the found set: the map's key, its pin count and its own FNV-1a hash (0.3.4: seven worlds, Magnetaris last)");
     var packs = new System.Collections.Generic.Dictionary<string, PoiWorld>();
     foreach (var w in fs.Worlds) packs[w] = PoiWorld.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "pois-" + w + ".json.z")));
+    Check(fs.Prev.Exists(p => p.Value == 814 && p.Key == "1hjtset") && fs.Ids[814] == "w107802624",
+        "Pre-patch links keep their 814 ticks in order and the new Magnetaris canister comes next");
+    var magPins = packs["magnetaris"].ById;
+    Check(!magPins.ContainsKey("w105026859"), "The old Magnetaris heater was removed");
+    foreach (var gone in new[] { "w107803486", "w109421144", "w102970044", "w102469599", "w101071062", "w107148623", "w105667095", "w106150794" })
+        Check(!magPins[gone].HasLanding, "Withdrawn Magnetaris landing is unavailable for " + gone);
+    var selPod = packs["selenea"].ById["h6eb6492c"];
+    Check(selPod.HasLanding && selPod.LX == -415 && selPod.LY == 35 && selPod.LZ == -73,
+        "Selenea uses the tested approach beside the pod");
     bool allIn = true;
     for (int i = 0; i < fs.Ids.Count; i++) allIn &= packs[fs.Worlds[fs.W[i]]].ById.TryGetValue(fs.Ids[i], out var poi) && packs[fs.Worlds[fs.W[i]]].Cats[poi.Cat].Findable;
     Check(allIn, "every pin of the map's found list is in its planet's Places, on a layer that takes a ✓");

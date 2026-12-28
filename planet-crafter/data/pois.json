@@ -8,11 +8,11 @@
  ],
  "worlds": {
   "prime": {
-   "pins": 3137,
+   "pins": 3142,
    "landings": 3005,
-   "cats": 41,
-   "bytes": 153098,
-   "packed": 55454,
+   "cats": 42,
+   "bytes": 153367,
+   "packed": 55590,
    "build": 27285103
   },
   "humble": {
@@ -20,7 +20,7 @@
    "landings": 4721,
    "cats": 42,
    "bytes": 232093,
-   "packed": 83983,
+   "packed": 84001,
    "build": 27285103
   },
   "selenea": {
@@ -28,7 +28,7 @@
    "landings": 972,
    "cats": 24,
    "bytes": 51861,
-   "packed": 18835,
+   "packed": 18830,
    "build": 27285103
   },
   "aqualis": {
@@ -44,7 +44,7 @@
    "landings": 3650,
    "cats": 41,
    "bytes": 185586,
-   "packed": 65782,
+   "packed": 65775,
    "build": 27285103
   },
   "skeo": {
@@ -52,23 +52,48 @@
    "landings": 991,
    "cats": 26,
    "bytes": 58884,
-   "packed": 21246,
+   "packed": 21244,
    "build": 27285103
   },
   "magnetaris": {
-   "pins": 2405,
-   "landings": 2268,
-   "cats": 41,
-   "bytes": 131545,
-   "packed": 44930,
+   "pins": 2439,
+   "landings": 2259,
+   "cats": 42,
+   "bytes": 133394,
+   "packed": 45510,
    "build": 27285103
   }
  },
  "staged": {
   "prime": {
-   "map": "93a3a71f42b57f457d71004464e7b5ae0fc9349f",
-   "made": "2026-12-19",
-   "data": "live"
+   "map": "13c47bf174d49a33437b701d25e50da6b70566ba",
+   "made": "2026-12-28",
+   "data": "staged"
+  },
+  "selenea": {
+   "map": "13c47bf174d49a33437b701d25e50da6b70566ba",
+   "made": "2026-12-28",
+   "data": "staged"
+  },
+  "magnetaris": {
+   "map": "13c47bf174d49a33437b701d25e50da6b70566ba",
+   "made": "2026-12-28",
+   "data": "staged"
+  },
+  "toxicity": {
+   "map": "13c47bf174d49a33437b701d25e50da6b70566ba",
+   "made": "2026-12-28",
+   "data": "staged"
+  },
+  "humble": {
+   "map": "13c47bf174d49a33437b701d25e50da6b70566ba",
+   "made": "2026-12-28",
+   "data": "staged"
+  },
+  "skeo": {
+   "map": "13c47bf174d49a33437b701d25e50da6b70566ba",
+   "made": "2026-12-28",
+   "data": "staged"
   }
  }
 }
