@@ -1,5 +1,12 @@
 # Changelog: GamesOMG Teleport for Grounded 2
 
+## 0.4.4
+- Land beside the Mega Milk Molar under the yellow flyer in the Entrance Area.
+- In the Greenhouse Area, step forward along the sill to reach the Moldy Milk Molar.
+- Land clear of the web beside the Ice Cream Cart Area Moldy Milk Molar.
+- Face the Cracked Rock in the Ceremony Area from the tunnel floor.
+- The Empty Terrarium now warns you about a spider web at the landing.
+
 ## 0.4.3
 - The Snackbar Front Area Milk Molar now lands you beside the molar, clear of the cave wall.
 - Sinkhole Anthill: South Entrance now lands you outside by the leaf, above ground.

@@ -8,7 +8,7 @@
 -- loads) puts you back where you were. Nothing hurts you while a trip holds you, nor for 5 s after. Keys live in
 -- settings.txt next to this mod's folder name.
 
-local VERSION = "0.4.3"
+local VERSION = "0.4.4"
 local TAG = "[GamesOMG Teleport] "
 local UEHelpers = require("UEHelpers")
 
