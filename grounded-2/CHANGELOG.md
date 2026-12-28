@@ -1,5 +1,9 @@
 # Changelog: GamesOMG Teleport for Grounded 2
 
+## 0.4.3
+- The Snackbar Front Area Milk Molar now lands you beside the molar, clear of the cave wall.
+- Sinkhole Anthill: South Entrance now lands you outside by the leaf, above ground.
+
 ## 0.4.2
 - **Nothing hurts you while a trip holds you, nor for 5 seconds after you land.** You hang there for a moment until the area
   has loaded and can't move, and whatever lives there could have a free go at you. Now it can't. The five seconds start once
